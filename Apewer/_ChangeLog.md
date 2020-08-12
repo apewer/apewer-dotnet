@@ -5,6 +5,9 @@
 
 ### 最新提交
 
+### 6.0.3
+- 修正 GetParameter 获取不到 GET 参数的问题。
+
 ### 6.0.2
 - 修正 GetParameter 匹配 Json 的问题。
 

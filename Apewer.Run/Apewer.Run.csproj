@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Apewer.Library\Apewer.csproj" />
+    <ProjectReference Include="..\Apewer\Apewer.csproj" />
   </ItemGroup>
 
 </Project>

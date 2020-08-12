@@ -111,7 +111,15 @@ namespace Apewer.Web
 
 #if NETFX || NETCORE
 
-        #region http
+        #region http 
+
+        /// <summary>获取直连端的 IP。</summary>
+        public static string GetDirectIP(ApiRequest request)
+        {
+            if (request == null) return null;
+            if (request.Context == null) return null;
+            return GetDirectIP(request.Context.Request);
+        }
 
         /// <summary>获取直连端的 IP。</summary>
         public static string GetDirectIP(HttpRequest request)
@@ -123,6 +131,14 @@ namespace Apewer.Web
             if (request.HttpContext == null || request.HttpContext.Connection == null) return null;
             return request.HttpContext.Connection.RemoteIpAddress.ToString();
 #endif
+        }
+
+        /// <summary>获取客户端 IP。</summary>
+        public static string GetClientIP(ApiRequest request, bool withProxy = false)
+        {
+            if (request == null) return null;
+            if (request.Context == null) return null;
+            return GetClientIP(request.Context.Request, withProxy);
         }
 
         /// <summary>获取客户端 IP。</summary>
@@ -147,7 +163,7 @@ namespace Apewer.Web
         }
 
         /// <summary>请求来自于可信客户端。</summary>
-        public static bool FromTrusted(HttpRequest request, params string[] domains)
+        public static bool FromTrusted(HttpRequest request, params string[] addresses)
         {
             if (request == null) return false;
 
@@ -158,17 +174,26 @@ namespace Apewer.Web
                 if (NetworkUtility.FromLAN(direct)) return true;
             }
 
-            if (domains != null && domains.Length > 0)
+            // 遍历传入的地址。
+            if (addresses != null && addresses.Length > 0)
             {
+                // 读取 HTTP 头。
                 var forwarded = GetForwardedIP(request);
-                if (!string.IsNullOrEmpty(forwarded))
+                if (!NetworkUtility.IsIP(forwarded)) return false;
+
+                foreach (var address in addresses)
                 {
-                    foreach (var domain in domains)
+                    if (NetworkUtility.IsIP(address))
                     {
-                        if (string.IsNullOrEmpty(domain)) continue;
-                        if (domain == forwarded) return true;
-                        var ip = NetworkUtility.Resolve(domain);
-                        if (NetworkUtility.IsIP(ip) && ip == forwarded) return true;
+                        if (forwarded == address) return true;
+                    }
+                    else
+                    {
+                        var ip = NetworkUtility.Resolve(address);
+                        if (NetworkUtility.IsIP(ip))
+                        {
+                            if (forwarded == ip) return true;
+                        }
                     }
                 }
             }
@@ -177,17 +202,17 @@ namespace Apewer.Web
         }
 
         /// <summary>请求来自于可信客户端。</summary>
-        public static bool FromTrusted(HttpContext context, params string[] domains)
+        public static bool FromTrusted(HttpContext context, params string[] addresses)
         {
             if (context == null) return false;
-            return FromTrusted(context.Request, domains);
+            return FromTrusted(context.Request, addresses);
         }
 
         /// <summary>请求来自于可信客户端。</summary>
-        public static bool FromTrusted(ApiRequest request, params string[] domains)
+        public static bool FromTrusted(ApiRequest request, params string[] addresses)
         {
             if (request == null) return false;
-            return FromTrusted(request.Context, domains);
+            return FromTrusted(request.Context, addresses);
         }
 
         /// <summary>获取 HTTP 方法。</summary>
@@ -288,6 +313,13 @@ namespace Apewer.Web
         }
 
         /// <summary>获取 X-Forwarded-For。</summary>
+        public static string GetForwardedIP(ApiRequest request)
+        {
+            if (request == null) return null;
+            return GetForwardedIP(request.Headers);
+        }
+
+        /// <summary>获取 X-Forwarded-For。</summary>
         public static string GetForwardedIP(HttpRequest request) => GetForwardedIP(GetHeaders(request));
 
         /// <summary>获取 User Agent。</summary>
@@ -373,11 +405,11 @@ namespace Apewer.Web
             foreach (var name in names)
             {
                 if (string.IsNullOrEmpty(name)) continue;
-                sameNames.Add(name);
+                if (!sameNames.Contains(name)) sameNames.Add(name);
 
                 var lower = TextUtility.ToLower(name);
                 if (string.IsNullOrEmpty(lower)) continue;
-                lowerNames.Add(lower);
+                if (!lowerNames.Contains(lower)) lowerNames.Add(lower);
             }
 
             // POST 优先。
@@ -423,14 +455,24 @@ namespace Apewer.Web
                 if (!string.IsNullOrEmpty(value)) return value;
             }
 
-#if NETFX
-            // NETFX 最后搜索 GET 参数。
-            if (request.Url != null)
+            // GET 参数。
+            if (request.Parameters != null)
             {
-                var value = GetParameter(request.Url, names);
-                if (!string.IsNullOrEmpty(value)) return value;
+                // 全字匹配。
+                foreach (var kvp in request.Parameters)
+                {
+                    if (string.IsNullOrEmpty(kvp.Key) || string.IsNullOrEmpty(kvp.Value)) continue;
+                    if (sameNames.Contains(kvp.Key)) return kvp.Value;
+                }
+
+                // 以小写模糊匹配。
+                foreach (var kvp in request.Parameters)
+                {
+                    var lowerKey = TextUtility.ToLower(kvp.Key);
+                    if (string.IsNullOrEmpty(lowerKey) || string.IsNullOrEmpty(kvp.Value)) continue;
+                    if (lowerNames.Contains(lowerKey)) return kvp.Value;
+                }
             }
-#endif
 
             return null;
         }

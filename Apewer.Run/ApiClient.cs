@@ -15,7 +15,7 @@ namespace Apewer.Run
 
         public ApiClient()
         {
-            var client = new Web.ApiClient();
+            var client = new Apewer.Web.ApiClient();
             client.ApiUrl = "http://agent.niutax.com/";
             client.UserAgent = Assembly.GetExecutingAssembly().FullName;
 

@@ -12,7 +12,7 @@ namespace Apewer.Run
 
         public Methods()
         {
-            FormatMinutes();
+            // FormatMinutes();
         }
 
         void FormatMinutes()

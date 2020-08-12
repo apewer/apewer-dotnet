@@ -182,24 +182,23 @@ namespace Apewer
         /// <summary>判断 IPv4 地址格式是否正确。</summary>
         public static bool IsIP(string ipv4)
         {
-            int r = 0;
             try
             {
-                if (!string.IsNullOrEmpty(ipv4))
+                if (string.IsNullOrEmpty(ipv4)) return false;
+
+                var split = ipv4.Split('.');
+                if (split.Length != 4) return false;
+
+                for (int i = 0; i < 4; i++)
                 {
-                    var a = ipv4.Split('.');
-                    if (a.Length == 4)
-                    {
-                        for (int i = 0; i < 4; i++)
-                        {
-                            int n = Convert.ToInt32(a[i]);
-                            if ((n >= 0) && (n <= 255)) r += 1;
-                        }
-                    }
+                    var n = Convert.ToInt32(split[i]);
+                    if (n < 0 || n > 255) return false;
+                    if (n.ToString() != split[i]) return false;
                 }
+                return true;
             }
             catch { }
-            return (r == 4) ? true : false;
+            return false;
         }
 
         /// <summary>对目标地址进行解析。</summary>
