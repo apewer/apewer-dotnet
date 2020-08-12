@@ -5,6 +5,12 @@
 
 ### 最新提交
 
+### 6.0.2
+- 修正 GetParameter 匹配 Json 的问题。
+
+### 6.0.1
+- 修正 GetParameter 匹配 Json 的问题。
+
 ### 6.0.0
 - 修改项目 Apewer.Library 为 Apewer；
 - 删除命名空间 Apewer.Common，子项移入 Apewer；
