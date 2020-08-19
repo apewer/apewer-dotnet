@@ -1,19 +1,22 @@
-﻿using Apewer.Internals.Interop;
-using Microsoft.Win32;
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
-using System.Runtime.InteropServices;
-using System.Text;
-
-#if NETFX
+﻿#if NETFX
 using System.Management;
 #endif
 
 #if NETFX || NETCORE
 using System.Windows.Forms;
 #endif
+
+using Apewer.Internals.Interop;
+using Apewer.Models;
+using Microsoft.Win32;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
 
 namespace Apewer
 {
@@ -240,6 +243,62 @@ namespace Apewer
             return output;
         }
 
+        /// <summary>启动控制台进程，获取输出。</summary>
+        public static Exception RunConsole(string cmd, string arg, Func<string, string> output, Func<string, string> error, Action exited = null)
+        {
+            var exception = null as Exception;
+            // var list = new List<string>();
+            var process = new Process();
+            try
+            {
+                process.EnableRaisingEvents = true;
+                process.StartInfo = new ProcessStartInfo()
+                {
+                    FileName = cmd ?? "",
+                    Arguments = arg ?? "",
+                    CreateNoWindow = true,
+                    UseShellExecute = false, // 必须禁用操作系统外壳程序。
+                    WindowStyle = ProcessWindowStyle.Hidden,
+                    RedirectStandardOutput = true,
+                    RedirectStandardInput = true,
+                    RedirectStandardError = true,
+                };
+                process.OutputDataReceived += (s, e) =>
+                {
+                    var input = output?.Invoke(e.Data);
+                    if (input != null) process.StandardInput.Write(input);
+                };
+                process.ErrorDataReceived += (s, e) =>
+                {
+                    var input = error?.Invoke(e.Data);
+                    if (input != null) process.StandardInput.Write(input);
+                };
+                process.Exited += (s, e) =>
+                {
+                    exited?.Invoke();
+                };
+
+                process.Start();
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+
+                process.WaitForExit();
+                process.Close();
+            }
+            catch (Exception ex)
+            {
+                exception = ex;
+            }
+            KernelUtility.Dispose(process);
+            return exception;
+        }
+
+        /// <summary>启动控制台进程，获取输出。</summary>
+        public static Exception RunConsole(string cmd, string arg, Action<string> received, Action exited = null)
+        {
+            return RunConsole(cmd, arg, (s) => { received?.Invoke(s); return null; }, (s) => { received?.Invoke(s); return null; }, exited);
+        }
+
         #endregion
 
         #region 硬件。
@@ -436,7 +495,7 @@ namespace Apewer
 
         #endregion
 
-        #region 鼠标指针。
+        #region 鼠标。
 
         /// <summary>移动鼠标指针。</summary>
         public static void MousePointerMove(int x, int y)
@@ -479,6 +538,49 @@ namespace Apewer
         {
             User32.mouse_Callback(MouseCallbackFlag.RightUp, x, y, 0, UIntPtr.Zero);
         }
+
+        /// <summary>钩住鼠标。当前线程必须具有消息循环。</summary>
+        private static int HookMouse(Func<MouseEvent, bool> func)
+        {
+            if (func == null) return 0;
+            var proc = new HookProc(LowLevelMouseProc);
+            var hInstance = Marshal.GetHINSTANCE(Assembly.GetExecutingAssembly().GetModules()[0]);
+            var hook = 0;
+            hook = User32.SetWindowsHookEx(Constant.WH_MOUSE_LL, (int nCode, IntPtr wParam, IntPtr lParam) =>
+            {
+                if (func == null || nCode < 0)
+                {
+                    return User32.CallNextHookEx(hook, nCode, wParam, lParam);
+                }
+                else
+                {
+                    var info = (MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(MSLLHOOKSTRUCT));
+                    var data = new MouseEvent()
+                    {
+                        Hook = hook,
+                        X = info.pt.x,
+                        Y = info.pt.y,
+                        Button = wParam.ToInt64()
+                    };
+                    var @continue = func.Invoke(data);
+                    return @continue ? User32.CallNextHookEx(hook, nCode, wParam, lParam) : 0;
+                }
+            }, hInstance, 0);
+            return hook;
+        }
+
+        /// <summary>An application-defined or library-defined callback function used with the SetWindowsHookEx function. The system calls this function every time a new mouse input event is about to be posted into a thread input queue.</summary>
+        /// <param name="nCode">A code the hook procedure uses to determine how to process the message. If nCode is less than zero, the hook procedure must pass the message to the CallNextHookEx function without further processing and should return the value returned by CallNextHookEx. This parameter can be one of the following values.</param>
+        /// <param name="wParam">The identifier of the mouse message. This parameter can be one of the following messages: WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOUSEHWHEEL, WM_RBUTTONDOWN, or WM_RBUTTONUP.</param>
+        /// <param name="lParam">A pointer to an MSLLHOOKSTRUCT structure.</param>
+        /// <returns></returns>
+        private static int LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam)
+        {
+            return 0;
+        }
+
+        /// <summary>释放钩子。</summary>
+        private static bool Unhook(int hook) => User32.UnhookWindowsHookEx(hook);
 
         #endregion
 

@@ -5,6 +5,10 @@
 
 ### 最新提交
 
+### 6.0.5
+- 对 WindowsUtility.RunConsole 增加重载，可按行获取输出，且可获取错误流；
+- 调整 FromTrusted 的规则，减少了存在反向代理时的误判。
+
 ### 6.0.4
 - 修正 GetClientIP 参数不生效的问题。
 

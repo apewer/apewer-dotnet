@@ -65,17 +65,29 @@ namespace Apewer.Models
 
             var lowerArg = TextUtility.ToLower(key);
             var matched = false;
+
+            // 先精准匹配。
             foreach (var item in this)
             {
-                if (item.Key == key) return item.Value;
-
-                if (ignoreCase)
+                if (string.IsNullOrEmpty(item.Key)) continue;
+                if (item.Key == key)
                 {
-                    var lowerItem = TextUtility.ToLower(item.Key);
-                    if (lowerItem == lowerArg)
+                    if (string.IsNullOrEmpty(item.Value)) continue;
+                    return item.Value;
+                }
+            }
+
+            // 再模糊匹配。
+            if (ignoreCase)
+            {
+                foreach (var item in this)
+                {
+                    if (string.IsNullOrEmpty(item.Key)) continue;
+                    var lowerKey = TextUtility.ToLower(item.Key);
+                    if (lowerKey == lowerArg)
                     {
-                        matched = true;
-                        if (!string.IsNullOrEmpty(item.Value)) return item.Value;
+                        if (string.IsNullOrEmpty(item.Value)) continue;
+                        return item.Value;
                     }
                 }
             }

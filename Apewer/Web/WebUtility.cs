@@ -170,35 +170,49 @@ namespace Apewer.Web
         {
             if (request == null) return false;
 
-            // 检测直连 IP，
-            var direct = GetDirectIP(request);
-            if (!string.IsNullOrEmpty(direct))
+            // 解析可信地址。
+            var ips = new List<string>();
+            if (addresses != null)
             {
-                if (NetworkUtility.FromLAN(direct)) return true;
-            }
-
-            // 遍历传入的地址。
-            if (addresses != null && addresses.Length > 0)
-            {
-                // 读取 HTTP 头。
-                var forwarded = GetForwardedIP(request);
-                if (!NetworkUtility.IsIP(forwarded)) return false;
-
                 foreach (var address in addresses)
                 {
-                    if (NetworkUtility.IsIP(address))
-                    {
-                        if (forwarded == address) return true;
-                    }
-                    else
-                    {
-                        var ip = NetworkUtility.Resolve(address);
-                        if (NetworkUtility.IsIP(ip))
-                        {
-                            if (forwarded == ip) return true;
-                        }
-                    }
+                    var ip = address;
+                    if (!NetworkUtility.IsIP(ip)) ip = NetworkUtility.Resolve(ip);
+                    if (!NetworkUtility.IsIP(ip)) continue;
+                    if (ips.Contains(ip)) continue;
+                    ips.Add(ip);
                 }
+            }
+
+            // 检测代理 IP。
+            var headers = GetHeaders(request);
+            var proxyIP = headers.GetValue("Ali-Cdn-Real-Ip", true).SafeTrim();
+            if (proxyIP.NotEmpty())
+            {
+                if (proxyIP.IndexOf(" ") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf(" "));
+                if (proxyIP.IndexOf("|") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf("|"));
+                if (proxyIP.IndexOf(",") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf(","));
+                if (proxyIP.IndexOf(":") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf(":"));
+            }
+            if (proxyIP.IsEmpty())
+            {
+                proxyIP = headers.GetValue("X-Forwarded-For", true).SafeTrim();
+                if (proxyIP.NotEmpty())
+                {
+                    if (proxyIP.IndexOf(" ") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf(" "));
+                    if (proxyIP.IndexOf("|") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf("|"));
+                    if (proxyIP.IndexOf(",") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf(","));
+                    if (proxyIP.IndexOf(":") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf(":"));
+                }
+            }
+            if (proxyIP.NotEmpty()) return ips.Contains(proxyIP);
+
+            // 检测直连 IP，
+            var directIP = GetDirectIP(request);
+            if (NetworkUtility.IsIP(directIP))
+            {
+                if (NetworkUtility.FromLAN(directIP)) return true;
+                if (ips.Contains(directIP)) return true;
             }
 
             return false;

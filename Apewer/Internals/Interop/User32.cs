@@ -17,14 +17,14 @@ namespace Apewer.Internals.Interop
         [DllImport("user32")]
         public static extern bool AnimateWindow(IntPtr hwnd, int dwtime, int dwflag);
 
-        /// <summary></summary>
-        /// <param name="idHook"></param>
-        /// <param name="nCode"></param>
-        /// <param name="wParam"></param>
-        /// <param name="lParam"></param>
-        /// <returns></returns>
+        /// <summary>Passes the hook information to the next hook procedure in the current hook chain. A hook procedure can call this function either before or after processing the hook information.</summary>
+        /// <param name="idHook">This parameter is ignored.</param>
+        /// <param name="nCode">The hook code passed to the current hook procedure. The next hook procedure uses this code to determine how to process the hook information.</param>
+        /// <param name="wParam">The wParam value passed to the current hook procedure. The meaning of this parameter depends on the type of hook associated with the current hook chain.</param>
+        /// <param name="lParam">The lParam value passed to the current hook procedure. The meaning of this parameter depends on the type of hook associated with the current hook chain.</param>
+        /// <returns>This value is returned by the next hook procedure in the chain. The current hook procedure must also return this value. The meaning of the return value depends on the hook type. For more information, see the descriptions of the individual hook procedures.</returns>
         [DllImport("user32.dll", CharSet = CharSet.Auto, CallingConvention = CallingConvention.StdCall)]
-        public static extern int CallNextHookEx(int idHook, int nCode, Int32 wParam, IntPtr lParam);
+        public static extern int CallNextHookEx(int idHook, int nCode, IntPtr wParam, IntPtr lParam);
 
         /// <summary></summary>
         /// <param name="devMode"></param>
@@ -249,13 +249,9 @@ namespace Apewer.Internals.Interop
         public static extern bool SetForegroundWindow(IntPtr hWnd);
 
         /// <summary></summary>
-        /// <param name="idHook"></param>
-        /// <param name="lpfn"></param>
-        /// <param name="hInstance"></param>
-        /// <param name="threadId"></param>
-        /// <returns></returns>
+        /// <remarks>https://docs.microsoft.com/zh-cn/windows/win32/api/winuser/nf-winuser-setwindowshookexa</remarks>
         [DllImport("user32.dll", CharSet = CharSet.Auto, CallingConvention = CallingConvention.StdCall)]
-        public static extern int SetWindowsHookEx(int idHook, SetWindowsHookExHookProc lpfn, IntPtr hInstance, int threadId);
+        public static extern int SetWindowsHookEx(int idHook, HookProc lpfn, IntPtr hInstance, int threadId);
 
         /// <summary></summary>
         /// <param name="hwnd"></param>

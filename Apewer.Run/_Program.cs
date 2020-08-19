@@ -1,5 +1,6 @@
 ﻿using Apewer;
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 
 namespace Apewer.Run
@@ -11,6 +12,16 @@ namespace Apewer.Run
         public static string[] Arguments = null;
 
         static void Main(string[] args)
+        {
+            // Console.WriteLine(NetworkUtility.Resolve2("www.baidu.com"));
+
+            // RunPublicClass(args);
+
+            Console.WriteLine("ended");
+            Console.ReadKey();
+        }
+
+        static void RunPublicClass(params string[] args)
         {
             Arguments = args;
             foreach (var type in ClassUtility.GetTypes(Assembly.GetExecutingAssembly()))

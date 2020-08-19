@@ -221,28 +221,43 @@ namespace Apewer
         /// <para>System.AppDomain.CurrentDomain.SetupInformation.ApplicationBase</para>
         /// <para>D:\Website\</para>
         /// </summary>
-        public static string ApplicationBasePath
-        {
-            get { return AppDomain.CurrentDomain.SetupInformation.ApplicationBase; }
-        }
+        public static string ApplicationBasePath {get=> AppDomain.CurrentDomain.SetupInformation.ApplicationBase; }
+
+        /// <summary>处理当前在消息队列中的所有 Windows 消息。</summary>
+        public static void DoEvents() => Application.DoEvents();
 
         /// <summary>
         /// <para>System.Windows.Forms.Application.StartupPath</para>
         /// <para>c:\windows\system32\inetsrv</para>
         /// </summary>
-        private static string StartupPath
-        {
-            get { return Application.StartupPath; }
-        }
+        public static string StartupPath { get => Application.StartupPath; }
 
         /// <summary>
         /// <para>System.Windows.Forms.Application.ExecutablePath</para>
         /// <para>c:\windows\system32\inetsrv\w3wp.exe</para>
         /// </summary>
-        public static string ExecutablePath
-        {
-            get { return Application.ExecutablePath; }
-        }
+        public static string ExecutablePath { get => Application.ExecutablePath; }
+
+        #region System.Windows.Forms.Application
+
+        /// <summary>在没有窗体的情况下，在当前线程上开始运行标准应用程序消息循环。</summary>
+        /// <exception cref="InvalidOperationException"></exception>
+        public static void ApplicationRun() => Application.Run();
+
+        /// <summary>在当前线程上开始运行标准应用程序消息循环，并使指定窗体可见。</summary>
+        /// <exception cref="InvalidOperationException"></exception>
+        public static void ApplicationRun(Form form) => Application.Run(form);
+
+        /// <summary>关闭应用程序并立即启动一个新实例。</summary>
+        public static void ApplicationRestart() => Application.Restart();
+
+        /// <summary>通知所有消息泵必须终止，并且在处理了消息以后关闭所有应用程序窗口。</summary>
+        public static void ApplicationExit() => Application.Exit();
+
+        /// <summary>退出当前线程上的消息循环，并关闭该线程上的所有窗口。</summary>
+        public static void ApplicationExitThread() => Application.ExitThread();
+
+        #endregion
 
 #endif
 

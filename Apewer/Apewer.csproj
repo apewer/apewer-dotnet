@@ -5,23 +5,28 @@
   <!-- Info -->
   <PropertyGroup>
     <AssemblyName>Apewer</AssemblyName>
-    <Authors>Elivo</Authors>
-    <Company>Apewer Lab</Company>
-    <Copyright>Copyright Apewer Lab. All rights reserved.</Copyright>
-    <Description></Description>
     <PackageId>Apewer</PackageId>
-    <RootNamespace>Apewer</RootNamespace>
-    <TargetFrameworks>netstandard2.1;net20;net40;net461;netcoreapp3.1</TargetFrameworks>
     <Title>Apewer</Title>
-    <Product>Apewer Libraries</Product>
-    <Version>6.0.4</Version>
+    <Version>6.0.5</Version>
   </PropertyGroup>
 
   <!-- Info -->
   <PropertyGroup>
+    <Authors>Elivo</Authors>
+    <Company>Apewer Lab</Company>
+    <Copyright>Copyright Apewer Lab. All rights reserved.</Copyright>
+    <Description></Description>
+    <RootNamespace>Apewer</RootNamespace>
+    <TargetFrameworks>netstandard2.1;net20;net40;net461;netcoreapp3.1</TargetFrameworks>
+    <Product>Apewer Libraries</Product>
+  </PropertyGroup>
+
+  <!-- Info -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
     <LangVersion>latest</LangVersion>
-    <NoWarn>CS0108,CS0414,CS0612,CS0618,CS0649,CS1589,CS1570,CS1572,CS1573,CS3019,CS3021</NoWarn>
+    <NoWarn>CS0108,CS0162,CS0414,CS0612,CS0618,CS0649,CS1589,CS1570,CS1572,CS1573,CS3019,CS3021</NoWarn>
     <OutputType>Library</OutputType>
   </PropertyGroup>
 

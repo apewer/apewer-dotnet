@@ -36,7 +36,7 @@ namespace Apewer.Internals
         public const string LucidCollection = "3456789acefhknpstwxyz";
 
         /// <summary>所有 GUID 中的字符，包含字母、数字和连字符。</summary>
-        public const string GuidCollection = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-";
+        public const string GuidCollection = "0123456789ABCDEFabcdef-";
 
         /// <summary>所有十六进制字符。</summary>
         public const string HexCollection = "0123456789abcdef";

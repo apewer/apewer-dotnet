@@ -11,6 +11,34 @@ namespace Apewer.Internals.Interop
 
         #region WinMM
 
+        internal const int MMIO_FINDRIFF = 32;
+
+        internal const int WAVE_FORMAT_PCM = 1;
+
+        internal const int WAVE_FORMAT_ADPCM = 2;
+
+        internal const int WAVE_FORMAT_IEEE_FLOAT = 3;
+
+        internal const int MMIO_READ = 0;
+
+        internal const int MMIO_ALLOCBUF = 65536;
+
+        internal const int SND_SYNC = 0;
+
+        internal const int SND_ASYNC = 1;
+
+        internal const int SND_NODEFAULT = 2;
+
+        internal const int SND_MEMORY = 4;
+
+        internal const int SND_LOOP = 8;
+
+        internal const int SND_PURGE = 64;
+
+        internal const int SND_FILENAME = 131072;
+
+        internal const int SND_NOSTOP = 16;
+
         [DllImport("winmm.dll")]
         public static extern long mciGetCreatorTask(long wDeviceID);
 

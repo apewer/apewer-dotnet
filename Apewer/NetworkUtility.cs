@@ -2,10 +2,12 @@
 using Apewer.Internals.Interop;
 using Apewer.Network;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Apewer
@@ -234,6 +236,57 @@ namespace Apewer
             }
             catch { }
             return "";
+        }
+
+        /// <summary>对目标地址进行解析。</summary>
+        private static IPHostEntry InternalResolve(string hostName)
+        {
+            if (hostName.Length <= 255 && (hostName.Length != 255 || hostName[254] == '.'))
+            {
+                var intPtr = WS2_32.gethostbyname(hostName);
+                if (intPtr != IntPtr.Zero) return NativeToHostEntry(intPtr);
+            }
+            return null;
+        }
+
+        private static IntPtr IntPtrAdd(IntPtr a, int b)
+        {
+            return (IntPtr)((long)a + b);
+        }
+
+        private static IPHostEntry NativeToHostEntry(IntPtr nativePointer)
+        {
+            hostent hostent = (hostent)Marshal.PtrToStructure(nativePointer, typeof(hostent));
+            IPHostEntry iPHostEntry = new IPHostEntry();
+            if (hostent.h_name != IntPtr.Zero)
+            {
+                iPHostEntry.HostName = Marshal.PtrToStringAnsi(hostent.h_name);
+            }
+            ArrayList arrayList = new ArrayList();
+            IntPtr intPtr = hostent.h_addr_list;
+            nativePointer = Marshal.ReadIntPtr(intPtr);
+            while (nativePointer != IntPtr.Zero)
+            {
+                int newAddress = Marshal.ReadInt32(nativePointer);
+                arrayList.Add(new IPAddress(newAddress));
+                intPtr = IntPtrAdd(intPtr, IntPtr.Size);
+                nativePointer = Marshal.ReadIntPtr(intPtr);
+            }
+            iPHostEntry.AddressList = new IPAddress[arrayList.Count];
+            arrayList.CopyTo(iPHostEntry.AddressList, 0);
+            arrayList.Clear();
+            intPtr = hostent.h_aliases;
+            nativePointer = Marshal.ReadIntPtr(intPtr);
+            while (nativePointer != IntPtr.Zero)
+            {
+                string value = Marshal.PtrToStringAnsi(nativePointer);
+                arrayList.Add(value);
+                intPtr = IntPtrAdd(intPtr, IntPtr.Size);
+                nativePointer = Marshal.ReadIntPtr(intPtr);
+            }
+            iPHostEntry.Aliases = new string[arrayList.Count];
+            arrayList.CopyTo(iPHostEntry.Aliases, 0);
+            return iPHostEntry;
         }
 
         /// <summary>将由字符串表示的 IPv4 地址转换为 32 位整数。</summary>

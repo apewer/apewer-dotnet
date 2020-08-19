@@ -16,10 +16,9 @@ namespace Apewer.Internals.Interop
         public static extern int CloseHandle(int hObject);
 
         /// <summary>关闭内核对象句柄。</summary>
-        /// <param name="hObject"></param>
-        /// <returns></returns>
-        [DllImport("kernel32.dll")]
-        public static extern bool CloseHandle(IntPtr hObject);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool CloseHandle(IntPtr handle);
 
         /// <summary>打开要映射的文件。</summary>
         /// <param name="lpFileName"></param>
