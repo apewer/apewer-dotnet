@@ -186,23 +186,19 @@ namespace Apewer.Web
 
             // 检测代理 IP。
             var headers = GetHeaders(request);
-            var proxyIP = headers.GetValue("Ali-Cdn-Real-Ip", true).SafeTrim();
+            var proxyIP = headers.GetValue("Ali-CDN-Real-IP", true).SafeTrim();
             if (proxyIP.NotEmpty())
             {
-                if (proxyIP.IndexOf(" ") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf(" "));
-                if (proxyIP.IndexOf("|") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf("|"));
-                if (proxyIP.IndexOf(",") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf(","));
-                if (proxyIP.IndexOf(":") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf(":"));
+                var split = proxyIP.Split(' ', '|', ',', ':');
+                proxyIP = split.Length > 0 ? split[0] : null;
             }
             if (proxyIP.IsEmpty())
             {
                 proxyIP = headers.GetValue("X-Forwarded-For", true).SafeTrim();
                 if (proxyIP.NotEmpty())
                 {
-                    if (proxyIP.IndexOf(" ") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf(" "));
-                    if (proxyIP.IndexOf("|") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf("|"));
-                    if (proxyIP.IndexOf(",") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf(","));
-                    if (proxyIP.IndexOf(":") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf(":"));
+                    var split = proxyIP.Split(' ', '|', ',', ':');
+                    proxyIP = split.Length > 0 ? split[0] : null;
                 }
             }
             if (proxyIP.NotEmpty() && ips.Contains(proxyIP)) return true;
@@ -383,15 +379,11 @@ namespace Apewer.Web
 
         #region api
 
-#if NETFX
-
         /// <summary>获取 URL 查询段，不存在的段为 NULL 值。可要求解码。</summary>
         public static string GetSegmentalUrl(ApiRequest request, int index = 3, bool decode = false)
         {
             return request == null ? null : GetSegmental(request.Url, index, decode);
         }
-
-#endif
 
         /// <summary>获取参数。</summary>
         public static string GetParameter(List<KeyValuePair<string, string>> parameters, params string[] names)

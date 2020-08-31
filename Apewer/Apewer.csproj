@@ -7,7 +7,7 @@
     <AssemblyName>Apewer</AssemblyName>
     <PackageId>Apewer</PackageId>
     <Title>Apewer</Title>
-    <Version>6.0.6</Version>
+    <Version>6.0.7</Version>
   </PropertyGroup>
 
   <!-- Info -->

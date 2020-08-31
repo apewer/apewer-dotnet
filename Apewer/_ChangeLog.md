@@ -5,6 +5,9 @@
 
 ### 最新提交
 
+### 6.0.7
+- 修正 MySql 使用 List 时的性能问题。
+
 ### 6.0.6
 - 修正内网环境中 WebUtility.FromTrusted 的判断。
 
