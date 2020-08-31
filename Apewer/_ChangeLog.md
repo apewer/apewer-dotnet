@@ -5,6 +5,9 @@
 
 ### 最新提交
 
+### 6.0.6
+- 修正内网环境中 WebUtility.FromTrusted 的判断。
+
 ### 6.0.5
 - 对 WindowsUtility.RunConsole 增加重载，可按行获取输出，且可获取错误流；
 - 调整 FromTrusted 的规则，减少了存在反向代理时的误判。

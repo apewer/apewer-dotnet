@@ -205,14 +205,22 @@ namespace Apewer.Web
                     if (proxyIP.IndexOf(":") > 0) proxyIP = proxyIP.Substring(0, proxyIP.IndexOf(":"));
                 }
             }
-            if (proxyIP.NotEmpty()) return ips.Contains(proxyIP);
+            if (proxyIP.NotEmpty() && ips.Contains(proxyIP)) return true;
 
             // 检测直连 IP，
             var directIP = GetDirectIP(request);
             if (NetworkUtility.IsIP(directIP))
             {
-                if (NetworkUtility.FromLAN(directIP)) return true;
-                if (ips.Contains(directIP)) return true;
+                if (proxyIP.IsEmpty())
+                {
+                    if (NetworkUtility.FromLAN(directIP)) return true;
+                    if (ips.Contains(directIP)) return true;
+                }
+                else
+                {
+                    if (NetworkUtility.FromLAN(proxyIP) && NetworkUtility.FromLAN(directIP)) return true;
+                }
+
             }
 
             return false;
