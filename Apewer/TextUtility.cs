@@ -353,7 +353,10 @@ namespace Apewer
         {
             if (string.IsNullOrEmpty(text)) return Constant.EmptyString;
             var input = ToLower(text);
-            var max = maxLength > 0 ? maxLength : input.Length;
+
+            var max = input.Length;
+            if (maxLength > 0 && maxLength < input.Length) max = maxLength;
+
             var sb = new StringBuilder();
             for (var i = 0; i < max; i++)
             {

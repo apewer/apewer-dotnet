@@ -5,6 +5,9 @@
 
 ### 最新提交
 
+### 6.0.10
+- 修正 SafeKey 错误。
+
 ### 6.0.9
 - 调整了 TextUtility.SafeKey 的长度限制。
 
