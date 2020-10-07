@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -20,22 +21,13 @@ namespace Apewer
         public const string EmptyString = Constant.EmptyString;
 
         /// <summary>合并为字符串。</summary>
-        public static string Merge(params object[] cells)
-        {
-            return Join(null, cells);
-        }
+        public static string Merge(params object[] cells) => Join(null, cells);
 
         /// <summary>合并为字符串。</summary>
-        public static string Merge(IEnumerable<object> cells)
-        {
-            return Join(null, (IEnumerable<object>)cells);
-        }
+        public static string Merge(IEnumerable<object> cells) => Join(null, (IEnumerable<object>)cells);
 
         /// <summary>合并为字符串。</summary>
-        public static string Join(string separator, params object[] cells)
-        {
-            return Join(separator, (IEnumerable<object>)cells);
-        }
+        public static string Join(string separator, params object[] cells) => Join(separator, (IEnumerable<object>)cells);
 
         /// <summary>合并为字符串。</summary>
         public static string Join(string separator, IEnumerable<object> cells)
@@ -62,22 +54,13 @@ namespace Apewer
         /// <summary>重复指定子字符串，直到达到指定长度。</summary>
         /// <param name="cell">子字符串。</param>
         /// <param name="length">目标字符串的长度。</param>
-        public static string CopyChar(string cell, int length)
-        {
-            return TextGenerator.CopyChar(cell, length);
-        }
+        public static string CopyChar(string cell, int length) => TextGenerator.CopyChar(cell, length);
 
         /// <summary>获取指定长的的空格。</summary>
-        public static string Space(int length)
-        {
-            return TextGenerator.Space(length);
-        }
+        public static string Space(int length) => TextGenerator.Space(length);
 
         /// <summary>将文本以转换为字节数组。默认 Encoding 为 UTF-8。</summary>
-        public static byte[] ToBinary(string text, Encoding encoding = null)
-        {
-            return TextConverter.ToBinary(text, encoding ?? Encoding.UTF8);
-        }
+        public static byte[] ToBinary(string text, Encoding encoding = null) => TextConverter.ToBinary(text, encoding ?? Encoding.UTF8);
 
         /// <summary>将字节数组转换为文本。默认 Encoding 为 UTF-8。</summary>
         public static string FromBinary(byte[] bytes, Encoding encoding = null)
@@ -93,22 +76,13 @@ namespace Apewer
         }
 
         /// <summary>将明文文本以 UTF-8 转换为 Base64 文本。</summary>
-        public static string ToBase64(string plain)
-        {
-            return TextConverter.ToBase64(plain);
-        }
+        public static string ToBase64(string plain) => TextConverter.ToBase64(plain);
 
         /// <summary>将 Base64 文本以 UTF-8 转换为明文文本。</summary>
-        public static string FromBase64(string cipher)
-        {
-            return TextConverter.FromBase64(cipher);
-        }
+        public static string FromBase64(string cipher) => TextConverter.FromBase64(cipher);
 
         /// <summary>byte -> plain</summary>
-        public static string EncodeByte(byte @byte)
-        {
-            return TextConverter.EncodeByte(@byte);
-        }
+        public static string EncodeByte(byte @byte) => TextConverter.EncodeByte(@byte);
 
         /// <summary>binary -> hex plain</summary>
         public static string EncodeBinary(byte[] bytes)
@@ -117,126 +91,66 @@ namespace Apewer
         }
 
         /// <summary>hex text -> plain</summary>
-        public static string EncodeText(string text, bool delimiter = false)
-        {
-            return TextConverter.EncodeText(text, delimiter);
-        }
+        public static string EncodeText(string text, bool delimiter = false) => TextConverter.EncodeText(text, delimiter);
 
         /// <summary>hex plain -> binary</summary>
-        public static byte[] DecodeBinary(string plain)
-        {
-            return TextConverter.DecodeBinary(plain);
-        }
+        public static byte[] DecodeBinary(string plain) => TextConverter.DecodeBinary(plain);
 
         /// <summary>hex plain -> text</summary>
-        public static string DecodeText(string plain)
-        {
-            return TextConverter.DecodeText(plain);
-        }
+        public static string DecodeText(string plain) => TextConverter.DecodeText(plain);
 
         /// <summary>将字节数组格式化为字符串。</summary>
-        public static string FormatX2(params byte[] bytes)
-        {
-            return TextConverter.FormatX2(bytes);
-        }
+        public static string FormatX2(params byte[] bytes) => TextConverter.FormatX2(bytes);
 
         /// <summary>获取单精度浮点对象。</summary>
-        public static Single GetFloat(char origin)
-        {
-            return TextConverter.GetSingle(origin.ToString());
-        }
+        public static Single GetFloat(char origin) => TextConverter.GetSingle(origin.ToString());
 
         /// <summary>获取单精度浮点对象。</summary>
-        public static Single GetFloat(string origin)
-        {
-            return TextConverter.GetSingle(origin);
-        }
+        public static Single GetFloat(string origin) => TextConverter.GetSingle(origin);
 
         /// <summary>获取单精度浮点对象。</summary>
-        public static Single GetSingle(char origin)
-        {
-            return TextConverter.GetSingle(origin.ToString());
-        }
+        public static Single GetSingle(char origin) => TextConverter.GetSingle(origin.ToString());
 
         /// <summary>获取单精度浮点对象。</summary>
-        public static Single GetSingle(string origin)
-        {
-            return TextConverter.GetSingle(origin);
-        }
+        public static Single GetSingle(string origin) => TextConverter.GetSingle(origin);
 
         /// <summary>获取双精度浮点对象。</summary>
-        public static Double GetDouble(char origin)
-        {
-            return TextConverter.GetDouble(origin.ToString());
-        }
+        public static Double GetDouble(char origin) => TextConverter.GetDouble(origin.ToString());
 
         /// <summary>获取双精度浮点对象。</summary>
-        public static Double GetDouble(string origin)
-        {
-            return TextConverter.GetDouble(origin);
-        }
+        public static Double GetDouble(string origin) => TextConverter.GetDouble(origin);
 
         /// <summary>获取 Decimal 对象。</summary>
-        public static decimal GetDecimal(char origin)
-        {
-            return TextConverter.GetDecimal(origin.ToString());
-        }
+        public static decimal GetDecimal(char origin) => TextConverter.GetDecimal(origin.ToString());
 
         /// <summary>获取 Decimal 对象。</summary>
-        public static decimal GetDecimal(string origin)
-        {
-            return TextConverter.GetDecimal(origin);
-        }
+        public static decimal GetDecimal(string origin) => TextConverter.GetDecimal(origin);
 
         /// <summary>获取 Int16 对象。</summary>
-        public static Int16 GetInt16(char origin)
-        {
-            return TextConverter.GetInt16(origin.ToString());
-        }
+        public static Int16 GetInt16(char origin) => TextConverter.GetInt16(origin.ToString());
 
         /// <summary>获取 Int16 对象。</summary>
-        public static Int16 GetInt16(string origin)
-        {
-            return TextConverter.GetInt16(origin);
-        }
+        public static Int16 GetInt16(string origin) => TextConverter.GetInt16(origin);
 
         /// <summary>获取 Int32 对象。</summary>
-        public static Int32 GetInt32(char origin)
-        {
-            return TextConverter.GetInt32(origin.ToString());
-        }
+        public static Int32 GetInt32(char origin) => TextConverter.GetInt32(origin.ToString());
 
         /// <summary>获取 Int32 对象。</summary>
-        public static Int32 GetInt32(string origin)
-        {
-            return TextConverter.GetInt32(origin);
-        }
+        public static Int32 GetInt32(string origin) => TextConverter.GetInt32(origin);
 
         /// <summary>获取 Int64 对象。</summary>
-        public static Int64 GetInt64(char origin)
-        {
-            return TextConverter.GetInt64(origin.ToString());
-        }
+        public static Int64 GetInt64(char origin) => TextConverter.GetInt64(origin.ToString());
 
         /// <summary>获取 Int64 对象。</summary>
-        public static Int64 GetInt64(string origin)
-        {
-            return TextConverter.GetInt64(origin);
-        }
+        public static Int64 GetInt64(string origin) => TextConverter.GetInt64(origin);
 
         /// <summary>为字符串前添加字符“0”。</summary>
         /// <param name="origin">原字符串，内容应为整数、小数或十六进制数，若格式不符则返回原字符串。</param>
         /// <param name="length">新字符串的长度，若大于原数字长度，则不添加额外的“0”。</param>
-        public static string PreZero(string origin, int length = 0)
-        {
-            return TextModifier.PreZero(origin, length);
-        }
+        public static string PreZero(string origin, int length = 0) => TextModifier.PreZero(origin, length);
 
         /// <summary>删除字符串前额外的字符“0”。</summary>
-        public static string RemoveZero(string argValue)
-        {
-            return TextModifier.RemoveZero(argValue);
-        }
+        public static string RemoveZero(string text) => TextModifier.RemoveZero(text);
 
         /// <summary>替换父字符串中的子字符串。</summary>
         /// <param name="parent">父字符串。</param>
@@ -244,19 +158,13 @@ namespace Apewer
         /// <param name="old">原子字符串。</param>
         /// <param name="ignoreCase">查找时是否忽略父字符串和原子字符串大小写。</param>
         /// <returns>替换后的父字符串。</returns>
-        public static string Replace(string parent, string old, string @new, bool ignoreCase = false)
-        {
-            return TextModifier.Replace(parent, old, @new, ignoreCase);
-        }
+        public static string Replace(string parent, string old, string @new, bool ignoreCase = false) => TextModifier.Replace(parent, old, @new, ignoreCase);
 
         /// <summary>修复文本后缀。默认用于修复 Windows 目录路径。</summary>
         /// <param name="origin">原文本。</param>
         /// <param name="include">True：追加指定后缀；False：去除指定后缀。</param>
         /// <param name="foot">后缀文本。</param>
-        public static string AssureEnds(string origin, bool include = true, string foot = "\\")
-        {
-            return TextModifier.AssureEnds(origin, include, foot);
-        }
+        public static string AssureEnds(string origin, bool include = true, string foot = "\\") => TextModifier.AssureEnds(origin, include, foot);
 
         /// <summary>用单字符作为分隔符拆分文本。</summary>
         public static string[] Split(string text, char separator)
@@ -357,67 +265,40 @@ namespace Apewer
         /// <summary>移除字符串前后的空白。</summary>
         /// <param name="origin">原始字符串。</param>
         /// <param name="allCases">所有情况，全角空格将被去除。</param>
-        public static string Trim(string origin, bool allCases)
-        {
-            return TextModifier.Trim(origin, allCases);
-        }
+        public static string Trim(string origin, bool allCases) => TextModifier.Trim(origin, allCases);
 
         /// <summary>防注入处理，去除会引发代码注入的字符。可限定字符串长度。</summary>
-        public static string AntiInject(string text, int length, params char[] blacklist)
-        {
-            return TextModifier.AntiInject(text, -1, blacklist);
-        }
+        public static string AntiInject(string text, int length, params char[] blacklist) => TextModifier.AntiInject(text, length, blacklist);
 
         /// <summary>防注入处理，去除会引发代码注入的字符。可限定字符串长度。</summary>
-        public static string AntiInject(string text, int length, IEnumerable<char> blacklist)
-        {
-            return TextModifier.AntiInject(text, -1, blacklist);
-        }
+        public static string AntiInject(string text, int length, IEnumerable<char> blacklist) => TextModifier.AntiInject(text, length, blacklist);
 
         /// <summary>防注入处理，去除会引发代码注入的字符。可限定字符串长度。</summary>
         public static string AntiInject(string text, int length = -1, string blacklist = Constant.InjectDefaultBlackList)
         {
-            return TextModifier.AntiInject(text, -1, blacklist == null ? null : blacklist.ToCharArray());
+            return TextModifier.AntiInject(text, length, blacklist == null ? null : blacklist.ToCharArray());
         }
 
         /// <summary>剪取文本内容，若指定头部为空则从原文本首部起，若指定尾部为空则至原文本末尾。</summary>
-        public static string Cut(string origin, string head = null, string foot = null)
-        {
-            return TextModifier.Cut(origin, head, foot);
-        }
+        public static string Cut(string origin, string head = null, string foot = null) => TextModifier.Cut(origin, head, foot);
 
         /// <summary>比较两个字符串的相似度。返回值大于 0，小于等于 1。</summary>
         /// <param name="arg1"></param>
         /// <param name="arg2"></param>
         /// <returns></returns>
-        public static double Similarity(string arg1, string arg2)
-        {
-            return Levenshtein.Compute(arg1, arg2).Rate;
-        }
+        public static double Similarity(string arg1, string arg2) => Levenshtein.Compute(arg1, arg2).Rate;
 
         /// <summary>判断对象为 Null、空字符串或空白字符串。</summary>
-        public static bool IsEmpty(string text)
-        {
-            return TextVerifier.IsEmpty(text);
-        }
+        public static bool IsEmpty(string text) => TextVerifier.IsEmpty(text);
 
         /// <summary>判断对象为含有内容的字符串。</summary>
-        public static bool NotEmpty(string text)
-        {
-            return !TextVerifier.IsEmpty(text);
-        }
+        public static bool NotEmpty(string text) => !TextVerifier.IsEmpty(text);
 
         /// <summary>判断对象为 Null、空字符串或无实际内容的字符串。</summary>
-        public static bool IsBlank(string text, bool allCases = false)
-        {
-            return TextVerifier.IsBlank(text, allCases);
-        }
+        public static bool IsBlank(string text, bool allCases = false) => TextVerifier.IsBlank(text, allCases);
 
         /// <summary>判断对象为含有实际内容的字符串。</summary>
-        public static bool NotBlank(string text, bool allCases = false)
-        {
-            return !TextVerifier.IsBlank(text, allCases);
-        }
+        public static bool NotBlank(string text, bool allCases = false) => !TextVerifier.IsBlank(text, allCases);
 
         /// <summary>生成新的 GUID（不带连字符、小写）。</summary>
         public static string NewGuid(bool hyphenation = false, bool lower = true)
@@ -435,75 +316,60 @@ namespace Apewer
         /// <summary>生成随机字符串，出现的字符由字符池指定，默认池包含数字和字母。</summary>
         /// <param name="pool">字符池，字符池中每个字符在随机字符串中出现的概率约等。</param>
         /// <param name="length">随机字符串的长度。</param>
-        public static string Random(int length, string pool = "0123456789abcdefghijklmnopqrstuvwxyz")
-        {
-            return RandomHelper.RandomCustom(pool, length);
-        }
+        public static string Random(int length, string pool = "0123456789abcdefghijklmnopqrstuvwxyz") => RandomHelper.RandomCustom(pool, length);
 
         /// <summary>对字符串列表去重。指定 valid 参数时将去除 NULL、空字符串和空白字符串。</summary>
-        public static List<string> Distinct(IEnumerable<string> origin, bool valid = false)
-        {
-            return TextModifier.Distinct(origin, valid);
-        }
+        public static List<string> Distinct(IEnumerable<string> origin, bool valid = false) => TextModifier.Distinct(origin, valid);
 
         /// <summary>约束字符串长度范围，超出的部分将被截取去除。</summary>
-        public static string RestrictLength(string origin, int length)
-        {
-            return TextModifier.RestrictLength(origin, length);
-        }
+        public static string RestrictLength(string origin, int length) => TextModifier.RestrictLength(origin, length);
 
         /// <summary>约束字符串长度为 32，超出的部分将被截取去除。</summary>
-        public static string Restrict32(string origin)
-        {
-            return TextModifier.RestrictLength(origin, 32);
-        }
+        public static string Restrict32(string origin) => TextModifier.RestrictLength(origin, 32);
 
         /// <summary>约束字符串长度为 255，超出的部分将被截取去除。</summary>
-        public static string Restrict255(string origin)
-        {
-            return TextModifier.RestrictLength(origin, 255);
-        }
+        public static string Restrict255(string origin) => TextModifier.RestrictLength(origin, 255);
 
         /// <summary>约束字符串长度为 2000，超出的部分将被截取去除。</summary>
-        public static string Restrict2000(string origin)
-        {
-            return TextModifier.RestrictLength(origin, 2000);
-        }
+        public static string Restrict2000(string origin) => TextModifier.RestrictLength(origin, 2000);
 
         /// <summary>约束字符串中的字符，不允许的字符将被去除。</summary>
-        public static string RestrictCharacters(string origin, params char[] allowable)
-        {
-            return TextModifier.RestrictCharacters(origin, new string(allowable));
-        }
+        public static string RestrictCharacters(string origin, params char[] allowable) => TextModifier.RestrictCharacters(origin, new string(allowable));
 
         /// <summary>约束字符串中的字符，不允许的字符将被去除。</summary>
-        public static string RestrictCharacters(string origin, string allowable)
-        {
-            return TextModifier.RestrictCharacters(origin, allowable);
-        }
+        public static string RestrictCharacters(string origin, string allowable) => TextModifier.RestrictCharacters(origin, allowable);
 
         /// <summary>约束字符串中的字符，只保留字母。</summary>
-        public static string RestrictLetters(string origin)
-        {
-            return TextModifier.RestrictCharacters(origin, Constant.LetterCollection);
-        }
+        public static string RestrictLetters(string origin) => TextModifier.RestrictCharacters(origin, Constant.LetterCollection);
 
         /// <summary>约束字符串中的字符，只保留数字。</summary>
-        public static string RestrictNumeric(string origin)
-        {
-            return TextModifier.RestrictCharacters(origin, Constant.NumberCollection);
-        }
+        public static string RestrictNumeric(string origin) => TextModifier.RestrictCharacters(origin, Constant.NumberCollection);
 
         /// <summary>约束字符串，只保留 GUID 可能出现的字符，根据连字符限定长度为 32 或 36。</summary>
-        public static string RestrictGuid(string origin)
+        public static string RestrictGuid(string origin) => TextModifier.RestrictGuid(origin);
+
+        /// <summary>返回此字符串的安全键副本，只保留数据记录主键中可能出现的字符，默认限制长度为 255 字符。</summary>
+        public static string SafeKey(string text, int maxLength = 255)
         {
-            return TextModifier.RestrictGuid(origin);
+            if (string.IsNullOrEmpty(text)) return Constant.EmptyString;
+            var input = ToLower(text);
+            var max = maxLength > 0 ? maxLength : input.Length;
+            var sb = new StringBuilder();
+            for (var i = 0; i < max; i++)
+            {
+                var c = input[i];
+                if (Constant.HexCollection.IndexOf(c) < 0) continue;
+                sb.Append(c);
+            }
+            var result = sb.ToString();
+            return result;
         }
 
         /// <summary>追加字符串。</summary>
-        public static void Append(StringBuilder builder, params object[] cells)
+        public static StringBuilder Append(StringBuilder builder, params object[] cells)
         {
             if (builder != null) builder.Append(Join(null, cells));
+            return builder;
         }
 
         /// <summary>对 URL 编码。</summary>

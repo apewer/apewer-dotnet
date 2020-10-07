@@ -5,6 +5,9 @@
 
 ### 最新提交
 
+### 6.0.9
+- 调整了 TextUtility.SafeKey 的长度限制。
+
 ### 6.0.8
 - Query.SimpleColumn 不再去重，提升性能。
 

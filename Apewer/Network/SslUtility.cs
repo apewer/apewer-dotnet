@@ -19,7 +19,7 @@ namespace Apewer.Network
             set { ServicePointManager.ServerCertificateValidationCallback = value; }
         }
 
-        /// <summary>证书验证。</summary>
+        /// <summary>证书验证。忽略所有错误。</summary>
         public static bool ApproveAll(object sender, X509Certificate certificate, X509Chain chain, SslPolicyErrors errors)
         {
             return true;
@@ -39,7 +39,7 @@ namespace Apewer.Network
             return null;
         }
 
-        /// <summary>证书验证。</summary>
+        /// <summary>证书验证。要求必须有正确的证书。</summary>
         public static bool ApproveRight(object sender, X509Certificate certificate, X509Chain chain, SslPolicyErrors errors)
         {
             return (errors == SslPolicyErrors.None) ? true : false;

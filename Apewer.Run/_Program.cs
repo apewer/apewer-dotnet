@@ -1,6 +1,7 @@
 ﻿using Apewer;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Reflection;
 
 namespace Apewer.Run
@@ -16,6 +17,9 @@ namespace Apewer.Run
             // Console.WriteLine(NetworkUtility.Resolve2("www.baidu.com"));
 
             // RunPublicClass(args);
+
+            // new FileRenamer();
+            // new HashComputer();
 
             Console.WriteLine("ended");
             Console.ReadKey();

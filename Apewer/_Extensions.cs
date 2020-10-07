@@ -192,7 +192,7 @@ public static class Extensions
     public static string[] Split(this string @this, params char[] separators) => TextUtility.Split(@this, separators);
 
     /// <summary>返回此字符串的安全键副本。</summary>
-    public static string SafeKey(this string @this) => TextUtility.RestrictGuid(@this);
+    public static string SafeKey(this string @this, int maxLength = 255) => TextUtility.SafeKey(@this, maxLength);
 
     /// <summary>移除字符串前后的空白。</summary>
     public static string SafeTrim(this string @this) => TextUtility.Trim(@this);
