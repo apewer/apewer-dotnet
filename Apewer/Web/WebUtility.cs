@@ -5,6 +5,8 @@ using System.Text;
 using System.Diagnostics;
 using Apewer.Models;
 using System.IO;
+using System.Collections;
+using Apewer.Source;
 
 #if NETFX
 using System.Web;
@@ -373,6 +375,57 @@ namespace Apewer.Web
             try { response.Close(); } catch { }
             // try { response.End(); } catch { }
 #endif
+        }
+
+        /// <summary>设置响应，当发生错误时设置响应。返回错误信息。</summary>
+        public static string Respond(ApiResponse response, IList list, bool lower = true, int depth = -1, bool force = false)
+        {
+            if (response == null) return "Response 对象无效。";
+
+            if (list == null)
+            {
+                var error = "列表对象无效。";
+                response.Error(error);
+                return error;
+            }
+
+            var json = Json.Parse(list, lower, depth, force);
+            if (json == null || !json.Available)
+            {
+                var error = "列表无法序列化。";
+                response.Error(error);
+                return error;
+            }
+
+            if (response.Data == null) response.Data = Json.NewObject();
+            response.Data.SetProperty("count", list.Count);
+            response.Data.SetProperty("list", Json.Parse(list, lower, depth, force));
+            return null;
+        }
+
+        /// <summary>设置响应，当发生错误时设置响应。返回错误信息。</summary>
+        public static string Respond(ApiResponse response, Record record, bool lower = true)
+        {
+            if (response == null) return "Response 对象无效。";
+
+            if (record == null)
+            {
+                var error = "记录无效。";
+                response.Error(error);
+                return error;
+            }
+
+            var json = Json.Parse(record, lower);
+            if (json == null || !json.Available)
+            {
+                var error = "记录无法序列化。";
+                response.Error(error);
+                return error;
+            }
+
+            if (response.Data == null) response.Data = Json.NewObject();
+            response.Data.Reset(json);
+            return null;
         }
 
         #endregion
