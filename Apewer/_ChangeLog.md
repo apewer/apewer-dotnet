@@ -5,6 +5,9 @@
 
 ### 最新提交
 
+### 6.0.12
+- 扩展方法 ToSingle、ToDouble、ToDecimal 支持输入百分号。
+
 ### 6.0.11
 - 扩展方法 ApiResponse.Respond 支持返回错误信息。
 

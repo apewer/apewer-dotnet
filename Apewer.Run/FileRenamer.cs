@@ -15,22 +15,20 @@ namespace Apewer.Run
         {
             // RenameZQSV();
 
-            var paths = StorageUtility.GetSubFiles(@"Y:\telecast\芸汐传", true);
+            var dir = @"E:\Breaking Bad";
+
+            var paths = StorageUtility.GetSubFiles(dir, true);
+            var array = Json.NewArray();
             foreach (var path in paths)
             {
                 var name = Path.GetFileName(path);
 
-                // name = name.Replace(" ", "");
-                name = name.Replace(".qsv.flv.mp4", ".mp4");
-                name = name.Replace(".qsv.flv.mp4", "");
-                name = name.Replace("【4K】", "");
+                if (name.EndsWith(".mkv")) continue;
+                if (name.EndsWith(".json")) continue;
 
-                var split = name.Split(' ');
-                split[1] = split[1].Replace("第", "").Replace("集", "");
-                if (split[1].Length == 1) split[1] = "0" + split[1];
-                split[1] = "第 " + split[1] + " 集";
-
-                name = string.Join(" - ", split) + ".mp4";
+                name = name.Replace("Breaking Bad - ", "");
+                array.AddItem(name);
+                name = name + ".srt";
 
                 var newPath = Path.Combine(Path.GetDirectoryName(path), name);
                 if (newPath != path)
@@ -40,6 +38,7 @@ namespace Apewer.Run
                 }
                 // else Console.WriteLine(path);
             }
+            StorageUtility.WriteFile(Path.Combine(dir, "info.json"), array.ToString(true).ToBinary());
         }
 
         void RenameZQSV()

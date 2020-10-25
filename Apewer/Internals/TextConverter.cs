@@ -235,33 +235,48 @@ namespace Apewer.Internals
         }
 
         /// <summary>获取单精度浮点对象。</summary>
-        public static Single GetSingle(string argValue)
+        public static Single GetSingle(string text)
         {
-            if (!string.IsNullOrEmpty(argValue))
+
+            if (!string.IsNullOrEmpty(text))
             {
                 try
                 {
-                    if (TextVerifier.IsNumber(argValue))
+                    var t = text.Trim();
+                    var p = 0;
+                    while (t.Length > 0 && t.EndsWith("%"))
                     {
-                        return Convert.ToSingle(argValue);
+                        t = t.Substring(0, t.Length - 1);
+                        p += 1;
                     }
+                    var v = Convert.ToSingle(t);
+                    if (p > 0) v /= Convert.ToSingle(Math.Pow(100D, p));
+                    return v;
+                    // if (TextVerifier.IsNumber(argValue)) return Convert.ToSingle(argValue);
                 }
                 catch { }
             }
-            return 0;
+            return 0F;
         }
 
         /// <summary>获取双精度浮点对象。</summary>
-        public static Double GetDouble(string argValue)
+        public static Double GetDouble(string text)
         {
-            if (!string.IsNullOrEmpty(argValue))
+            if (!string.IsNullOrEmpty(text))
             {
                 try
                 {
-                    if (TextVerifier.IsNumber(argValue))
+                    var t = text.Trim();
+                    var p = 0;
+                    while (t.Length > 0 && t.EndsWith("%"))
                     {
-                        return Convert.ToDouble(argValue);
+                        t = t.Substring(0, t.Length - 1);
+                        p += 1;
                     }
+                    var v = Convert.ToDouble(t);
+                    if (p > 0) v /= Math.Pow(100D, p);
+                    return v;
+                    // if (TextVerifier.IsNumber(text)) return Convert.ToDouble(text);
                 }
                 catch { }
             }
@@ -269,25 +284,42 @@ namespace Apewer.Internals
         }
 
         /// <summary>获取 Decimal 对象。</summary>
-        public static decimal GetDecimal(string argValue)
+        public static decimal GetDecimal(string text)
         {
-            decimal result = 0;
-            if (!string.IsNullOrEmpty(argValue))
+            if (!string.IsNullOrEmpty(text))
             {
                 try
                 {
-                    result = Convert.ToDecimal(argValue);
+                    var t = text.Trim();
+                    var p = 0;
+                    while (t.Length > 0 && t.EndsWith("%"))
+                    {
+                        t = t.Substring(0, t.Length - 1);
+                        p += 1;
+                    }
+                    var v = Convert.ToDecimal(t);
+                    if (p > 0) v /= Convert.ToDecimal(Math.Pow(100D, p));
+                    return v;
                 }
                 catch
                 {
                     try
                     {
-                        result = decimal.Parse(argValue, System.Globalization.NumberStyles.Float);
+                        var t = text.Trim();
+                        var p = 0;
+                        while (t.Length > 0 && t.EndsWith("%"))
+                        {
+                            t = t.Substring(0, t.Length - 1);
+                            p += 1;
+                        }
+                        var v = decimal.Parse(t, System.Globalization.NumberStyles.Float);
+                        if (p > 0) v /= Convert.ToDecimal(Math.Pow(100D, p));
+                        return v;
                     }
                     catch { }
                 }
             }
-            return result;
+            return 0M;
         }
 
         /// <summary>获取 Byte 对象。</summary>

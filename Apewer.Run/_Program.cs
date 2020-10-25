@@ -18,6 +18,7 @@ namespace Apewer.Run
 
             // RunPublicClass(args);
 
+            // new Batch();
             // new FileRenamer();
             // new HashComputer();
 
