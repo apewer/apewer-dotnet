@@ -5,6 +5,10 @@
 
 ### 最新提交
 
+### 6.0.13
+- 从文本转换到 Single、Double 和 Decimal，在转换前将自动修剪；
+- 不再强制要求在启动 Kestrel 前调用 SetKestrelEntries。
+
 ### 6.0.12
 - 扩展方法 ToSingle、ToDouble、ToDecimal 支持输入百分号。
 

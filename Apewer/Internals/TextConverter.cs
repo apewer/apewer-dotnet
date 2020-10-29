@@ -243,6 +243,9 @@ namespace Apewer.Internals
                 try
                 {
                     var t = text.Trim();
+                    t = t.Replace(" ", "").Replace(",", "").Replace("，", "");
+                    t = t.Replace("。", ".");
+
                     var p = 0;
                     while (t.Length > 0 && t.EndsWith("%"))
                     {
@@ -267,6 +270,9 @@ namespace Apewer.Internals
                 try
                 {
                     var t = text.Trim();
+                    t = t.Replace(" ", "").Replace(",", "").Replace("，", "");
+                    t = t.Replace("。", ".");
+
                     var p = 0;
                     while (t.Length > 0 && t.EndsWith("%"))
                     {
@@ -291,6 +297,9 @@ namespace Apewer.Internals
                 try
                 {
                     var t = text.Trim();
+                    t = t.Replace(" ", "").Replace(",", "").Replace("，", "");
+                    t = t.Replace("。", ".");
+
                     var p = 0;
                     while (t.Length > 0 && t.EndsWith("%"))
                     {
@@ -306,6 +315,9 @@ namespace Apewer.Internals
                     try
                     {
                         var t = text.Trim();
+                        t = t.Replace(" ", "").Replace(",", "").Replace("，", "");
+                        t = t.Replace("。", ".");
+
                         var p = 0;
                         while (t.Length > 0 && t.EndsWith("%"))
                         {

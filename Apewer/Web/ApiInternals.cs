@@ -34,7 +34,7 @@ namespace Apewer.Web
 
         public static List<Assembly> Assemblies { get { return _assemblies; } set { _assemblies = value; } }
 
-        internal static Dictionary<string, ApiApplication> GetEntries(IEnumerable<Assembly> assemblies, bool sort = false)
+        internal static Dictionary<string, ApiApplication> GetEntries(IEnumerable<Assembly> assemblies, bool sort = true)
         {
             var entries = new Dictionary<string, ApiApplication>();
 
@@ -67,14 +67,14 @@ namespace Apewer.Web
 
                     var fns = new List<string>();
                     fns.AddRange(ClassUtility.GetOrigin(fes).Keys);
-                    if (sort) fns = SortUtility.Ascend(fns);
+                    if (sort) fns.Sort();
                     foreach (var i in fns) application.Functions.Add(i, fes[i]);
                 }
             }
 
             var ans = new List<string>();
             ans.AddRange(ClassUtility.GetOrigin(aes).Keys);
-            if (sort) ans = SortUtility.Ascend(ans);
+            if (sort) ans.Sort();
             foreach (var i in ans) entries.Add(i, aes[i]);
 
             return entries;
