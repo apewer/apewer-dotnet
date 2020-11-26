@@ -5,6 +5,10 @@
 
 ### 最新提交
 
+### 6.0.14
+- 修正了 Json.Parse 的 NULL 引用问题；
+- 修正了生成 MySQL 的 Insert 语句字段报错问题。
+
 ### 6.0.13
 - 从文本转换到 Single、Double 和 Decimal，在转换前将自动修剪；
 - 不再强制要求在启动 Kestrel 前调用 SetKestrelEntries。
