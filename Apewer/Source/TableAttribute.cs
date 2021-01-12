@@ -15,6 +15,8 @@ namespace Apewer.Source
         private string _name;
         private bool _independent = false;
 
+        private bool _locked = false;
+
         /// <summary></summary>
         public TableAttribute(string name = null)
         {
@@ -27,24 +29,38 @@ namespace Apewer.Source
             _name = TableStructure.RestrictName(name, underline);
         }
 
-        /// <summary></summary>
+        /// <summary>表名。</summary>
         public string Name
         {
             get { return _name; }
-            set { _name = TableStructure.RestrictName(value, false); }
+            set
+            {
+                if (_locked) return;
+                _name = TableStructure.RestrictName(value, false);
+            }
         }
 
         /// <summary></summary>
         public bool Independent
         {
             get { return _independent; }
-            internal set { _independent = value; }
+            internal set
+            {
+                if (_locked) return;
+                _independent = value;
+            }
         }
 
         /// <summary></summary>
         public override int GetHashCode()
         {
             return _name.GetHashCode();
+        }
+
+        /// <summary>锁定属性，阻止修改。</summary>
+        public void Lock()
+        {
+            _locked = true;
         }
 
     }

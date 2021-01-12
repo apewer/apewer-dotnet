@@ -1,7 +1,5 @@
 ﻿#if NET40 || NET461
 
-/* 2020.9.4.0 */
-
 using Apewer;
 using Apewer.Source;
 using Externals.MySql.Data.MySqlClient;
@@ -415,12 +413,12 @@ namespace Apewer.Source
             return CreateTable(model.GetType());
         }
 
-        /// <summary></summary>
         /// <summary>插入记录。成功时候返回空字符串，发生异常时返回异常信息。</summary>
-        public string Insert(Record entity)
+        public string Insert(Record entity, bool resetKey = false)
         {
             if (entity == null) return "参数无效。";
             entity.FixProperties();
+            if (resetKey) Record.ResetKey(entity);
 
             var structure = null as TableStructure;
             try { structure = TableStructure.ParseModel(entity); }
@@ -477,7 +475,7 @@ namespace Apewer.Source
             }
         }
 
-        /// <summary></summary>
+        /// <summary>获取记录。</summary>
         public Result<T> QueryRecord<T>(string key, long flag = 0) where T : Record
         {
             var k = TextUtility.RestrictGuid(key);
@@ -507,6 +505,25 @@ namespace Apewer.Source
                 var structure = TableStructure.ParseModel(typeof(T));
                 var sqlflag = (flag == 0) ? TextUtility.EmptyString : TextUtility.Merge(" where `_flag`=", flag.ToString());
                 var sql = TextUtility.Merge("select * from `", structure.Table, "`", sqlflag, "; ");
+                return QueryRecords<T>(sql);
+            }
+            catch (Exception exception)
+            {
+                return new Result<List<T>>(exception);
+            }
+        }
+
+        /// <summary>获取记录。</summary>
+        /// <param name="skip">要跳过的记录数，可用最小值为 0。</param>
+        /// <param name="count">要获取的记录数，可用最小值为 1。</param>
+        public Result<List<T>> QueryRecords<T>(int skip, int count) where T : Record
+        {
+            try
+            {
+                if (skip < 0) return new Result<List<T>>(new ArgumentOutOfRangeException(nameof(skip)));
+                if (count < 1) return new Result<List<T>>(new ArgumentOutOfRangeException(nameof(count)));
+                var tableName = TableStructure.ParseTable(typeof(T)).Name;
+                var sql = $"select * from `{tableName}` where _flag = 1 limit {skip}, {count}; ";
                 return QueryRecords<T>(sql);
             }
             catch (Exception exception)
@@ -562,9 +579,110 @@ namespace Apewer.Source
             }
         }
 
+        /// <summary>对表添加列，返回错误信息。</summary>
+        /// <typeparam name="T">记录类型。</typeparam>
+        /// <param name="column">列名称。</param>
+        /// <param name="type">字段类型。</param>
+        /// <param name="length">字段长度，仅对 VarChar 和 NVarChar 类型有效。</param>
+        /// <returns></returns>
+        public string AddColumn<T>(string column, ColumnType type, int length = 0) where T : Record
+        {
+            var columnName = SafeColumn(column);
+            if (columnName.IsEmpty()) return "列名无效。";
+
+            var tableName = TableStructure.ParseTable(typeof(T)).Name;
+
+            var columeType = "";
+            switch (type)
+            {
+                case ColumnType.Integer:
+                    columeType = "bigint";
+                    break;
+                case ColumnType.Float:
+                    columeType = "double";
+                    break;
+                case ColumnType.Binary:
+                    columeType = "longblob";
+                    break;
+                case ColumnType.DateTime:
+                    columeType = "datetime";
+                    break;
+                case ColumnType.VarChar:
+                case ColumnType.NVarChar:
+                    columeType = $"varchar({length})";
+                    break;
+                case ColumnType.VarChar255:
+                case ColumnType.NVarChar255:
+                    columeType = "varchar(255)";
+                    break;
+                case ColumnType.VarCharMax:
+                case ColumnType.NVarCharMax:
+                    columeType = "varchar(max)";
+                    break;
+                case ColumnType.Text:
+                    columeType = "longtext";
+                    break;
+            }
+            if (columeType.IsEmpty()) return "类型不支持。";
+
+            var sql = $"alter table `{tableName}` add {columnName} {columeType}; ";
+            var execute = Execute(sql) as Execute;
+            var error = execute.Error;
+            return error;
+        }
+
         #endregion
 
         #region static
+
+        /// <summary>对文本转义，符合 SQL 安全性。可根据字段类型限制 UTF-8 字节数，默认为 0 时不限制字节数。</summary>
+        public static string Escape(string text, int bytes = 0)
+        {
+            if (text.IsEmpty()) return "";
+
+            var t = text ?? "";
+            t = t.Replace("\\", "\\\\");
+            t = t.Replace("'", "\\'");
+            t = t.Replace("\n", "\\n");
+            t = t.Replace("\r", "\\r");
+            t = t.Replace("\b", "\\b");
+            t = t.Replace("\t", "\\t");
+            t = t.Replace("\f", "\\f");
+
+            if (bytes > 5)
+            {
+                if (t.GetBytes(Encoding.UTF8).Length > bytes)
+                {
+                    while (true)
+                    {
+                        t = t.Substring(0, t.Length - 1);
+                        if (t.GetBytes(Encoding.UTF8).Length <= (bytes - 4)) break;
+                    }
+                    t = t + " ...";
+                }
+            }
+
+            return t;
+        }
+
+        /// <summary></summary>
+        public static string SafeTable(string table)
+        {
+            const string chars = "0123456789_-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+            var safety = TextUtility.RestrictCharacters(table, chars).SafeLower();
+            var pc = 0;
+            for (var i = 0; i < safety.Length; i++)
+            {
+                if (safety[i] == '-') pc += 1;
+                else break;
+            }
+            if (pc == safety.Length) return "";
+            if (pc > 0) safety = safety.Substring(pc);
+            return safety;
+        }
+
+        /// <summary></summary>
+        public static string SafeColumn(string column) => SafeTable(column);
 
         /// <summary></summary>
         /// <exception cref="ArgumentNullException"></exception>

@@ -15,8 +15,11 @@ namespace Apewer.Web
 
         private Json _data = Json.NewObject();
 
-        /// <summary></summary>
+        /// <summary>HTTP 头。</summary>
         public StringPairs Headers { get; set; } = new StringPairs();
+
+        /// <summary>Cookies。</summary>
+        public StringPairs Cookies { get; set; } = new StringPairs();
 
 #if NETFX
         internal System.Web.HttpContext Context { get; set; }
@@ -58,6 +61,10 @@ namespace Apewer.Web
 
         internal ApiFormat Type = ApiFormat.Json;
         internal Exception Exception { get; set; }
+
+        /// <summary>设置缓存过期时间，单位为秒。默认值：0，立即过期，不缓存。</summary>
+        /// <remarks>在 .NET Framework 中，此设置可能无效。</remarks>
+        public int Expires { get; set; }
 
         #endregion
 

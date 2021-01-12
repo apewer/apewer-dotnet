@@ -14,6 +14,8 @@ namespace Apewer.Source
     public sealed class TableStructure
     {
 
+        private bool _locked = false;
+
         private string _tablename = Constant.EmptyString;
         private bool _independent = false;
 
@@ -21,35 +23,94 @@ namespace Apewer.Source
 
         internal TableStructure() { }
 
-        /// <summary></summary>
-        public bool Independent { get { return _independent; } private set { _independent = value; } }
+        /// <summary>不依赖 Record 公共属性。</summary>
+        public bool Independent
+        {
+            get { return _independent; }
+            private set { _independent = value; }
+        }
 
-        /// <summary></summary>
-        public string Table { get { return _tablename; } set { _tablename = value ?? ""; } }
+        /// <summary>表名称。</summary>
+        public string Table
+        {
+            get { return _tablename; }
+            private set { _tablename = value ?? ""; }
+        }
 
-        /// <summary></summary>
-        public Dictionary<string, ColumnAttribute> Columns { get { return _columns; } set { _columns = value; } }
+        /// <summary>列信息。</summary>
+        public Dictionary<string, ColumnAttribute> Columns
+        {
+            get
+            {
+                if (_locked)
+                {
+                    var copy = new Dictionary<string, ColumnAttribute>(_columns.Count);
+                    foreach (var c in _columns) copy.Add(c.Key, c.Value);
+                    return copy;
+                }
+                return _columns;
+            }
+            private set { _columns = value; }
+        }
+
+        /// <summary>锁定属性，阻止修改。</summary>
+        public void Lock()
+        {
+            _locked = true;
+            foreach (var c in _columns) c.Value.Lock();
+        }
+
+        #region cache
+
+        private static Dictionary<string, TableStructure> _tsc = new Dictionary<string, TableStructure>();
+
+        private static Dictionary<string, TableAttribute> _tac = new Dictionary<string, TableAttribute>();
+
+        #endregion
 
         #region static
 
         /// <summary></summary>
         /// <exception cref="System.Exception"></exception>
         /// <exception cref="System.ArgumentNullException"></exception>
-        public static TableStructure ParseModel(object entity)
+        public static TableStructure ParseModel(object entity, bool useCache = true)
         {
             if (entity == null) throw new ArgumentNullException("参数无效");
             var type = entity.GetType();
-            var result = ParseModel(type);
+            var result = ParseModel(type, useCache);
             return result;
         }
 
         /// <summary></summary>
         /// <exception cref="System.Exception"></exception>
         /// <exception cref="System.ArgumentNullException"></exception>
-        public static TableStructure ParseModel(Type model)
+        public static TableStructure ParseModel<T>(bool useCache = true) where T : IRecord
+        {
+            return ParseModel(typeof(T), useCache);
+        }
+
+        /// <summary></summary>
+        /// <exception cref="System.Exception"></exception>
+        /// <exception cref="System.ArgumentNullException"></exception>
+        public static TableStructure ParseModel(Type model, bool useCache = true)
         {
             var type = model;
             if (type == null) throw new ArgumentNullException("参数无效");
+
+            // 使用缓存。
+            var cacheKey = type.FullName;
+            if (useCache)
+            {
+                var hint = null as TableStructure;
+                lock (_tsc)
+                {
+                    if (_tsc.ContainsKey(cacheKey))
+                    {
+                        hint = _tsc[cacheKey];
+                    }
+                }
+                if (hint != null) return hint;
+            }
 
             // 检查基类。
             // if (type.BaseType.FullName.Equals(typeof(DatabaseRecord).FullName) == false) return "基类不受支持。";
@@ -91,18 +152,57 @@ namespace Apewer.Source
             columns = SortColumns(columns);
 
             // 返回结果。
-            var result = new TableStructure();
-            result.Table = ta.Name;
-            result.Independent = ta.Independent;
-            result.Columns = columns;
-            return result;
+            var ts = new TableStructure();
+            ts.Table = ta.Name;
+            ts.Independent = ta.Independent;
+            ts.Columns = columns;
+
+            // 锁定属性。
+            ts.Lock();
+
+            // 加入缓存。
+            if (useCache)
+            {
+                lock (_tsc)
+                {
+                    if (!_tsc.ContainsKey(cacheKey))
+                    {
+                        _tsc.Add(cacheKey, ts);
+                    }
+                }
+            }
+
+            return ts;
         }
 
         /// <summary></summary>
         /// <param name="type"></param>
         /// <exception cref="Exception"></exception>"
-        public static TableAttribute ParseTable(Type type)
+        public static TableAttribute ParseTable<T>(bool useCache = true) where T : IRecord
         {
+            return ParseTable(typeof(T), useCache);
+        }
+
+        /// <summary></summary>
+        /// <param name="type"></param>
+        /// <exception cref="Exception"></exception>"
+        public static TableAttribute ParseTable(Type type, bool useCache = true)
+        {
+            // 使用缓存。
+            var cacheKey = type.FullName;
+            if (useCache)
+            {
+                var hint = null as TableAttribute;
+                lock (_tac)
+                {
+                    if (_tac.ContainsKey(cacheKey))
+                    {
+                        hint = _tac[cacheKey];
+                    }
+                }
+                if (hint != null) return hint;
+            }
+
             var tas = type.GetCustomAttributes(typeof(TableAttribute), false);
             if (tas.LongLength < 1L) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 不包含 ", typeof(TableAttribute).FullName, "。"));
             if (tas.LongLength > 1L) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 包含多个 ", typeof(TableAttribute).FullName, "。"));
@@ -115,6 +215,21 @@ namespace Apewer.Source
             }
 
             ta.Independent = ClassUtility.ContainsAttribute<IndependentAttribute>(type, true);
+
+            // 锁定属性。
+            ta.Lock();
+
+            // 加入缓存。
+            if (useCache)
+            {
+                lock (_tac)
+                {
+                    if (!_tac.ContainsKey(cacheKey))
+                    {
+                        _tac.Add(cacheKey, ta);
+                    }
+                }
+            }
 
             return ta;
         }
@@ -175,6 +290,9 @@ namespace Apewer.Source
             }
 
             ca.Property = property;
+
+            // 锁定属性。
+            ca.Lock();
 
             return ca;
         }

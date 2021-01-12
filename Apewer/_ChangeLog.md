@@ -5,6 +5,20 @@
 
 ### 最新提交
 
+### 6.1.0
+- DateTime：修正了超出范围值的问题；
+- TextUtility：新增 RenderMarkdown 方法，支持将 Markdown 文本转换为 HTML 文本；
+- TextUtility：放宽了 SafeKey 限制十六进制字符的限制，现在允许所有字母和数字；
+- Source：解析 Record 结构加入缓存，以提高性能；
+- MySql：新增 Escape 方法；
+- MySql：新增 QueryRecords 重载，支持分页查询；
+- MySql：新增 AddColumn 方法，支持增加单列；
+- MySql：新增 SafeTable 方法和 SafeColumn 方法，提供对表明和列名的检查；
+- WebAPI：支持设置 Response 的缓存过期时间（在 .NET Framework 中可能无效）；
+- WebAPI：添加 Response.Respond(Json) 方法；
+- WebAPI：支持读取或设置 Cookies，且 ApiRequest 从 Cookies 中读取 Ticket；
+- WebAPI：Response.Text 现在默认在 Content-Type 中指定 UTF-8。
+
 ### 6.0.14
 - 修正了 Json.Parse 的 NULL 引用问题；
 - 修正了生成 MySQL 的 Insert 语句字段报错问题。

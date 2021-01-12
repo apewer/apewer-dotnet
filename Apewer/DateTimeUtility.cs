@@ -276,6 +276,9 @@ namespace Apewer
             return new Nullable<DateTime>(entity);
         }
 
+        /// <summary>创建新的零值 DateTime 对象。</summary>
+        public static DateTime Zero() => new DateTime(0L, DateTimeKind.Utc);
+
         #endregion
 
     }

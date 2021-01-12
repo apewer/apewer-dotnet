@@ -15,7 +15,7 @@ namespace Apewer.Models
         public string Add(string key, string value)
         {
             if (string.IsNullOrEmpty(key)) return "参数 Name 无效。";
-            if (string.IsNullOrEmpty(value)) return "参数 Value 无效。";
+            // if (string.IsNullOrEmpty(value)) return "参数 Value 无效。";
 
             var kvp = new KeyValuePair<string, string>(key, value);
             Add(kvp);

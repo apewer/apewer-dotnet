@@ -233,7 +233,7 @@ namespace Apewer.Web
             if (request == null || response == null) return;
 
             // 创建应用程序实例。
-            var target = null as ApiController;
+            var controller = null as ApiController;
             try
             {
                 if (application == null)
@@ -246,7 +246,7 @@ namespace Apewer.Web
                     //var instance = assembly.CreateInstance(argApplication.FullName, false);
                     //var handler = Activator.CreateInstance(null, argApplication.FullName);
                     //target = (Application)handler.Unwrap();
-                    target = (ApiController)Activator.CreateInstance(application.Type);
+                    controller = (ApiController)Activator.CreateInstance(application.Type);
                 }
             }
             catch (Exception exception)
@@ -258,13 +258,13 @@ namespace Apewer.Web
             // 调用功能。
             try
             {
-                target.Request = request;
-                target.Response = response;
-                target.Context = Context;
+                controller.Request = request;
+                controller.Response = response;
+                controller.Context = Context;
 
-                if (target.AfterInitialized != null) target.AfterInitialized.Invoke();
+                if (controller.AfterInitialized != null) controller.AfterInitialized.Invoke();
 
-                var allowed = target.AllowFunction;
+                var allowed = controller.AllowFunction;
                 if (application.Independent) allowed = false;
 
                 if (allowed)
@@ -275,8 +275,8 @@ namespace Apewer.Web
                     }
                     else
                     {
-                        var result = function.Method.Invoke(target, null);
-                        target.Dispose();
+                        var result = function.Method.Invoke(controller, null);
+                        controller.Dispose();
                         if (response.Status.IsBlank()) response.Status = "ok";
                         if (function.Returnable && result != null)
                         {
@@ -288,102 +288,124 @@ namespace Apewer.Web
                         }
                     }
                 }
-
             }
             catch (Exception exception)
             {
                 response.Error(exception.InnerException);
             }
-            try { target.Dispose(); } catch { }
+
+            try { controller.Dispose(); } catch { }
+        }
+
+        private void OutputMain()
+        {
+            var response = Context.Response;
+
+            // 设置自定义头。
+            ApiInternals.AddHeaders(response, ApiResponse.Headers);
+            var setCookies = WebUtility.SetCookies(response, ApiResponse.Cookies);
+            if (setCookies.NotEmpty())
+            {
+                ApiResponse.Error("系统错误。");
+                ApiResponse.Data.Reset(Json.NewObject());
+                ApiResponse.Data["cookies"] = setCookies;
+            }
+
+            // 过期。
+            ApiInternals.SetCacheControl(response, ApiResponse.Expires);
+
+            // 判断内容类型输出。
+            var body = ApiInternals.GetStream(response);
+            switch (ApiResponse.Type)
+            {
+                case ApiFormat.Json:
+                    {
+                        var text = ApiInternals.ExportJson(ApiResponse, ApiOptions.JsonIndent, ApiOptions.AllowException);
+                        var data = TextUtility.ToBinary(text);
+                        ApiInternals.SetTextPlain(response);
+                        ApiInternals.SetContentLength(response, data.LongLength);
+                        body.Write(data);
+                    }
+                    break;
+                case ApiFormat.Text:
+                    {
+                        var data = TextUtility.ToBinary(ApiResponse.TextString);
+                        var type = ApiResponse.TextType;
+                        ApiInternals.SetTextPlain(response, type);
+                        ApiInternals.SetContentLength(response, data.LongLength);
+                        body.Write(data);
+                    }
+                    break;
+                case ApiFormat.Binary:
+                    {
+                        Context.Response.ContentType = ApiResponse.BinaryType ?? "application/octet-stream";
+                        if (ApiResponse.BinaryBytes != null)
+                        {
+                            var data = ApiResponse.BinaryBytes;
+                            var length = data.LongLength;
+                            ApiInternals.SetContentLength(response, length);
+                            if (length > 0L) body.Write(data);
+                        }
+                        else if (ApiResponse.BinaryStream != null && ApiResponse.BinaryStream.CanRead)
+                        {
+                            var source = ApiResponse.BinaryStream;
+                            try
+                            {
+                                var length = source.Length - source.Position;
+                                ApiInternals.SetContentLength(response, length);
+                                if (length > 0) body.Write(source);
+                            }
+                            catch { }
+                            KernelUtility.Dispose(source);
+                        }
+                    }
+                    break;
+                case ApiFormat.File:
+                    {
+                        var type = ApiResponse.FileType ?? "application/octet-stream";
+                        var name = TextUtility.EncodeUrl(ApiResponse.FileName);
+                        var disposition = TextUtility.Merge("attachment; filename=", name);
+
+                        response.ContentType = type;
+                        ApiInternals.AddHeader(response, "Content-Disposition", disposition);
+
+                        var source = ApiResponse.FileStream;
+                        try
+                        {
+                            if (source != null && source.CanRead)
+                            {
+                                var length = source.Length - source.Position;
+                                ApiInternals.SetContentLength(response, length);
+                                if (length > 0) body.Write(source);
+                            }
+                        }
+                        catch { }
+                        KernelUtility.Dispose(source);
+                    }
+                    break;
+                case ApiFormat.Redirect:
+                    {
+                        WebUtility.RedirectResponse(response, ApiResponse.RedirectUrl);
+                    }
+                    break;
+            }
+            // Context.Response.Flush();
+            // Context.Response.End();
         }
 
         private string Output()
         {
             if (Context == null) return "Invoker 的 Context 无效。";
             if (ApiResponse == null) return "Invoker 的 ApiResponse 无效。";
-
+#if DEBUG
+            OutputMain();
+#else
             try
             {
-                var response = Context.Response;
-                var body = ApiInternals.GetStream(response);
-                ApiInternals.AddHeaders(response, ApiResponse.Headers);
-                switch (ApiResponse.Type)
-                {
-                    case ApiFormat.Json:
-                        {
-                            var text = ApiInternals.ExportJson(ApiResponse, ApiOptions.JsonIndent, ApiOptions.AllowException);
-                            var data = TextUtility.ToBinary(text);
-                            ApiInternals.SetTextPlain(response);
-                            ApiInternals.SetContentLength(response, data.LongLength);
-                            body.Write(data);
-                        }
-                        break;
-                    case ApiFormat.Text:
-                        {
-                            var data = TextUtility.ToBinary(ApiResponse.TextString);
-                            var type = ApiResponse.TextType;
-                            ApiInternals.SetTextPlain(response, type);
-                            ApiInternals.SetContentLength(response, data.LongLength);
-                            body.Write(data);
-                        }
-                        break;
-                    case ApiFormat.Binary:
-                        {
-                            Context.Response.ContentType = ApiResponse.BinaryType ?? "application/octet-stream";
-                            if (ApiResponse.BinaryBytes != null)
-                            {
-                                var data = ApiResponse.BinaryBytes;
-                                var length = data.LongLength;
-                                ApiInternals.SetContentLength(response, length);
-                                if (length > 0L) body.Write(data);
-                            }
-                            else if (ApiResponse.BinaryStream != null && ApiResponse.BinaryStream.CanRead)
-                            {
-                                var source = ApiResponse.BinaryStream;
-                                try
-                                {
-                                    var length = source.Length - source.Position;
-                                    ApiInternals.SetContentLength(response, length);
-                                    if (length > 0) body.Write(source);
-                                }
-                                catch { }
-                                KernelUtility.Dispose(source);
-                            }
-                        }
-                        break;
-                    case ApiFormat.File:
-                        {
-                            var type = ApiResponse.FileType ?? "application/octet-stream";
-                            var name = TextUtility.EncodeUrl(ApiResponse.FileName);
-                            var disposition = TextUtility.Merge("attachment; filename=", name);
-
-                            response.ContentType = type;
-                            ApiInternals.AddHeader(response, "Content-Disposition", disposition);
-
-                            var source = ApiResponse.FileStream;
-                            try
-                            {
-                                if (source != null && source.CanRead)
-                                {
-                                    var length = source.Length - source.Position;
-                                    ApiInternals.SetContentLength(response, length);
-                                    if (length > 0) body.Write(source);
-                                }
-                            }
-                            catch { }
-                            KernelUtility.Dispose(source);
-                        }
-                        break;
-                    case ApiFormat.Redirect:
-                        {
-                            WebUtility.RedirectResponse(response, ApiResponse.RedirectUrl);
-                        }
-                        break;
-                }
-                // Context.Response.Flush();
-                // Context.Response.End();
+                OutputMain();
             }
             catch (Exception ex) { return ex.Message; }
+#endif
             return null;
         }
 
@@ -404,6 +426,14 @@ namespace Apewer.Web
             var invoker = new ApiInvoker();
             invoker.Entries = entries;
             invoker.Run();
+        }
+
+        /// <summary>获取用于执行 API 的程序集。</summary>
+        public static Assembly[] GetAssemblies()
+        {
+            var list = ApiInternals.Assemblies;
+            if (list == null) return new Assembly[0];
+            return list.ToArray();
         }
 
 #if NETFX
@@ -467,8 +497,7 @@ namespace Apewer.Web
         /// <summary>设置 Kestrel 的 API 入口。</summary>
         public static void SetKestrelEntries(Assembly assembly, bool sort = true)
         {
-            var assemblies = new Assembly[] { assembly };
-            if (assemblies[0] == null) assemblies[0] = Assembly.GetCallingAssembly();
+            var assemblies = new Assembly[] { assembly ?? Assembly.GetCallingAssembly() };
             KestrelEntries = ApiInternals.GetEntries(assemblies, sort);
         }
 

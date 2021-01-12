@@ -8,16 +8,16 @@ public class Class<T> : IComparable, IComparable<T>, IComparable<Class<T>>
     private bool _equals = false;
 
     /// <summary>装箱对象。</summary>
-    public T Value { get; set; }
+    public virtual T Value { get; set; }
 
     /// <summary></summary>
-    public bool IsNull
+    public virtual bool IsNull
     {
         get { return Value == null; }
     }
 
     /// <summary></summary>
-    public bool HasValue
+    public virtual bool HasValue
     {
         get { return Value != null; }
     }
@@ -63,7 +63,7 @@ public class Class<T> : IComparable, IComparable<T>, IComparable<Class<T>>
     /// <summary></summary>
     /// <exception cref="MissingMemberException"></exception>
     /// <exception cref="NotSupportedException"></exception>
-    public int CompareTo(object obj)
+    public virtual int CompareTo(object obj)
     {
         if (obj != null && obj is T) return CompareTo((T)obj);
         if (obj != null && obj is Class<T>) return CompareTo(obj as Class<T>);
@@ -76,7 +76,7 @@ public class Class<T> : IComparable, IComparable<T>, IComparable<Class<T>>
     /// <summary></summary>
     /// <exception cref="MissingMemberException"></exception>
     /// <exception cref="NotSupportedException"></exception>
-    public int CompareTo(T other)
+    public virtual int CompareTo(T other)
     {
         if (Value == null) throw new MissingMemberException(typeof(T).FullName, nameof(Value));
         if (!(Value is IComparable)) throw new NotSupportedException();
@@ -86,7 +86,7 @@ public class Class<T> : IComparable, IComparable<T>, IComparable<Class<T>>
     /// <summary></summary>
     /// <exception cref="MissingMemberException"></exception>
     /// <exception cref="NotSupportedException"></exception>
-    public int CompareTo(Class<T> other)
+    public virtual int CompareTo(Class<T> other)
     {
         if (Value == null) throw new MissingMemberException(typeof(T).FullName, nameof(Value));
         if (other == null || !other.HasValue) return 1;

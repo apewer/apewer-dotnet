@@ -482,7 +482,7 @@ public static class Extensions
     #region Source
 
     /// <summary>为记录的 Key 属性设置新值。</summary>
-    public static void SetNewKey(this Record @this) => Record.SetNewKey(@this);
+    public static void ResetKey(this Record @this) => Record.ResetKey(@this);
 
     /// <summary>修补基本属性。</summary>
     public static void FixProperties(this Record @this) => Record.FixProperties(@this);
@@ -534,7 +534,7 @@ public static class Extensions
     public static void Error(this ApiResponse @this, Exception exception) => ApiInternals.RespondError(@this, exception);
 
     /// <summary>输出 UTF-8 文本。</summary>
-    public static void Text(this ApiResponse @this, string content, string type = "text/plain") => ApiInternals.RespondText(@this, content, type);
+    public static void Text(this ApiResponse @this, string content, string type = "text/plain; charset=utf-8") => ApiInternals.RespondText(@this, content, type);
 
     /// <summary>输出字节数组。</summary>
     public static void Binary(this ApiResponse @this, byte[] content, string type = "application/octet-stream") => ApiInternals.RespondBinary(@this, content, type);
@@ -570,6 +570,9 @@ public static class Extensions
 
     /// <summary>设置响应，当发生错误时设置响应。返回错误信息。</summary>
     public static string Respond(this ApiResponse @this, Record record, bool lower = true) => WebUtility.Respond(@this, record, lower);
+
+    /// <summary>设置响应，当发生错误时设置响应。返回错误信息。</summary>
+    public static string Respond(this ApiResponse @this, Json data, bool lower = true) => WebUtility.Respond(@this, data, lower);
 
 #endif
 

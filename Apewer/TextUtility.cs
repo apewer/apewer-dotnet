@@ -354,17 +354,22 @@ namespace Apewer
             if (string.IsNullOrEmpty(text)) return Constant.EmptyString;
             var input = ToLower(text);
 
-            var max = input.Length;
-            if (maxLength > 0 && maxLength < input.Length) max = maxLength;
+            var max = maxLength;
+            if (max < 1 || max > input.Length) max = input.Length;
 
             var sb = new StringBuilder();
-            for (var i = 0; i < max; i++)
+            var total = input.Length;
+            var length = 0;
+            for (var i = 0; i < total; i++)
             {
                 var c = input[i];
-                if (Constant.HexCollection.IndexOf(c) < 0) continue;
+                if (Constant.KeyCollection.IndexOf(c) < 0) continue;
                 sb.Append(c);
+                length += 1;
+                if (length >= max) break;
             }
             var result = sb.ToString();
+            if (result.Length > max) result = result.Substring(0, max);
             return result;
         }
 
@@ -411,6 +416,9 @@ namespace Apewer
             var match = regex.Match(phone);
             return match.Success;
         }
+
+        /// <summary>渲染 Markdown 文本为 HTML 文本。</summary>
+        public static string RenderMarkdown(string markdown) => MarkdownSharp.Demo.ToHtml(markdown);
 
         /// <summary>合并用于启动进程的参数。</summary>
         public static string MergeProcessArgument(params object[] args)

@@ -46,6 +46,9 @@ namespace Apewer.Web
         /// <summary>HTTP 头。</summary>
         public StringPairs Headers { get; set; } = new StringPairs();
 
+        /// <summary>Cookies。</summary>
+        public StringPairs Cookies { get; set; } = new StringPairs();
+
         #endregion
 
         #region API 请求。

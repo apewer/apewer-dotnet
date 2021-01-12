@@ -46,13 +46,15 @@ namespace Apewer.Source
         [Column("_key", ColumnType.NVarChar, 128)]
         public virtual string Key { get { return _key; } set { _key = TextModifier.Compact(value, 128); } }
 
-        internal static void SetNewKey(Record record)
+        /// <summary>重置主键。</summary>
+        internal static void ResetKey(Record record)
         {
             if (record == null) return;
             record.Key = GenerateKey();
         }
 
-        internal static string GenerateKey() => Guid.NewGuid().ToString().ToLower().Replace("-", "");
+        /// <summary>生成新主键。</summary>
+        public static string GenerateKey() => Guid.NewGuid().ToString().ToLower().Replace("-", "");
 
         internal static void FixProperties(Record record)
         {

@@ -38,6 +38,9 @@ namespace Apewer.Internals
         /// <summary>所有 GUID 中的字符，包含字母、数字和连字符。</summary>
         public const string GuidCollection = "0123456789ABCDEFabcdef-";
 
+        /// <summary>所有主键字符。</summary>
+        public const string KeyCollection = "0123456789abcdefghijklmnopqrstuvwxyz";
+
         /// <summary>所有十六进制字符。</summary>
         public const string HexCollection = "0123456789abcdef";
 

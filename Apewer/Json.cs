@@ -16,6 +16,9 @@ namespace Apewer
     /// <summary>Json。</summary>
     [Serializable]
     public class Json
+#if !NET20
+        : DynamicObject
+#endif
     {
 
         #region 配置。
@@ -1695,6 +1698,48 @@ namespace Apewer
         }
 
         #endregion
+
+        #endregion
+
+        #region Dynamic
+
+#if !NET20
+
+        /// <summary></summary>
+        public override bool TryGetMember(GetMemberBinder binder, out object result)
+        {
+            var contains = false;
+            if (IsObject)
+            {
+                var property = GetProperty(binder.Name);
+                contains = property != null;
+                result = contains ? property.Value : null;
+                return contains;
+            }
+
+            result = null;
+            return contains;
+        }
+
+        /// <summary></summary>
+        public override bool TrySetMember(SetMemberBinder binder, object value)
+        {
+            var name = binder.Name;
+
+            if (value == null) return SetProperty(name);
+            if (value is Json) return SetProperty(name, (Json)value);
+            if (value is string) return SetProperty(name, (string)value);
+            if (value is bool) return SetProperty(name, (bool)value);
+            if (value is int) return SetProperty(name, (int)value);
+            if (value is long) return SetProperty(name, (long)value);
+            if (value is float) return SetProperty(name, (float)value);
+            if (value is double) return SetProperty(name, (double)value);
+            if (value is decimal) return SetProperty(name, (decimal)value);
+
+            return false;
+        }
+
+#endif
 
         #endregion
 

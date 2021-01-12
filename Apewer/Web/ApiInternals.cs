@@ -1,14 +1,16 @@
 ﻿#if NETFX || NETCORE
 
 using Apewer;
-using Apewer.Network;
+using Apewer.Models;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.IO;
 using System.Reflection;
+
+#if NETFX
 using System.Web;
-using Apewer.Models;
+#endif
 
 #if NETCORE
 using Microsoft.AspNetCore.Http;
@@ -45,6 +47,7 @@ namespace Apewer.Web
                 if (deduplicates.Contains(assembly)) continue;
                 deduplicates.Add(assembly);
             }
+            _assemblies = deduplicates;
 
             var aes = new ObjectSet<ApiApplication>();
             foreach (var assembly in deduplicates)
@@ -201,9 +204,9 @@ namespace Apewer.Web
 
         internal static StringPairs ParseUrlParameters
 #if NETFX
-        (System.Web.HttpRequest request) => WebUtility.ParseParameters(request.Url.Query);
+        (HttpRequest request) => WebUtility.ParseParameters(request.Url.Query);
 #else
-        (Microsoft.AspNetCore.Http.HttpRequest request)
+        (HttpRequest request)
         {
             var list = new StringPairs();
             foreach (var key in request.Query.Keys)
@@ -217,11 +220,7 @@ namespace Apewer.Web
         }
 #endif
 
-#if NETFX
-        internal static ApiRequest GetRequest(System.Web.HttpRequest request)
-#else
-        internal static ApiRequest GetRequest(Microsoft.AspNetCore.Http.HttpRequest request)
-#endif
+        internal static ApiRequest GetRequest(HttpRequest request)
         {
             if (request == null) return null;
             if (string.IsNullOrEmpty(request.Path)) return null;
@@ -232,7 +231,7 @@ namespace Apewer.Web
             apiRequest.Parameters = ParseUrlParameters(request);
             apiRequest.UserAgent = WebUtility.GetUserAgent(request);
 #if NETFX
-            apiRequest.Referrer = request.UrlReferrer;            
+            apiRequest.Referrer = request.UrlReferrer;
 #endif
 
             // 获取 Http Method。
@@ -258,8 +257,11 @@ namespace Apewer.Web
                 }
             }
 
+            // Cookies。
+            apiRequest.Cookies = WebUtility.GetCookies(request);
+
             // 解析 POST 请求。
-            if (apiRequest.Method == HttpMethod.POST)
+            if (apiRequest.Method == Apewer.Network.HttpMethod.POST)
             {
 #if NETFX
                 var post = BinaryUtility.Read(request.InputStream);
@@ -292,6 +294,9 @@ namespace Apewer.Web
             if (string.IsNullOrEmpty(ticket)) ticket = WebUtility.GetParameter(apiRequest.Parameters, "ticket");
             if (string.IsNullOrEmpty(session)) session = WebUtility.GetParameter(apiRequest.Parameters, "session");
             if (string.IsNullOrEmpty(page)) page = WebUtility.GetParameter(apiRequest.Parameters, "page");
+
+            // 从 Cookie 中获取 Ticket。
+            if (string.IsNullOrEmpty(ticket)) ticket = apiRequest.Cookies.GetValue("ticket");
 
             // 最后检查 URL 路径。
             var paths = request.Path.ToString().Split('/');
@@ -353,12 +358,12 @@ namespace Apewer.Web
         }
 
         /// <summary>输出 UTF-8 文本。</summary>
-        internal static void RespondText(ApiResponse response, string content, string type = "text/plain")
+        internal static void RespondText(ApiResponse response, string content, string type = "text/plain; charset=utf-8")
         {
             if (response == null) return;
             response.Type = ApiFormat.Text;
             response.TextString = content;
-            response.TextType = type ?? "text/plain";
+            response.TextType = type ?? "text/plain; charset=utf-8";
         }
 
         /// <summary>输出字节数组。</summary>
@@ -466,9 +471,7 @@ namespace Apewer.Web
 
         #region HttpResponse
 
-        public static void AddHeader
-#if NETFX
-        (System.Web.HttpResponse response, string name, string value)
+        public static void AddHeader(HttpResponse response, string name, string value)
         {
             if (response == null || string.IsNullOrEmpty(name) || string.IsNullOrEmpty(value)) return;
 #if NET20
@@ -477,33 +480,14 @@ namespace Apewer.Web
             try { response.Headers.Add(name, value); } catch { }
 #endif
         }
-#else
-        (Microsoft.AspNetCore.Http.HttpResponse response, string name, string value)
-        {
-            if (response == null || string.IsNullOrEmpty(name) || string.IsNullOrEmpty(value)) return;
-            try { response.Headers.Add(name, value); } catch { }
-        }
-#endif
 
-        public static void AddHeaders
-#if NETFX
-        (System.Web.HttpResponse response, NameValueCollection collection)
+        public static void AddHeaders(HttpResponse response, NameValueCollection collection)
         {
             if (response == null || collection == null) return;
             foreach (var key in collection.AllKeys) AddHeader(response, key, collection[key]);
         }
-#else
-        (Microsoft.AspNetCore.Http.HttpResponse response, NameValueCollection collection)
-        {
-            if (response == null) return;
-            if (collection == null) return;
-            foreach (var key in collection.AllKeys) AddHeader(response, key, collection[key]);
-        }
-#endif
 
-        public static void AddHeaders
-#if NETFX
-        (System.Web.HttpResponse response, StringPairs headers)
+        public static void AddHeaders(HttpResponse response, StringPairs headers)
         {
             if (response == null || headers == null) return;
             foreach (var key in headers.GetAllKeys())
@@ -512,73 +496,121 @@ namespace Apewer.Web
                 foreach (var value in values) AddHeader(response, key, value);
             }
         }
-#else
-        (Microsoft.AspNetCore.Http.HttpResponse response, StringPairs headers)
+
+#if NETFX
+
+        private static FieldInfo CacheControlField = null;
+
+        private static void SetCacheControlField(HttpResponse response, string value)
         {
-            if (response == null || headers == null) return;
-            foreach (var key in headers.GetAllKeys())
+            if (CacheControlField == null)
             {
-                var values = headers.GetValues(key);
-                foreach (var value in values) AddHeader(response, key, value);
+                var type = typeof(HttpResponse);
+                var field = type.GetField("_cacheControl", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+                if (field == null) return;
+                CacheControlField = field;
             }
+            if (CacheControlField != null) CacheControlField.SetValue(response, value);
         }
+
 #endif
 
-        public static void SetTextPlain
-#if NETFX
-        (System.Web.HttpResponse response, string value = null)
+        /// <summary>设置缓存时间，单位为秒，最大为 2592000 秒（30 天）。</summary>
+        public static void SetCacheControl
+
+        (HttpResponse response, int seconds = 0)
         {
             if (response == null) return;
-            if (string.IsNullOrEmpty(value))
+            var s = seconds;
+            if (s < 0) s = 0;
+            if (s > 2592000) s = 2592000;
+#if NETFX
+            if (s > 0)
             {
-                response.ContentType = "text/plain";
-                response.Charset = "utf-8";
+                SetCacheControlField(response, $"public, max-age={s}, s-maxage={s}");
             }
             else
             {
-                response.ContentType = value;
+                var minutes = s < 60 ? 0 : (s / 60);
+                try { response.CacheControl = "no-cache"; } catch { }
+                try { response.Expires = minutes; } catch { }
+                AddHeader(response, "Pragma", "no-cache");
             }
-        }
 #else
-        (Microsoft.AspNetCore.Http.HttpResponse response, string value = null)
+            if (s > 0)
+            {
+                AddHeader(response, "Cache-Control", $"public, max-age={s}, s-maxage={s}");
+            }
+            else
+            {
+                var minutes = s < 60 ? 0 : (s / 60);
+                AddHeader(response, "Cache-Control", "no-cache, no-store, must-revalidate");
+                AddHeader(response, "Expires", minutes.ToString());
+                AddHeader(response, "Pragma", "no-cache");
+            }
+#endif
+        }
+
+        public static void SetTextPlain(HttpResponse response, string value = null)
         {
             if (response == null) return;
-            response.ContentType = string.IsNullOrEmpty(value) ? "text/plain; charset=utf-8" : value;
+            const string plain = "text/plain; charset=utf-8";
+            // response.ContentType = "text/plain";
+            // response.Charset = "utf-8";
+            response.ContentType = string.IsNullOrEmpty(value) ? plain : value;
         }
-#endif
 
-        public static void SetContentLength
-#if NETFX
-        (System.Web.HttpResponse response, long value)
+        public static void SetContentLength(HttpResponse response, long value)
         {
             if (response == null) return;
             if (value < 0L) return;
+#if NETFX
             response.AddHeader("Content-Length", value.ToString());
-        }
 #else
-        (Microsoft.AspNetCore.Http.HttpResponse response, long value)
-        {
-            if (response == null) return;
-            if (value < 0L) return;
             response.ContentLength = value;
+#endif
         }
 
-#endif
-
-        public static Stream GetStream
+        public static Stream GetStream(HttpResponse response)
+        {
+            if (response == null) return null;
 #if NETFX
-        (System.Web.HttpResponse response)
-        {
-            if (response == null) return null;
             return response.OutputStream;
-        }
 #else
-        (Microsoft.AspNetCore.Http.HttpResponse response)
-        {
-            if (response == null) return null;
             return response.Body;
-        }
 #endif
+        }
+
+        /// <summary>设置响应的 Cookies。</summary>
+        public static void SetCookies(HttpResponse response, IEnumerable<KeyValuePair<string, string>> cookies)
+        {
+            // https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie
+            // https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Headers/Set-Cookie
+
+            // <cookie-name> 可以是除了控制字符 (CTLs)、空格 (spaces) 或制表符 (tab)之外的任何 US-ASCII 字符。
+            // 同时不能包含以下分隔字符： ( ) < > @ , ; : \ " /  [ ] ? = { }.
+
+            // <cookie-value> 是可选的，如果存在的话，那么需要包含在双引号里面。
+            // 支持除了控制字符（CTLs）、空格（whitespace）、双引号（double quotes）、逗号（comma）、分号（semicolon）以及反斜线（backslash）之外的任意 US-ASCII 字符。
+
+            // 关于编码：许多应用会对 cookie 值按照URL编码（URL encoding）规则进行编码，但是按照 RFC 规范，这不是必须的。不过满足规范中对于 <cookie-value> 所允许使用的字符的要求是有用的。
+
+            if (cookies == null) return;
+
+            var ps = new List<string>();
+            foreach (var kvp in cookies)
+            {
+                var k = kvp.Key;
+                var v = kvp.Value;
+                if (k.IsEmpty()) continue;
+                ps.Add(TextUtility.Merge(k, "="), v);
+            }
+
+            if (ps.Count < 1) return;
+
+            var value = TextUtility.Merge("; ", ps);
+            AddHeader(response, "Set-Cookie", value);
+        }
 
         #endregion
 

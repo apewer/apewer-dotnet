@@ -154,8 +154,9 @@ namespace Apewer.Web
             var d = GetDirectIP(request);
             var f = GetForwardedIP(request);
 
-            // return string.IsNullOrEmpty(f) ? "NULL" : $"{f},NULL";
-            // return string.IsNullOrEmpty(f) ? $"{d}" : $"{f},{d}";
+            // 去除端口。
+            if (d.NotEmpty()) d = d.Split(':')[0];
+            if (f.NotEmpty()) f = f.Split(':')[0];
 
             // 没有代理，返回 Direct IP。
             if (string.IsNullOrEmpty(f)) return d;
@@ -319,8 +320,13 @@ namespace Apewer.Web
                 foreach (var key in request.Headers.Keys)
 #endif
                 {
-                    var value = request.Headers[key].ToString();
-                    sp.Add(new KeyValuePair<string, string>(key, value));
+                    try
+                    {
+                        var values = request.Headers[key];
+                        var text = values.ToString();
+                        sp.Add(new KeyValuePair<string, string>(key, text));
+                    }
+                    catch { }
                 }
             }
             return sp;
@@ -375,6 +381,20 @@ namespace Apewer.Web
             try { response.Close(); } catch { }
             // try { response.End(); } catch { }
 #endif
+        }
+
+        /// <summary>设置响应。</summary>
+        public static string Respond(ApiResponse response, Json data, bool lower = true)
+        {
+            if (response == null) return "Response 对象无效。";
+
+            if (data != null)
+            {
+                if (lower) data = Json.ToLower(data);
+                response.Data.Reset(data);
+            }
+
+            return null;
         }
 
         /// <summary>设置响应，当发生错误时设置响应。返回错误信息。</summary>
@@ -626,6 +646,86 @@ namespace Apewer.Web
                 if (!StorageUtility.AppendFile(path, bytes)) return "写日志文件失败。";
 
                 return null;
+            }
+        }
+
+        #endregion
+
+        #region Cookies
+
+        /// <summary>获取 Cookies。</summary>
+        public static StringPairs GetCookies(HttpRequest request)
+        {
+            var sp = new StringPairs();
+            if (request != null && request.Cookies != null)
+            {
+#if NETFX
+                foreach (var key in request.Cookies.AllKeys)
+                {
+                    try
+                    {
+                        var cookie = request.Cookies[key];
+                        var value = cookie.Value ?? "";
+                        sp.Add(new KeyValuePair<string, string>(key, value));
+                    }
+                    catch { }
+                }
+#else
+                foreach (var key in request.Cookies.Keys)
+                {
+                    try
+                    {
+                        var value = request.Cookies[key] ?? "";
+                        sp.Add(new KeyValuePair<string, string>(key, value));
+                    }
+                    catch { }
+                }
+#endif
+            }
+            return sp;
+        }
+
+        /// <summary>设置响应的 Cookies。</summary>
+        public static string SetCookies(HttpResponse response, IEnumerable<KeyValuePair<string, string>> cookies)
+        {
+            // experimentation_subject_id
+            if (cookies == null) return "参数 Response 无效。";
+            var count = 0;
+            foreach (var kvp in cookies)
+            {
+                count++;
+                var error = SetCookie(response, kvp.Key, kvp.Value);
+                if (error.NotEmpty()) return error;
+            }
+            return null;
+        }
+
+        /// <summary>设置响应的 Cookie。</summary>
+        public static string SetCookie(HttpResponse response, string key, string value)
+        {
+            if (response == null) return null;
+            var k = key.SafeTrim();
+            var v = value.SafeTrim();
+            if (k.IsEmpty()) return "参数 Key 无效。";
+
+            try
+            {
+#if NETFX
+                var cookie = new HttpCookie(k, v);
+                var now = DateTime.Now;
+                cookie.Expires = v.IsEmpty() ? now.AddDays(-1) : now.AddYears(1);
+                response.SetCookie(cookie);
+
+#else
+                // var options = new CookieOptions();
+                // response.Cookies.Append(key, value, options);
+                response.Cookies.Append(key, value);
+#endif
+                return null;
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
             }
         }
 

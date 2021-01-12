@@ -58,7 +58,7 @@ namespace Apewer
                 }
             }
             catch { }
-            return new DateTime(1, 0, 0, 0, 0, 0, 0, DateTimeKind.Utc);
+            return DateTimeUtility.Zero();
         }
 
         /// <summary>从 NTP 服务器获取 UTC 时间。</summary>
@@ -90,7 +90,7 @@ namespace Apewer
                 return utc;
             }
             catch { }
-            return new DateTime(1, 0, 0, 0, 0, 0, 0, DateTimeKind.Utc);
+            return DateTimeUtility.Zero();
         }
 
         private static uint SwapEndian(ulong x)

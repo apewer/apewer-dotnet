@@ -2,15 +2,15 @@
 
   <!--<Import Sdk="Microsoft.NET.Sdk" Project="Sdk.props" />-->
 
-  <!-- Info -->
+  <!-- Info: Package -->
   <PropertyGroup>
     <AssemblyName>Apewer</AssemblyName>
     <PackageId>Apewer</PackageId>
     <Title>Apewer</Title>
-    <Version>6.0.14</Version>
+    <Version>6.1.0</Version>
   </PropertyGroup>
 
-  <!-- Info -->
+  <!-- Info: Copyright -->
   <PropertyGroup>
     <Authors>Elivo</Authors>
     <Company>Apewer Lab</Company>
@@ -21,7 +21,7 @@
     <Product>Apewer Libraries</Product>
   </PropertyGroup>
 
-  <!-- Info -->
+  <!-- Info: Build -->
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
@@ -30,19 +30,19 @@
     <OutputType>Library</OutputType>
   </PropertyGroup>
 
-  <!-- NuGet -->
+  <!-- Info: NuGet -->
   <PropertyGroup Condition="'$(Configuration)'=='Release'">
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
 
-  <!-- For .NET Standard 2.1 -->
+  <!-- .NET Standard 2.1 -->
   <PropertyGroup Condition="'$(TargetFramework)'=='netstandard2.1'">
     <AssemblyTitle>$(AssemblyName) - .NET Standard 2.1</AssemblyTitle>
     <DefineConstants>NETSTD;HAVE_ASYNC;HAVE_BIG_INTEGER;$(AdditionalConstants)</DefineConstants>
   </PropertyGroup>
 
-  <!-- For .NET Framework 2.0 -->
+  <!-- .NET Framework 2.0 -->
   <PropertyGroup Condition="'$(TargetFramework)'=='net20'">
     <AssemblyTitle>$(AssemblyName) - .NET Framework 2.0</AssemblyTitle>
     <DefineConstants>NETFX;NET20;$(AdditionalConstants)</DefineConstants>
@@ -50,7 +50,6 @@
   <ItemGroup Condition="'$(TargetFramework)'=='net20'">
     <Reference Include="CustomMarshalers" />
     <Reference Include="System.Configuration" />
-    <Reference Include="System.Configuration.Install" />
     <Reference Include="System.Design" />
     <Reference Include="System.Management" />
     <Reference Include="System.Security" />
@@ -59,7 +58,7 @@
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
 
-  <!-- For .NET Framework 4.0 -->
+  <!-- .NET Framework 4.0 -->
   <PropertyGroup Condition="'$(TargetFramework)'=='net40'">
     <AssemblyTitle>$(AssemblyName) - .NET Framework 4.0</AssemblyTitle>
     <DefineConstants>NETFX;NET40;HAVE_BIG_INTEGER;$(AdditionalConstants)</DefineConstants>
@@ -70,7 +69,6 @@
     <Reference Include="PresentationCore" />
     <Reference Include="System.Core" />
     <Reference Include="System.Configuration" />
-    <Reference Include="System.Configuration.Install" />
     <Reference Include="System.Design" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Management" />
@@ -83,7 +81,7 @@
     <Reference Include="WindowsBase" />
   </ItemGroup>
 
-  <!-- For .NET Framework 4.6.1 -->
+  <!-- .NET Framework 4.6.1 -->
   <PropertyGroup Condition="'$(TargetFramework)'=='net461'">
     <AssemblyTitle>$(AssemblyName) - .NET Framework 4.6.1</AssemblyTitle>
     <DefineConstants>NETFX;NET461;NET45;HAVE_ASYNC;HAVE_BIG_INTEGER;$(AdditionalConstants)</DefineConstants>
@@ -94,7 +92,6 @@
     <Reference Include="PresentationCore" />
     <Reference Include="System.Core" />
     <Reference Include="System.Configuration" />
-    <Reference Include="System.Configuration.Install" />
     <Reference Include="System.Design" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Management" />
@@ -107,7 +104,7 @@
     <Reference Include="WindowsBase" />
   </ItemGroup>
 
-  <!-- For .NET Core 3.1 -->
+  <!-- .NET Core 3.1 -->
   <PropertyGroup Condition="'$(TargetFramework)'=='netcoreapp3.1'">
     <AssemblyTitle>$(AssemblyName) - .NET Core 3.1</AssemblyTitle>
     <DefineConstants>NETCORE;HAVE_ASYNC;HAVE_BIG_INTEGER;$(AdditionalConstants)</DefineConstants>
@@ -115,9 +112,6 @@
     <!--<UseWindowsForms>true</UseWindowsForms>-->
   </PropertyGroup>
   <ItemGroup Condition="'$(TargetFramework)'=='netcoreapp3.1'">
-    <!-- Condition="'$(DisableImplicitFrameworkReferences)' != 'true' And '$(TargetFrameworkIdentifier)' == '.NETCoreApp' And '$(_TargetFrameworkVersionWithoutV)' &gt;= '3.0'" -->
-    <!-- IsImplicitlyDefined="true" -->
-    <!-- Condition="('$(UseWPF)' == 'true') And ('$(UseWindowsForms)' == 'true')" -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
   </ItemGroup>
