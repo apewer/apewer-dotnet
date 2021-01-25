@@ -5,6 +5,13 @@
 
 ### 最新提交
 
+### 6.2.0
+- Logger：重写了功能，统一日志的调用方法；
+- NetworkUtility：新增检测 TCP 端口 UDP 端口的方法；
+- StringPairs：支持检查 Key 是否存在；
+- WebAPI：优化参数和流程，提高运行效率，并增加定制选项；
+- WindowsUtility：更名为 SystemUtility，增加判断操作系统的方法。
+
 ### 6.1.0
 - DateTime：修正了超出范围值的问题；
 - TextUtility：新增 RenderMarkdown 方法，支持将 Markdown 文本转换为 HTML 文本；

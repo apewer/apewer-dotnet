@@ -18,9 +18,9 @@ namespace Apewer.Run
                 return;
             }
             var args = TextUtility.MergeProcessArgument(@"f:\ewq.txt", "title\nbody", "", "quote\"'quote");
-            Console.WriteLine(WindowsUtility.ExecutablePath);
+            Console.WriteLine(SystemUtility.ExecutablePath);
             Console.WriteLine(args);
-            WindowsUtility.StartProcess(WindowsUtility.ExecutablePath, args);
+            SystemUtility.StartProcess(SystemUtility.ExecutablePath, args);
         }
 
     }

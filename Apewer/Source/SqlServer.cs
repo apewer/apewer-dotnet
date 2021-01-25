@@ -22,7 +22,6 @@ namespace Apewer.Source
 
         #region 变量定义。
 
-        private Logger _logger = null;
         private SqlConnection _db = null;
 
         private Timeout _timeout;
@@ -77,10 +76,29 @@ namespace Apewer.Source
 
         #endregion
 
-        #region 实现接口。
+        #region 日志。
 
         /// <summary>获取或设置日志记录。</summary>
-        public Logger Logger { get { if (_logger == null) _logger = Logger.Default(this); return _logger; } }
+        public Logger Logger { get; set; }
+
+        private void Log(Action<Logger> action)
+        {
+            if (action == null) return;
+            var logger = Logger;
+#if DEBUG
+            if (logger == null) logger = Logger.Default;
+#endif
+            if (logger != null) action(logger);
+        }
+
+        private void LogError(string action, Exception ex, string addtion)
+        {
+            Log((logger) => logger.Error(this, "SQL Server", action, ex.GetType().FullName, ex.Message, addtion));
+        }
+
+        #endregion
+
+        #region 实现接口。
 
         /// <summary>数据库是否已经连接。</summary>
         public bool Online
@@ -106,7 +124,6 @@ namespace Apewer.Source
             }
             try
             {
-                Logger.Debug("Open: " + ConnectionString);
                 _db.Open();
                 switch (_db.State)
                 {
@@ -116,7 +133,7 @@ namespace Apewer.Source
             }
             catch (Exception ex)
             {
-                Logger.Exception(ex);
+                LogError("Connection", ex, _db.ConnectionString);
                 Close();
                 return false;
             }
@@ -127,7 +144,6 @@ namespace Apewer.Source
         {
             if (_db != null)
             {
-                Logger.Debug("Close: " + ConnectionString);
                 _db.Close();
                 _db.Dispose();
                 _db = null;
@@ -145,9 +161,13 @@ namespace Apewer.Source
             _pass = "";
         }
 
-        private IQuery PrivateQuery(string statement, IEnumerable<IDataParameter> parameters)
+        /// <summary>查询。</summary>
+        public IQuery Query(string sql) => Query(sql, null);
+
+        /// <summary>查询。</summary>
+        public IQuery Query(string sql, IEnumerable<IDataParameter> parameters)
         {
-            if (string.IsNullOrWhiteSpace(statement)) return Example.InvalidQueryStatement;
+            if (string.IsNullOrWhiteSpace(sql)) return Example.InvalidQueryStatement;
 
             const string tablename = "queryresult";
 
@@ -160,7 +180,7 @@ namespace Apewer.Source
                 var command = new SqlCommand();
                 command.Connection = _db;
                 command.CommandTimeout = Timeout.Query;
-                command.CommandText = statement;
+                command.CommandText = sql;
                 if (parameters != null)
                 {
                     foreach (var parameter in parameters)
@@ -170,7 +190,7 @@ namespace Apewer.Source
                 }
                 using (var dataset = new DataSet())
                 {
-                    using (var dataadapter = new SqlDataAdapter(statement, _db))
+                    using (var dataadapter = new SqlDataAdapter(sql, _db))
                     {
                         dataadapter.Fill(dataset, tablename);
                         query.Table = dataset.Tables[tablename];
@@ -181,17 +201,20 @@ namespace Apewer.Source
             }
             catch (Exception exception)
             {
-                Logger.Exception(exception);
+                LogError("Query", exception, sql);
                 query.Success = false;
                 query.Exception = exception;
             }
             return query;
         }
 
+        /// <summary>执行。</summary>
+        public IExecute Execute(string sql) => Execute(sql, null);
+
         /// <summary>执行单条 Transact-SQL 语句，并加入参数。</summary>
-        public IExecute PrivateExecute(string statement, IEnumerable<IDataParameter> parameters)
+        public IExecute Execute(string sql, IEnumerable<IDataParameter> parameters)
         {
-            if (string.IsNullOrWhiteSpace(statement)) return Example.InvalidExecuteStatement;
+            if (string.IsNullOrWhiteSpace(sql)) return Example.InvalidExecuteStatement;
 
             var connected = Connect();
             if (!connected) return Example.InvalidExecuteConnection;
@@ -204,7 +227,7 @@ namespace Apewer.Source
                 command.Connection = _db;
                 command.Transaction = transaction;
                 command.CommandTimeout = Timeout.Execute;
-                command.CommandText = statement;
+                command.CommandText = sql;
                 if (parameters != null)
                 {
                     foreach (var parameter in parameters)
@@ -220,38 +243,12 @@ namespace Apewer.Source
             catch (Exception exception)
             {
                 try { transaction.Rollback(); } catch { }
-                Logger.Exception(exception);
+                LogError("Execute", exception, sql);
                 execute.Success = false;
                 execute.Exception = exception;
             }
             try { transaction.Dispose(); } catch { }
             return execute;
-        }
-
-        /// <summary>查询。</summary>
-        public IQuery Query(string statement)
-        {
-            return PrivateQuery(statement, null);
-        }
-
-        /// <summary>查询。</summary>
-        public IQuery Query(string statement, IEnumerable<IDataParameter> parameters)
-        {
-            if (parameters == null) return Example.InvalidQueryParameters;
-            return PrivateQuery(statement, parameters);
-        }
-
-        /// <summary>执行。</summary>
-        public IExecute Execute(string statement)
-        {
-            return PrivateExecute(statement, null);
-        }
-
-        /// <summary>执行。</summary>
-        public IExecute Execute(string statement, IEnumerable<IDataParameter> parameters)
-        {
-            if (parameters == null) return Example.InvalidExecuteParameters;
-            return PrivateExecute(statement, parameters);
         }
 
         #endregion
@@ -582,9 +579,9 @@ namespace Apewer.Source
         }
 
         /// <summary>获取按指定语句查询到的所有记录。</summary>
-        public Result<List<T>> Query<T>(string statement) where T : Record
+        public Result<List<T>> Query<T>(string sql) where T : Record
         {
-            var query = (Query)Query(statement);
+            var query = (Query)Query(sql);
             if (query.Exception == null)
             {
                 var list = query.Fill<T>();

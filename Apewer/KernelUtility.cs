@@ -115,12 +115,30 @@ namespace Apewer
             if (milliseconds > 0) Thread.Sleep(milliseconds);
         }
 
-        /// <summary></summary>
+        /// <summary>在后台线程中执行，指定 Try 将忽略异常。</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public static Thread InBackground(Action action)
+        public static Thread InBackground(Action action, bool @try = false)
         {
             if (action == null) return null;
-            var thread = new Thread(delegate (object v) { ((Action)v)(); });
+            Thread thread;
+            if (@try)
+            {
+                thread = new Thread(delegate (object v)
+                {
+                    try
+                    {
+                        ((Action)v)();
+                    }
+                    catch { }
+                });
+            }
+            else
+            {
+                thread = new Thread(delegate (object v)
+                {
+                    ((Action)v)();
+                });
+            }
             thread.IsBackground = true;
             thread.Start(action);
             return thread;
@@ -215,13 +233,23 @@ namespace Apewer
 
         #region Application
 
-#if NETFX || NETCORE
-
         /// <summary>
-        /// <para>System.AppDomain.CurrentDomain.SetupInformation.ApplicationBase</para>
-        /// <para>D:\Website\</para>
+        /// <para>当前应用程序所在的目录。</para>
+        /// <para>例：D:\App 或 D:\Website</para>
         /// </summary>
-        public static string ApplicationBasePath {get=> AppDomain.CurrentDomain.SetupInformation.ApplicationBase; }
+        public static string ApplicationPath
+        {
+            get
+            {
+#if NETSTD
+                return Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+#else
+                return AppDomain.CurrentDomain.SetupInformation.ApplicationBase;
+#endif
+            }
+        }
+
+#if NETFX || NETCORE
 
         /// <summary>处理当前在消息队列中的所有 Windows 消息。</summary>
         public static void DoEvents() => Application.DoEvents();

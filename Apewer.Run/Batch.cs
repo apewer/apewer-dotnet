@@ -29,7 +29,7 @@ namespace Apewer.Run
 
                     var cmd = "ffmpeg.exe";
                     var arg = $"-i \"{path}\" -vcodec copy -acodec copy \"{mp4path}\"";
-                    WindowsUtility.RunConsole(cmd, arg, (s) => Console.WriteLine(s));
+                    SystemUtility.RunConsole(cmd, arg, (s) => Console.WriteLine(s));
                     continue;
                 }
 
@@ -40,7 +40,7 @@ namespace Apewer.Run
                     var vttpath = Path.Combine(outdir, name.Replace(".srt", ".vtt"));
                     var text = StorageUtility.ReadFile(path).ToText(Encoding.Default);
                     StorageUtility.WriteFile(srtpath, text.ToBinary());
-                    WindowsUtility.RunConsole("ffmpeg.exe", $"-i \"{srtpath}\" \"{vttpath}\"", (s) => Console.WriteLine(s));
+                    SystemUtility.RunConsole("ffmpeg.exe", $"-i \"{srtpath}\" \"{vttpath}\"", (s) => Console.WriteLine(s));
                     continue;
                 }
             }

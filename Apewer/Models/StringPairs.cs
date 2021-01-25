@@ -111,6 +111,28 @@ namespace Apewer.Models
             base.Sort(new Comparison<KeyValuePair<string, string>>((b, a) => a.Key.CompareTo(b.Key)));
         }
 
+        /// <summary>检查拥有指定的 Key。</summary>
+        public bool HasKey(string key, bool ignoreCase = false)
+        {
+            var a = ignoreCase ? key.SafeLower() : key;
+            if (string.IsNullOrEmpty(a))
+            {
+                foreach (var k in GetAllKeys())
+                {
+                    if (string.IsNullOrEmpty(k)) return true;
+                }
+            }
+            else
+            {
+                foreach (var k in GetAllKeys())
+                {
+                    var b = ignoreCase ? k.SafeLower() : k;
+                    if (a == b) return true;
+                }
+            }
+            return false;
+        }
+
     }
 
 }

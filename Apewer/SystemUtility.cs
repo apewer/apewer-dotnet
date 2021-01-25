@@ -22,8 +22,33 @@ namespace Apewer
 {
 
     /// <summary>Windows 实用工具。</summary>
-    public class WindowsUtility
+    public class SystemUtility
     {
+
+        #region 系统信息。
+
+        private static int CheckOsType()
+        {
+#if NETFX
+            return 1;
+#else
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return 1;
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) return 2;
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux)) return 3;
+            return 0;
+#endif
+        }
+
+        /// <summary>当前操作系统是 Windows。</summary>
+        public static bool IsWindows { get => CheckOsType() == 1; }
+
+        /// <summary>当前操作系统是 OS X 或 macOS。</summary>
+        public static bool IsOSX { get => CheckOsType() == 2; }
+
+        /// <summary>当前操作系统是 Linux。</summary>
+        public static bool IsLinux { get => CheckOsType() == 3; }
+
+        #endregion
 
         #region 进程。
 
@@ -682,7 +707,7 @@ namespace Apewer
 
         #endregion
 
-        #region COM
+        #region Windows COM
 
 #if NETFX
 

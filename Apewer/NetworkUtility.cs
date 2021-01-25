@@ -1,11 +1,11 @@
-﻿using Apewer;
-using Apewer.Internals.Interop;
+﻿using Apewer.Internals.Interop;
 using Apewer.Network;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -402,6 +402,36 @@ namespace Apewer
         public static HttpClient HttpPost(string url, TextSet form, int timeout = 30000)
         {
             return HttpClient.SimpleForm(url, form, timeout);
+        }
+
+        #endregion
+
+        #region Port
+
+        private static List<int> ListActivePort(IPEndPoint[] endpoints)
+        {
+            var list = new List<int>(endpoints.Length);
+            foreach (var endpoint in endpoints)
+            {
+                var port = endpoint.Port;
+                if (list.Contains(port)) continue;
+                list.Add(port);
+            }
+            list.Sort();
+            list.Capacity = list.Count;
+            return list;
+        }
+
+        /// <summary>列出活动的 TCP 端口。</summary>
+        public static List<int> ListActiveTcpPort()
+        {
+            return ListActivePort(IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners());
+        }
+
+        /// <summary>列出活动的 UDP 端口。</summary>
+        public static List<int> ListActiveUdpPort()
+        {
+            return ListActivePort(IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners());
         }
 
         #endregion

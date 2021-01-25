@@ -9,67 +9,53 @@ namespace Apewer.Web
     public static class ApiOptions
     {
 
-#if DEBUG
-        private static bool _allowexception = true;
-        private static bool _jsonindent = true;
-#else
-        private static bool _allowexception = false;
-        private static bool _jsonindent = false;
-#endif
+        /// <summary>允许 Invoker 解析 favicon.ico 请求。</summary>
+        /// <remarks>默认值：不允许，响应空。</remarks>
+        public static bool AllowFavIcon { get; set; } = false;
 
-        private static bool _allowfavicon = false;
-        private static bool _allowrobot = false;
-        private static bool _allowenumerate = true;
-        private static bool _showmodule = false;
-        private static bool _showclass = false;
-        private static int _port = 80;
+        /// <summary>允许 Invoker 解析 robot.txt 请求。</summary>
+        /// <remarks>默认值：不允许，拒绝搜索引擎收录根目录。</remarks>
+        public static bool AllowRobot { get; set; } = false;
 
-        /// <summary>
-        /// <para>允许 Invoker 解析 favicon.ico 请求。</para>
-        /// <para>默认值：不允许，响应空。</para></summary>
-        public static bool AllowFavIcon { get { return _allowfavicon; } set { _allowfavicon = value; } }
+        /// <summary>允许 Invoker 枚举输出 Applications 或 Functions。</summary>
+        /// <remarks>默认值：允许，输出列表。</remarks>
+        public static bool AllowEnumerate { get; set; } = true;
 
-        /// <summary>
-        /// <para>允许 Invoker 解析 robot.txt 请求。</para>
-        /// <para>默认值：不允许，拒绝搜索引擎收录根目录。</para>
-        /// </summary>
-        public static bool AllowRobot { get { return _allowrobot; } set { _allowrobot = value; } }
+        /// <summary>允许 Invoker 输出 Exception 对象的属性。</summary>
+        /// <remarks>默认值：不允许输出。</remarks>
+        public static bool AllowException { get; set; } = false;
 
-        /// <summary>
-        /// <para>允许 Invoker 枚举输出 Applications 或 Functions。</para>
-        /// <para>默认值：允许，输出列表。</para>
-        /// </summary>
-        public static bool AllowNumerate { get { return _allowenumerate; } set { _allowenumerate = value; } }
+        /// <summary>允许 Invoker 输出的 Json 对象缩进。</summary>
+        /// <remarks>默认值：不缩进。</remarks>
+        public static bool JsonIndent { get; set; } = false;
 
-        /// <summary>
-        /// <para>允许 Invoker 输出 Exception。</para>
-        /// <para>默认值：允许，输出 Exception 对象的属性。</para>
-        /// </summary>
-        public static bool AllowException { get { return _allowexception; } set { _allowexception = value; } }
+        /// <summary>允许 Invoker 输出 Application 列表时包含模块名称。</summary>
+        /// <remarks>默认值：不包含。</remarks>
+        public static bool WithModuleName { get; set; } = false;
 
-        /// <summary>
-        /// <para>允许 Invoker 输出的 Json 对象缩进。</para>
-        /// <para>默认值：不允许，不缩进。</para>
-        /// </summary>
-        public static bool JsonIndent { get { return _jsonindent; } set { _jsonindent = value; } }
+        /// <summary>允许 Invoker 输出 Application 列表时包含类型名称。</summary>
+        /// <remarks>默认值：不包含。</remarks>
+        public static bool WithTypeName { get; set; } = false;
 
-        /// <summary>
-        /// <para>允许 Invoker 输出 Application 列表时包含模块信息。</para>
-        /// <para>默认值：不允许。</para>
-        /// </summary>
-        public static bool ShowModule { get { return _showmodule; } set { _showmodule = value; } }
+        /// <summary>在响应中包含时间属性。</summary>
+        /// <remarks>默认值：不包含。</remarks>
+        public static bool WithClock { get; set; } = false;
 
-        /// <summary>
-        /// <para>允许 Invoker 输出 Application 列表时包含类型信息。</para>
-        /// <para>默认值：不允许。</para>
-        /// </summary>
-        public static bool ShowClass { get { return _showclass; } set { _showclass = value; } }
+        /// <summary>在响应中包含执行 API 的持续时间。</summary>
+        /// <remarks>默认值：包含。</remarks>
+        public static bool WithDuration { get; set; } = true;
 
-        /// <summary>
-        /// <para>获取或设置站点的端口，范围为 0 ~ 65535。</para>
-        /// <para>默认值：80。</para>
-        /// </summary>
-        public static int Port { get { return _port; } set { _port = value < 0 ? 0 : (value > 65535 ? 65535 : value); } }
+        /// <summary>在响应中包含 Application 和 Function 属性。</summary>
+        /// <remarks>默认值：不包含。</remarks>
+        public static bool WithTarget { get; set; } = false;
+
+        /// <summary>在响应中包含 Access-Control 属性。</summary>
+        /// <remarks>默认值：包含。</remarks>
+        public static bool WithAccessControl { get; set; } = true;
+
+        /// <summary>设置 Access-Control-Max-Age 的值。</summary>
+        /// <remarks>默认值：60。</remarks>
+        public static int AccessControlMaxAge { get; set; } = 60;
 
     }
 

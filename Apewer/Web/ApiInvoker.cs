@@ -1,6 +1,5 @@
 ﻿#if NETFX || NETCORE
 
-using Apewer;
 using Apewer.Network;
 using System;
 using System.Collections.Generic;
@@ -14,8 +13,6 @@ using System.Web;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
-using System.IO;
-using System.Threading.Tasks;
 #endif
 
 namespace Apewer.Web
@@ -64,20 +61,6 @@ namespace Apewer.Web
             return true;
         }
 
-        private bool CheckMethod()
-        {
-            var method = WebUtility.GetMethod(Context.Request);
-            switch (method)
-            {
-                case HttpMethod.GET:
-                case HttpMethod.POST:
-                    return true;
-                case HttpMethod.OPTIONS:
-                default:
-                    return false; // 返回空内容；
-            }
-        }
-
         private bool CheckFavIcon()
         {
             if (ApiOptions.AllowFavIcon) return true;
@@ -122,16 +105,36 @@ namespace Apewer.Web
             // 检查依赖的属性，若不通过，则无法执行。
             if (!CheckDependents()) return "缺少必要属性。";
 
+            // 检查方法。
+            var method = WebUtility.GetMethod(Context.Request);
+            switch (method)
+            {
+                case HttpMethod.GET:
+                case HttpMethod.POST:
+                    break;
+                case HttpMethod.OPTIONS:
+                    if (ApiOptions.WithAccessControl) ApiInternals.SetCORS(Context.Response);
+                    return "";
+                default:
+                    return "已阻止方法。";
+            }
+
             // 过滤请求。
-            if (!CheckMethod()) return "已阻止方法。";
-            if (!CheckFavIcon()) return "已阻止请求 favicon.ico 路径。";
-            if (!CheckRobot()) return "已阻止请求 robot.txt 路径。";
+            if (!CheckFavIcon())
+            {
+                if (ApiOptions.WithAccessControl) ApiInternals.SetCORS(Context.Response);
+                return "已阻止请求 favicon.ico 路径。";
+            }
+            if (!CheckRobot())
+            {
+                if (ApiOptions.WithAccessControl) ApiInternals.SetCORS(Context.Response);
+                return "已阻止请求 robot.txt 路径。";
+            }
 
             // 准备变量。
             ApiRequest = ApiInternals.GetRequest(Context.Request);
             ApiRequest.Context = Context;
             ApiResponse = new ApiResponse();
-            ApiResponse.Context = Context;
 
             // 准备向 Controller 传递的属性。
             var an = ApiRequest.Application;
@@ -159,22 +162,22 @@ namespace Apewer.Web
                     else
                     {
                         ApiResponse.Error("未指定有效的 Function 名称。");
-                        if (fn.IsEmpty() && ApiOptions.AllowNumerate) Enumerate(ae.Functions);
+                        if (fn.IsEmpty() && ApiOptions.AllowEnumerate) Enumerate(ae.Functions);
                     }
                 }
             }
             else
             {
                 ApiResponse.Error("未指定有效的 Application 名称。");
-                if (an.IsEmpty() && ApiOptions.AllowNumerate) Enumerate(Entries);
+                if (an.IsEmpty() && ApiOptions.AllowEnumerate) Enumerate(Entries);
             }
 
             // 记录结束时间。
             Ending = DateTime.Now;
 
             // 调整响应。
-            ApiResponse.Beginning = Beginning.ToLucid();
-            ApiResponse.Ending = Ending.ToLucid();
+            ApiResponse.Beginning = Beginning;
+            ApiResponse.Ending = Ending;
             ApiResponse.Application = an;
             ApiResponse.Function = fn;
             ApiResponse.Random = r;
@@ -195,8 +198,8 @@ namespace Apewer.Web
                     var item = Json.NewObject();
                     item["name"] = i.Value.Name;
                     item["caption"] = i.Value.Caption;
-                    if (ApiOptions.ShowModule) item["module"] = i.Value.Module;
-                    if (ApiOptions.ShowClass) item["class"] = i.Value.Type.FullName;
+                    if (ApiOptions.WithModuleName) item["module"] = i.Value.Module;
+                    if (ApiOptions.WithTypeName) item["type"] = i.Value.Type.FullName;
                     list.AddItem(item);
                     count = count + 1;
                 }
@@ -301,6 +304,18 @@ namespace Apewer.Web
         {
             var response = Context.Response;
 
+            // Ticket。
+            if (ApiRequest.Method == HttpMethod.GET)
+            {
+                if (ApiResponse.Ticket != null && !ApiResponse.Cookies.HasKey("ticket", true))
+                {
+                    ApiResponse.Cookies.Add("ticket", ApiResponse.Ticket);
+                }
+            }
+
+            // AccessControl。
+            if (ApiOptions.WithAccessControl) ApiInternals.SetCORS(Context.Response);
+
             // 设置自定义头。
             ApiInternals.AddHeaders(response, ApiResponse.Headers);
             var setCookies = WebUtility.SetCookies(response, ApiResponse.Cookies);
@@ -320,7 +335,7 @@ namespace Apewer.Web
             {
                 case ApiFormat.Json:
                     {
-                        var text = ApiInternals.ExportJson(ApiResponse, ApiOptions.JsonIndent, ApiOptions.AllowException);
+                        var text = ApiInternals.ExportJson(ApiResponse);
                         var data = TextUtility.ToBinary(text);
                         ApiInternals.SetTextPlain(response);
                         ApiInternals.SetContentLength(response, data.LongLength);
@@ -515,28 +530,28 @@ namespace Apewer.Web
             return invoker.Run();
         }
 
+
         /// <summary>运行 Kestrel 服务器，可指定端口和最大请求 Body 长度。默认同步运行，阻塞当前线程。</summary>
         /// <remarks>注意：启动前应使用 SetKestrelEntries 方法设置 Kestrel Entries。</remarks>
         public static IHost RunKestrel(int port = 80, int request = 1073741824, bool async = false)
         {
             if (KestrelEntries == null) SetKestrelEntries(Assembly.GetCallingAssembly());
 
-            var builder1 = Host.CreateDefaultBuilder();
-            var builder2 = builder1.ConfigureWebHostDefaults((builder3) =>
+            var builder = Host.CreateDefaultBuilder();
+            var builder2 = builder.ConfigureWebHostDefaults((b) =>
             {
-                var builder4 = builder3.ConfigureKestrel((options) =>
-                  {
-                      options.ListenAnyIP(port);
-                      options.AllowSynchronousIO = true;
-                      if (request > 0) options.Limits.MaxRequestBodySize = request;
-                  });
-                var builder5 = builder4.UseStartup<ApiStartup>();
+                b.ConfigureKestrel((options) =>
+                {
+                    options.ListenAnyIP(port);
+                    options.AllowSynchronousIO = true;
+                    if (request > 0) options.Limits.MaxRequestBodySize = request;
+                }).UseStartup<ApiStartup>();
             });
-            var built = builder2.Build();
+            var host = builder2.Build();
 
-            if (async) built.RunAsync();
-            else built.Run();
-            return built;
+            if (async) host.RunAsync();
+            else host.Run();
+            return host;
         }
 
 #endif

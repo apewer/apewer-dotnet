@@ -404,66 +404,83 @@ namespace Apewer.Web
             response.RedirectUrl = url;
         }
 
-        internal static string ExportJson(ApiResponse response, bool indented = true, bool exception = false)
+        internal static string ExportJson(ApiResponse response)
         {
             if (response == null) return "{}";
+
             var json = Json.NewObject();
-            json.SetProperty("beginning", response.Beginning ?? TextUtility.EmptyString);
-            json.SetProperty("ending", response.Ending ?? TextUtility.EmptyString);
-            json.SetProperty("random", response.Random);
-            json.SetProperty("application", response.Application);
-            json.SetProperty("function", response.Function);
+
+            // 执行时间。
+            if (ApiOptions.WithClock)
+            {
+                json.SetProperty("clock", response.Ending.ToLucid());
+            }
+
+            // 持续时间。
+            if (ApiOptions.WithDuration)
+            {
+                var seconds = Math.Floor((response.Ending - response.Beginning).TotalMilliseconds) / 1000D;
+                json.SetProperty("duration", seconds);
+            }
+
+            // 随机值。
+            if (response.Random.NotEmpty()) json.SetProperty("random", response.Random);
+
+            // 调用。
+            if (ApiOptions.WithTarget)
+            {
+                json.SetProperty("application", response.Application);
+                json.SetProperty("function", response.Function);
+            }
+
+            // 状态。
             json.SetProperty("status", (TextUtility.IsBlank(response.Status) ? TextUtility.EmptyString : response.Status.ToLower()));
             json.SetProperty("message", response.Message);
-            if (exception)
+
+            // Ticket。
+            if (response.Ticket != null) json.SetProperty("ticket", response.Ticket);
+
+            // 异常。
+            if (ApiOptions.AllowException && response.Exception != null)
             {
-                if (response.Exception == null) json.SetProperty("exception");
-                else
+                try
                 {
-                    var exmessage = null as string;
-                    var exstacktrace = null as string;
-                    var exsource = null as string;
-                    var exhelplink = null as string;
-                    try
-                    {
-                        exmessage = response.Exception.Message;
-                        exstacktrace = response.Exception.StackTrace;
-                        exsource = response.Exception.Source;
-                        exhelplink = response.Exception.HelpLink;
-                    }
-                    catch { }
+                    var exMessage = null as string;
+                    var exStackTrace = null as string;
+                    var exSource = null as string;
+                    var exHelpLink = null as string;
 
-                    var exjson = Json.NewObject();
-                    exjson.SetProperty("type", response.Exception.GetType().FullName);
-                    exjson.SetProperty("message", exmessage);
-                    exjson.SetProperty("stack", Json.Parse((exstacktrace ?? "").Replace("\r", "").Split('\n'), false));
-                    exjson.SetProperty("source", exsource);
-                    exjson.SetProperty("helplink", exhelplink);
+                    exMessage = response.Exception.Message;
+                    exStackTrace = response.Exception.StackTrace;
+                    exSource = response.Exception.Source;
+                    exHelpLink = response.Exception.HelpLink;
 
-                    if (response.Exception is System.Net.WebException)
-                    {
-                        var webex = response.Exception as System.Net.WebException;
+                    // Exception 对象的主要属性。
+                    var exJson = Json.NewObject();
+                    exJson.SetProperty("type", response.Exception.GetType().FullName);
+                    exJson.SetProperty("message", exMessage);
+                    exJson.SetProperty("stack", Json.Parse((exStackTrace ?? "").Replace("\r", "").Split('\n'), false));
+                    exJson.SetProperty("source", exSource);
+                    exJson.SetProperty("helplink", exHelpLink);
 
-                        {
-                            var array = Json.NewArray();
-                            foreach (var k in webex.Data.Keys)
-                            {
-                                var item = Json.NewObject();
-                                var v = webex.Data[k];
-                                item.SetProperty(k.ToString(), Json.Parse(v.ToString()));
-                            }
-                            exjson.SetProperty("data", array);
-                        }
+                    // WebException 附加数据。
+                    var webex = response.Exception as System.Net.WebException;
+                    if (webex != null) exJson.SetProperty("data", Json.Parse(webex.Data));
 
-                        exjson.SetProperty("", Json.Parse(webex.Response, true));
-                    }
-
-                    json.SetProperty("exception", exjson);
+                    json.SetProperty("exception", exJson);
+                }
+                catch (Exception ex)
+                {
+                    var exJson = Json.NewObject();
+                    exJson.SetProperty("message", TextUtility.Merge("设置 Exception 时再次发生异常：", ex.Message));
+                    json.SetProperty("exception", exJson);
                 }
             }
+
+            // 用户数据。
             json.SetProperty("data", response.Data);
 
-            var text = json.ToString(indented);
+            var text = json.ToString(ApiOptions.JsonIndent);
             return text;
         }
 
@@ -497,6 +514,16 @@ namespace Apewer.Web
             }
         }
 
+        public static void SetCORS(HttpResponse response)
+        {
+            AddHeader(response, "Access-Control-Allow-Headers", "Content-Type");
+            AddHeader(response, "Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+            AddHeader(response, "Access-Control-Allow-Origin", "*");
+
+            var maxage = ApiOptions.AccessControlMaxAge;
+            if (maxage > 0) AddHeader(response, "Access-Control-Max-Age", maxage.ToString());
+        }
+
 #if NETFX
 
         private static FieldInfo CacheControlField = null;
@@ -516,9 +543,7 @@ namespace Apewer.Web
 #endif
 
         /// <summary>设置缓存时间，单位为秒，最大为 2592000 秒（30 天）。</summary>
-        public static void SetCacheControl
-
-        (HttpResponse response, int seconds = 0)
+        public static void SetCacheControl(HttpResponse response, int seconds = 0)
         {
             if (response == null) return;
             var s = seconds;
@@ -527,14 +552,20 @@ namespace Apewer.Web
 #if NETFX
             if (s > 0)
             {
-                SetCacheControlField(response, $"public, max-age={s}, s-maxage={s}");
+                response.CacheControl = "public";
+                response.Cache.SetCacheability(HttpCacheability.Public);
+                response.Cache.SetMaxAge(TimeSpan.FromSeconds(seconds));
+                response.Cache.SetProxyMaxAge(TimeSpan.FromSeconds(seconds));
+                response.Cache.SetRevalidation(HttpCacheRevalidation.AllCaches);
             }
             else
             {
                 var minutes = s < 60 ? 0 : (s / 60);
-                try { response.CacheControl = "no-cache"; } catch { }
-                try { response.Expires = minutes; } catch { }
-                AddHeader(response, "Pragma", "no-cache");
+                response.CacheControl = "no-cache";
+                response.Cache.SetCacheability(HttpCacheability.NoCache);
+                response.Cache.SetNoStore();
+                // try { response.Expires = minutes; } catch { }
+                // AddHeader(response, "Pragma", "no-cache");
             }
 #else
             if (s > 0)
@@ -545,8 +576,8 @@ namespace Apewer.Web
             {
                 var minutes = s < 60 ? 0 : (s / 60);
                 AddHeader(response, "Cache-Control", "no-cache, no-store, must-revalidate");
-                AddHeader(response, "Expires", minutes.ToString());
-                AddHeader(response, "Pragma", "no-cache");
+                // AddHeader(response, "Expires", minutes.ToString());
+                // AddHeader(response, "Pragma", "no-cache");
             }
 #endif
         }
@@ -558,6 +589,13 @@ namespace Apewer.Web
             // response.ContentType = "text/plain";
             // response.Charset = "utf-8";
             response.ContentType = string.IsNullOrEmpty(value) ? plain : value;
+        }
+
+        public static void SetContentType(HttpResponse response, string value)
+        {
+            var text = value.SafeTrim();
+            if (text.IsEmpty()) text = "application/octet-stream";
+            response.ContentType = text;
         }
 
         public static void SetContentLength(HttpResponse response, long value)

@@ -23,8 +23,6 @@ namespace Apewer.Web
     public static class WebUtility
     {
 
-        #region url
-
         /// <summary>按 & 拆分多个参数。</summary>
         public static StringPairs ParseParameters(string query, bool decode = true)
         {
@@ -109,9 +107,18 @@ namespace Apewer.Web
             return url == null ? null : GetParameter(url.Query, names);
         }
 
-        #endregion
-
 #if NETFX || NETCORE
+
+        /// <summary>获取程序目录的路径。</summary>
+        public static string AppDirectory
+        {
+            get
+            {
+                // AppDomain.CurrentDomain.BaseDirectory
+                // AppDomain.CurrentDomain.SetupInformation.ApplicationBase
+                return AppDomain.CurrentDomain.SetupInformation.ApplicationBase;
+            }
+        }
 
         #region http 
 
@@ -448,6 +455,21 @@ namespace Apewer.Web
             return null;
         }
 
+        /// <summary>从 Response 头中移除 Server 属性。</summary>
+        public static void RemoveServer(HttpResponse response)
+        {
+            if (response == null) return;
+
+#if NETFX
+            var keys = new List<string>(response.Headers.AllKeys);
+#else
+            var keys = new List<string>(response.Headers.Keys);
+#endif
+
+            if (keys.Contains("Server")) response.Headers.Remove("Server");
+            if (keys.Contains("X-Powered-By")) response.Headers.Remove("X-Powered-By");
+        }
+
         #endregion
 
         #region api
@@ -602,55 +624,7 @@ namespace Apewer.Web
         }
 
         #endregion
-
-        #region Log
-
-        private static object LogLocker = new object();
-
-        /// <summary>获取日志文件路径发生错误时返回 NULL 值。</summary>
-        /// <remarks>d:\app\log\2020-02-02.log</remarks>
-        /// <remarks>d:\www\app_data\log\2020-02-02.log</remarks>
-        public static string GetLogPath()
-        {
-            // 找到 App_Data 目录。
-            var appDir = KernelUtility.ApplicationBasePath;
-            var dataDir = Path.Combine(appDir, "app_data");
-            if (StorageUtility.DirectoryExists(dataDir)) appDir = dataDir;
-
-            // 检查 Log 目录，不存在时创建，创建失败时返回。
-            var logDir = Path.Combine(appDir, "log");
-            if (!StorageUtility.AssureDirectory(logDir)) return null;
-
-            // 文件不存在时创建新文件，无法创建时返回。
-            var date = DateTime.Now.ToLucid(true, false, false, false);
-            var filePath = Path.Combine(logDir, date + ".log");
-            StorageUtility.CreateFile(filePath, 0, false);
-            if (!StorageUtility.FileExists(filePath)) return null;
-
-            // 返回 log 文件路径。
-            return filePath;
-        }
-
-        /// <summary>写入日志。</summary>
-        public static string WriteLog(params object[] content)
-        {
-            lock (LogLocker)
-            {
-                var path = GetLogPath();
-                if (path.IsEmpty()) return "无法获取日志文件路径。";
-
-                var text = TextUtility.Join(" | ", content);
-                text = TextUtility.Merge(DateTimeUtility.NowLucid, "  ", text, "\r\n");
-
-                var bytes = TextUtility.ToBinary(text);
-                if (!StorageUtility.AppendFile(path, bytes)) return "写日志文件失败。";
-
-                return null;
-            }
-        }
-
-        #endregion
-
+        
         #region Cookies
 
         /// <summary>获取 Cookies。</summary>

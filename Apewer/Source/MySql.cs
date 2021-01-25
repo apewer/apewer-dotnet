@@ -70,6 +70,28 @@ namespace Apewer.Source
 
         #endregion
 
+        #region 日志。
+
+        /// <summary>获取或设置日志记录。</summary>
+        public Logger Logger { get; set; }
+
+        private void Log(Action<Logger> action)
+        {
+            if (action == null) return;
+            var logger = Logger;
+#if DEBUG
+            if (logger == null) logger = Logger.Default;
+#endif
+            if (logger != null) action(logger);
+        }
+
+        private void LogError(string action, Exception ex, string addtion)
+        {
+            Log((logger) => logger.Error(this, "MySQL", action, ex.GetType().FullName, ex.Message, addtion));
+        }
+
+        #endregion
+
         #region methods
 
         private string CombineString()
@@ -99,8 +121,9 @@ namespace Apewer.Source
                     default: return false;
                 }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                LogError("Connection", ex, _connection.ConnectionString);
                 Close();
                 return false;
             }
@@ -121,9 +144,9 @@ namespace Apewer.Source
         public void Dispose() { Close(); }
 
         /// <summary></summary>
-        public IQuery Query(string tsql, IEnumerable<IDataParameter> parameters)
+        public IQuery Query(string sql, IEnumerable<IDataParameter> parameters)
         {
-            if (tsql.IsBlank()) return Example.InvalidQueryStatement;
+            if (sql.IsBlank()) return Example.InvalidQueryStatement;
 
             const string table = "queryresult";
 
@@ -136,18 +159,17 @@ namespace Apewer.Source
                 var command = new MySqlCommand();
                 command.Connection = _connection;
                 command.CommandTimeout = _timeout.Query;
-                command.CommandText = tsql;
+                command.CommandText = sql;
                 if (parameters != null)
                 {
-                    foreach (var parameter in parameters)
+                    foreach (var p in parameters)
                     {
-                        if (parameter == null) continue;
-                        command.Parameters.Add(parameter);
+                        if (p != null) command.Parameters.Add(p);
                     }
                 }
                 using (var ds = new DataSet())
                 {
-                    using (var da = new MySqlDataAdapter(tsql, _connection))
+                    using (var da = new MySqlDataAdapter(sql, _connection))
                     {
                         da.Fill(ds, table);
                         query.Table = ds.Tables[table];
@@ -158,6 +180,7 @@ namespace Apewer.Source
             }
             catch (Exception exception)
             {
+                LogError("Query", exception, sql);
                 query.Success = false;
                 query.Exception = exception;
             }
@@ -165,9 +188,9 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        public IExecute Execute(string tsql, IEnumerable<IDataParameter> parameters)
+        public IExecute Execute(string sql, IEnumerable<IDataParameter> parameters)
         {
-            if (tsql.IsBlank()) return Example.InvalidExecuteStatement;
+            if (sql.IsBlank()) return Example.InvalidExecuteStatement;
 
             var connected = Connect();
             if (!connected) return Example.InvalidExecuteConnection;
@@ -180,7 +203,7 @@ namespace Apewer.Source
                 command.Connection = _connection;
                 command.Transaction = transaction;
                 command.CommandTimeout = _timeout.Execute;
-                command.CommandText = tsql;
+                command.CommandText = sql;
                 if (parameters != null)
                 {
                     foreach (var parameter in parameters)
@@ -196,6 +219,7 @@ namespace Apewer.Source
             }
             catch (Exception exception)
             {
+                LogError("Execute", exception, sql);
                 try { transaction.Rollback(); } catch { }
                 execute.Success = false;
                 execute.Exception = exception;
@@ -205,13 +229,10 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        public IQuery Query(string tsql)
-        {
-            return Query(tsql, null);
-        }
+        public IQuery Query(string sql) => Query(sql, null);
 
         /// <summary></summary>
-        public IExecute Execute(string tsql, IEnumerable<Parameter> parameters)
+        public IExecute Execute(string sql, IEnumerable<Parameter> parameters)
         {
             var dps = null as List<IDataParameter>;
             if (parameters != null)
@@ -224,14 +245,11 @@ namespace Apewer.Source
                     dps.Add(dp);
                 }
             }
-            return Execute(tsql, dps);
+            return Execute(sql, dps);
         }
 
         /// <summary></summary>
-        public IExecute Execute(string tsql)
-        {
-            return Execute(tsql, null as IEnumerable<IDataParameter>);
-        }
+        public IExecute Execute(string sql) => Execute(sql, null as IEnumerable<IDataParameter>);
 
         #endregion
 
@@ -456,15 +474,15 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        public Result<List<T>> QueryRecords<T>(string tsql) where T : Record
+        public Result<List<T>> QueryRecords<T>(string sql) where T : Record
         {
-            if (tsql.IsEmpty()) return new Result<List<T>>(new ArgumentException());
+            if (sql.IsEmpty()) return new Result<List<T>>(new ArgumentException());
             try
             {
                 // 解析模型，抛出 Exception。
                 TableStructure.ParseModel(typeof(T));
 
-                var query = Query(tsql) as Query;
+                var query = Query(sql) as Query;
                 var list = query.Fill<T>();
                 query.Dispose();
                 return new Result<List<T>>(list);
