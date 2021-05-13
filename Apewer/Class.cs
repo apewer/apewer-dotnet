@@ -23,11 +23,11 @@ public class Class<T> : IComparable, IComparable<T>, IComparable<Class<T>>
     }
 
     /// <summary>创建默认值。</summary>
-    public Class(T value = default, bool tryValueEquals = true, bool tryValueHashCode = true)
+    public Class(T value = default, bool tryEquals = true, bool tryHashCode = true)
     {
         Value = value;
-        _hashcode = tryValueHashCode;
-        _equals = tryValueEquals;
+        _hashcode = tryHashCode;
+        _equals = tryEquals;
     }
 
     /// <summary></summary>
@@ -45,10 +45,13 @@ public class Class<T> : IComparable, IComparable<T>, IComparable<Class<T>>
     {
         if (_equals)
         {
-            if (Value == null && obj == null) return true;
-            if (Value == null && obj != null) return false;
-            if (Value != null && obj == null) return false;
-            return Value.Equals(obj);
+            var right = obj as Class<T>;
+            if (right == null) return false;
+
+            if (Value == null && right.Value == null) return true;
+            if (Value == null && right.Value != null) return false;
+            if (Value != null && right.Value == null) return false;
+            return Value.Equals(right.Value);
         }
         return base.Equals(obj);
     }
@@ -56,7 +59,7 @@ public class Class<T> : IComparable, IComparable<T>, IComparable<Class<T>>
     /// <summary></summary>
     public override string ToString()
     {
-        if (Value == null) return null;
+        if (Value == null) return "";
         return Value.ToString();
     }
 

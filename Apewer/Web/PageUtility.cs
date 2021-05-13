@@ -136,7 +136,7 @@ namespace Apewer.Web
                 }
             }
             catch { }
-            return ClassUtility.GetOrigin(ts);
+            return RuntimeUtility.GetOrigin(ts);
         }
 
         /// <summary>获取从 web.config 文件中 configuration.appSettings 的子项。</summary>

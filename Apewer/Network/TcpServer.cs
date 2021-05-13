@@ -114,7 +114,7 @@ namespace Apewer.Network
             {
                 _background = value;
                 try { if (_listener != null) _listener.IsBackground = value; }
-                catch (Exception argex) { RaiseExcepted(argex); }
+                catch (Exception ex) { RaiseExcepted(ex); }
             }
         }
 
@@ -185,10 +185,10 @@ namespace Apewer.Network
                 RaiseStarted();
                 return true;
             }
-            catch (Exception argex)
+            catch (Exception ex)
             {
                 _endpoint = null;
-                RaiseExcepted(argex);
+                RaiseExcepted(ex);
                 if ((_socket != null) && _socket.Connected) _socket.Close();
                 Quit();
                 return false;
@@ -213,9 +213,9 @@ namespace Apewer.Network
                         var vep = (IPEndPoint)vcs.RemoteEndPoint;
                         Close(vep.Address.ToString(), vep.Port);
                     }
-                    catch (Exception argex)
+                    catch (Exception ex)
                     {
-                        RaiseExcepted(argex);
+                        RaiseExcepted(ex);
                     }
                 }
             }
@@ -238,9 +238,9 @@ namespace Apewer.Network
                     Remove(vck);
                     RaiseClosed(ip, vport);
                 }
-                catch (Exception argex)
+                catch (Exception ex)
                 {
-                    RaiseExcepted(argex);
+                    RaiseExcepted(ex);
                 }
             }
         }
@@ -301,7 +301,7 @@ namespace Apewer.Network
             if (socket != null)
             {
                 try { socket.Close(); }
-                catch (Exception argex) { RaiseExcepted(argex); }
+                catch (Exception ex) { RaiseExcepted(ex); }
             }
         }
 
@@ -316,9 +316,9 @@ namespace Apewer.Network
                         Close((Socket)_client[key]);
                         _client.Remove(key);
                     }
-                    catch (Exception argex)
+                    catch (Exception ex)
                     {
-                        RaiseExcepted(argex);
+                        RaiseExcepted(ex);
                     }
                 }
             }
@@ -333,7 +333,7 @@ namespace Apewer.Network
                 {
                     return (client.Send(bytes, vl, SocketFlags.None) > 0) ? true : false;
                 }
-                catch (Exception argex) { RaiseExcepted(argex); }
+                catch (Exception ex) { RaiseExcepted(ex); }
             }
             return false;
         }
@@ -358,9 +358,9 @@ namespace Apewer.Network
                         RaiseConnected(vep.Address.ToString(), vep.Port);
                     }
                 }
-                catch (Exception argex)
+                catch (Exception ex)
                 {
-                    RaiseExcepted(argex);
+                    RaiseExcepted(ex);
                 }
             }
             Quit(false);
@@ -376,9 +376,9 @@ namespace Apewer.Network
                 var vck = ip + ":" + vport.ToString();
                 if (_client.ContainsKey(vck)) return (Socket)_client[vck];
             }
-            catch (Exception argex)
+            catch (Exception ex)
             {
-                RaiseExcepted(argex);
+                RaiseExcepted(ex);
             }
             return null;
         }

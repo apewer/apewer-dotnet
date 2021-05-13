@@ -1,9 +1,32 @@
 ﻿
-### 计划
-
----
-
 ### 最新提交
+
+### 6.3.0
+- 调整变量命名方式，统一采用 Camel 风格；
+- 代码优化，删除 Internals 类，降低了栈空间的占用；
+- Class<T>：修正判断相等时的问题；
+- ClockUtility：新增 Elapse 方法，用于评估 Action 的执行时长；
+- DateTimeUtility：已删除类，方法合并到 ClockUtility 中；
+- Json：可以序列化拥有 Table 特性的类型；
+- Json：增加了 SerializeObject 和 DeserializeObject 方法；
+- Json：增加了 ToCamel 方法，可将属性名首字母设置为小写；
+- Models：StringPairs 已实现 IToJson 接口；
+- RuntimeUtility：新辅助工具，由 ClassUtility 和 KernelUtility 合并而来；
+- RuntimeUtility：新增 InvokePublicClass，调用指定程序集中的所有公开类型；
+- Source：重写代码，去除了不常用的方法；
+- Source：修正了 MySql、SqlServer、Sqlite 的主键格式限制问题；
+- Source：重新加入 Access 类，暂不支持 ORM；
+- StorageUtility：增加方法 NewFileSystemWatcher，可添加指定路径的监视器；
+- StorageUtility：修正了 WriteFile 默认加入 BOM 的问题；
+- TextUtility：增加 IsEnglish 方法，用于判断字符串仅包含英文；
+- Web：重写 ApiInvoker，降低了耦合性，并支持 HTTP.sys 的服务器；
+- Web：GetParameter 增加参数，对值进行 Trim 处理；
+- Web：修正了获取 IP 的准确性问题，现在可将 IP 用于安全机制；
+- Web：修正了 robots.txt 的拼写错误问题；
+- Web：对基于 ASP.NET Core 的 Server 增加 WebSocket 支持；
+- Web：增加 QueryString 和 Form 方法，以兼容部分旧程序；
+- Web：新增 StaticController，支持 SSI，用于支持动静态混合站点；
+- Web：ApiOptions.Enumerate 默认值已修改为 FALSE。
 
 ### 6.2.0
 - Logger：重写了功能，统一日志的调用方法；

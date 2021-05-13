@@ -86,12 +86,12 @@ namespace Apewer
         }
 
         /// <summary></summary>
-        public bool Import(byte[] argData)
+        public bool Import(byte[] data)
         {
             var memory = new MemoryStream();
-            lock (argData)
+            lock (data)
             {
-                if (argData != null) memory.Write(argData, 0, argData.Length);
+                if (data != null) memory.Write(data, 0, data.Length);
                 BinaryUtility.ResetPosition(memory);
             }
             if (memory.Length < 4) return false;
@@ -185,137 +185,137 @@ namespace Apewer
         }
 
         /// <summary></summary>
-        public bool Contains(string argKey)
+        public bool Contains(string key)
         {
-            if (argKey == null) return false;
+            if (key == null) return false;
             var contains = false;
             lock (_dict)
             {
-                contains = _dict.ContainsKey(argKey);
+                contains = _dict.ContainsKey(key);
             }
             return contains;
         }
 
         /// <summary></summary>
-        public byte[] GetValue(string argKey)
+        public byte[] GetValue(string key)
         {
-            var key = argKey;
-            var value = Constant.EmptyBytes;
-            if (key == null) return value;
+            var k = key;
+            var v = Constant.EmptyBytes;
+            if (k == null) return v;
             lock (_dict)
             {
-                if (_dict.ContainsKey(key)) value = _dict[key];
+                if (_dict.ContainsKey(k)) v = _dict[k];
             }
             if (_outbound != null)
             {
-                value = _outbound(value);
-                if (value == null) value = Constant.EmptyBytes;
+                v = _outbound(v);
+                if (v == null) v = Constant.EmptyBytes;
             }
-            return value;
+            return v;
         }
 
         /// <summary></summary>
-        public bool SetValue(string argKey, byte[] argValue)
+        public bool SetValue(string key, byte[] value)
         {
-            var key = argKey;
-            var value = Constant.EmptyBytes;
-            if (key == null) return false;
-            lock (argValue)
+            var k = key;
+            var v = Constant.EmptyBytes;
+            if (k == null) return false;
+            lock (value)
             {
-                if (argValue != null) value = BinaryUtility.Clone(argValue);
+                if (value != null) v = BinaryUtility.Clone(value);
             }
             if (_inbound != null)
             {
-                value = _inbound(value);
-                if (value == null) value = Constant.EmptyBytes;
+                v = _inbound(v);
+                if (v == null) v = Constant.EmptyBytes;
             }
             lock (_dict)
             {
-                if (_dict.ContainsKey(key)) _dict.Remove(key);
-                _dict.Add(key, value);
+                if (_dict.ContainsKey(k)) _dict.Remove(k);
+                _dict.Add(k, v);
             }
             return true;
         }
 
-        private static bool CanRead(Stream argStream, int argLength)
+        private static bool CanRead(Stream stream, int length)
         {
-            if (argLength < 0) return false;
-            if (argStream == null) return false;
-            if (argStream.CanRead == false) return false;
-            if (argStream.Position + argLength > argStream.Length) return false;
+            if (length < 0) return false;
+            if (stream == null) return false;
+            if (stream.CanRead == false) return false;
+            if (stream.Position + length > stream.Length) return false;
             return true;
         }
 
         /// <summary>Int32 -> Byte[]</summary>
-        private static byte[] GetBytes(int argValue)
+        private static byte[] GetBytes(int value)
         {
             const int t3 = 256 * 256 * 256;
             const int t2 = 256 * 256;
             const int t1 = 256;
 
-            byte[] vbs = { 0, 0, 0, 0 };
+            byte[] bs = { 0, 0, 0, 0 };
 
-            if (argValue >= 0)
+            if (value >= 0)
             {
-                int vint = argValue;
+                int vint = value;
 
-                vbs[0] = (byte)(vint / t3);
+                bs[0] = (byte)(vint / t3);
                 vint = vint % t3;
 
-                vbs[1] = (byte)(vint / t2);
+                bs[1] = (byte)(vint / t2);
                 vint = vint % t2;
 
-                vbs[2] = (byte)(vint / t1);
+                bs[2] = (byte)(vint / t1);
                 vint = vint % t1;
 
-                vbs[3] = (byte)(vint);
+                bs[3] = (byte)(vint);
             }
             else
             {
-                int vminusint = Math.Abs(argValue + 1);
-                var vminusbs = GetBytes(vminusint);
-                vbs[0] = (byte)(255 - vminusbs[0]);
-                vbs[1] = (byte)(255 - vminusbs[1]);
-                vbs[2] = (byte)(255 - vminusbs[2]);
-                vbs[3] = (byte)(255 - vminusbs[3]);
+                int minusInt = Math.Abs(value + 1);
+                var minusBytes = GetBytes(minusInt);
+                bs[0] = (byte)(255 - minusBytes[0]);
+                bs[1] = (byte)(255 - minusBytes[1]);
+                bs[2] = (byte)(255 - minusBytes[2]);
+                bs[3] = (byte)(255 - minusBytes[3]);
             }
 
-            return vbs;
+            return bs;
         }
 
         /// <summary>Byte[] -> Int32</summary>
-        private static Int32 GetInt32(byte[] argValue)
+        private static Int32 GetInt32(byte[] value)
         {
-            if (argValue.Length == 4)
+            if (value.Length == 4)
             {
                 const int t3 = 256 * 256 * 256;
                 const int t2 = 256 * 256;
                 const int t1 = 256;
 
-                if (argValue[0] <= 127)
+                if (value[0] <= 127)
                 {
                     int[] vis = { 0, 0, 0, 0 };
-                    vis[0] = argValue[0] * t3;
-                    vis[1] = argValue[1] * t2;
-                    vis[2] = argValue[2] * t1;
-                    vis[3] = argValue[3];
+                    vis[0] = value[0] * t3;
+                    vis[1] = value[1] * t2;
+                    vis[2] = value[2] * t1;
+                    vis[3] = value[3];
                     int vr = vis[0] + vis[1] + vis[2] + vis[3];
                     return vr;
                 }
                 else
                 {
-                    if ((argValue[0] == 128) && (argValue[1] == 0) && (argValue[2] == 0) && (argValue[3] == 0))
+                    if ((value[0] == 128) && (value[1] == 0) && (value[2] == 0) && (value[3] == 0))
                     {
                         return int.MinValue;
                     }
                     else
                     {
-                        var vbs = new byte[4];
-                        vbs[0] = (byte)(255 - argValue[0]);
-                        vbs[1] = (byte)(255 - argValue[1]);
-                        vbs[2] = (byte)(255 - argValue[2]);
-                        vbs[3] = (byte)(255 - argValue[3]);
-                        int vminusint = 0 - 1 - GetInt32(vbs);
+                        var bytes = new byte[4];
+                        bytes[0] = (byte)(255 - value[0]);
+                        bytes[1] = (byte)(255 - value[1]);
+                        bytes[2] = (byte)(255 - value[2]);
+                        bytes[3] = (byte)(255 - value[3]);
+                        int vminusint = 0 - 1 - GetInt32(bytes);
                         return vminusint;
                     }
                 }

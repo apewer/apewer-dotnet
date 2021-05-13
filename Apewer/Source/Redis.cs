@@ -1,8 +1,10 @@
 ﻿using System;
-using System.IO;
+using System.Collections;
 using System.Collections.Generic;
-using System.Net.Sockets;
 using System.Diagnostics;
+using System.IO;
+using System.Net.Sockets;
+using System.Text;
 
 namespace Apewer.Source
 {
@@ -11,264 +13,95 @@ namespace Apewer.Source
     public class Redis : IDisposable
     {
 
+        /// <summary>最大长度。</summary>
+        public const int MaxLength = 1073741824;
+
+        private const int BufferSize = 1048576;
+
+        #region Instance
+
+        string _host = null;
+        string _pass = null;
+        int _port = 6379;
+        int _db = 0;
+
+        int _timeout = 1000; // 1000 毫秒。
         Socket socket;
-        BufferedStream bstream;
-        int db = 0;
+        BufferedStream buffered;
 
         /// <summary>连接指定主机。</summary>
         public Redis(string host, int port = 6379, string password = null)
         {
-            Host = string.IsNullOrEmpty(host) ? "localhost" : host;
-            Port = (port < 1 || port > 65535) ? 6379 : port;
-            Password = password;
-            SendTimeout = -1;
+            _host = string.IsNullOrEmpty(host) ? "localhost" : host;
+            _port = (port < 1 || port > 65535) ? 6379 : port;
+            _pass = password;
+            _timeout = -1;
         }
 
-        /// <summary>连接 localhost 的指定端口。</summary>
-        public Redis(int port, string host = "localhost", string password = null) : this(host, port, password) { }
+        /// <summary>连接 127.0.0.1 的指定端口。</summary>
+        public Redis(int port, string host = "127.0.0.1", string password = null) : this(host, port, password) { }
 
-        /// <summary>连接 localhost 的 6379 端口。</summary>
-        public Redis() : this("localhost", 6379, null) { }
-
-        /// <summary>主机。</summary>
-        public string Host { get; private set; }
-
-        /// <summary>端口。</summary>
-        public int Port { get; private set; }
-
-        /// <summary>重试超时。</summary>
-        public int RetryTimeout { get; set; }
-
-        /// <summary>重试次数。</summary>
-        public int RetryCount { get; set; }
-
-        /// <summary>Socket 发送超时。</summary>
-        public int SendTimeout { get; set; }
-
-        /// <summary>密码。</summary>
-        public string Password { get; set; }
-
-        /// <summary>设置要日志输出。</summary>
-        public Action<string> Log { get; set; }
-
-        /// <summary>数据库编号，默认为 0。</summary>
-        public int Db
-        {
-            get { return db; }
-            set
-            {
-                db = value;
-                SendExpectSuccess("SELECT", db);
-            }
-        }
+        /// <summary>连接 127.0.0.1 的 6379 端口。</summary>
+        public Redis() : this("127.0.0.1", 6379, null) { }
 
         /// <summary>获取或设置文本。</summary>
         public string this[string key]
         {
-            get { return GetString(key); }
-            set { Set(key, value); }
+            get { return GetText(key); }
+            set { SetText(key, value); }
         }
 
-        /// <summary>设置 UTF-8 文本。返回错误信息。</summary>
-        public string Set(string key, string value, bool ifNotExist = false)
+        /// <summary>获取错误信息。</summary>
+        private Action<string> Error { get; set; }
+
+        /// <summary></summary>
+        ~Redis()
         {
-            if (key == null) return "Key 无效。";
-            if (value == null) return "Value 无效";
-            var bytes = value.Length < 1 ? new byte[0] : GetBytes(value);
-            return Set(key, bytes, ifNotExist);
+            Dispose(false);
         }
 
-        /// <summary>设置字节数组，Bytes 最大长度为 1073741824。返回错误信息。</summary>
-        public string Set(string key, byte[] bytes, bool ifNotExist = false)
+        /// <summary></summary>
+        public void Dispose()
         {
-            if (key == null) return "Key 无效。";
-            if (bytes == null) return "Bytes 无效";
-            if (bytes.Length > 1073741824) return "Value[] 长度超出限制。";
-
-            var cmd = ifNotExist ? "SETNX" : "SET";
-            var success = SendDataCommand(bytes, cmd, key);
-            if (!success) return "设置失败。";
-
-            return ExpectSuccess();
+            Dispose(true);
+            GC.SuppressFinalize(this);
         }
 
-        /// <summary>设置多个值。返回错误信息。</summary>
-        public string Set(IDictionary<string, string> dict)
+        /// <summary></summary>
+        protected virtual void Dispose(bool disposing)
         {
-            if (dict == null) return "字典无效。";
-            var newDict = new Dictionary<string, byte[]>();
-            foreach (var i in dict) newDict.Add(i.Key, GetBytes(i.Value));
-            return Set(newDict);
-            // return Set(dict.ToDictionary(k => k.Key, v => GetBytes(v.Value)));
-        }
-
-        /// <summary>设置多个值。返回错误信息。</summary>
-        public string Set(IDictionary<string, byte[]> dict)
-        {
-            if (dict == null) return "字典无效。";
-            var keys = new List<string>();
-            var values = new List<byte[]>();
-            foreach (var i in dict)
+            if (disposing)
             {
-                keys.Add(i.Key);
-                values.Add(i.Value);
-            }
-            return Set(keys.ToArray(), values.ToArray());
-            //return Set(dict.Keys.ToArray(), dict.Values.ToArray());
-        }
-
-        /// <summary>设置多个值。返回错误信息。</summary>
-        public string Set(string[] keys, byte[][] values)
-        {
-            if (keys == null) return "Keys 无效。";
-            if (values == null) return "Values 无效";
-            if (keys.Length != values.Length) return "Keys 和 Values 的长度不相等";
-
-            byte[] nl = GetBytes("\r\n");
-            var ms = new MemoryStream();
-
-            for (int i = 0; i < keys.Length; i++)
-            {
-                byte[] key = GetBytes(keys[i]);
-                byte[] val = values[i];
-                byte[] kLength = GetBytes("$" + key.Length + "\r\n");
-                byte[] k = GetBytes(keys[i] + "\r\n");
-                byte[] vLength = GetBytes("$" + val.Length + "\r\n");
-                ms.Write(kLength, 0, kLength.Length);
-                ms.Write(k, 0, k.Length);
-                ms.Write(vLength, 0, vLength.Length);
-                ms.Write(val, 0, val.Length);
-                ms.Write(nl, 0, nl.Length);
-            }
-
-            SendDataRESP(ms.ToArray(), "*" + (keys.Length * 2 + 1) + "\r\n$4\r\nMSET\r\n");
-            return ExpectSuccess();
-        }
-
-        /// <summary>获取值。Key 无效时获取 NULL 值。</summary>
-        public byte[] Get(string key)
-        {
-            if (key == null) return null;
-            return SendExpectData("GET", key);
-        }
-
-        /// <summary>获取值。Key 无效时获取 NULL 值。</summary>
-        public string GetString(string key)
-        {
-            if (key == null) return null;
-            var bytes = Get(key);
-            if (bytes == null) return null;
-            return GetString(bytes);
-        }
-
-        /// <summary>排序。</summary>
-        public byte[][] Sort(string key = null, string storeInKey = null, bool descending = false, bool lexographically = false, int lowerLimit = 0, int upperLimit = 0, string by = null, string get = null
-            )
-        {
-            var args = new System.Collections.ArrayList();
-
-            if (lowerLimit != 0 || upperLimit != 0)
-            {
-                args.Add("LIMIT");
-                args.Add(lowerLimit);
-                args.Add(upperLimit);
-            }
-            if (lexographically) args.Add("ALPHA");
-            if (!string.IsNullOrEmpty(by))
-            {
-                args.Add("BY");
-                args.Add(by);
-            }
-            if (!string.IsNullOrEmpty(get))
-            {
-                args.Add("GET");
-                args.Add(get);
-            }
-
-            var argsArray = args.ToArray();
-
-            return Sort(key, storeInKey, argsArray);
-        }
-
-        // public byte[][] Sort(RedisSortOptions options)
-        // {
-        //     return Sort(options.Key, options.StoreInKey, options.ToArgs());
-        // }
-
-        /// <summary>排序。Key 无效时返回 NULL 值。</summary>
-        public byte[][] Sort(string key, string destination, params object[] options)
-        {
-            if (key == null) return null; // throw new ArgumentNullException("key");
-
-            int offset = string.IsNullOrEmpty(destination) ? 1 : 3;
-            object[] args = new object[offset + options.Length];
-
-            args[0] = key;
-            Array.Copy(options, 0, args, offset, options.Length);
-            if (offset == 1)
-            {
-                return SendExpectDataArray("SORT", args);
-            }
-            else
-            {
-                args[1] = "STORE";
-                args[2] = destination;
-                int n = SendExpectInt("SORT", args);
-                return new byte[n][];
+                if (socket != null)
+                {
+                    SendCommand("QUIT");
+                    SendBySuccess();
+                    socket.Close();
+                    socket = null;
+                }
             }
         }
 
-        /// <summary>获取集合。获取失败时返回 NULL 值。</summary>
-        public byte[] GetSet(string key, byte[] value)
-        {
-            if (key == null) return null; // throw new ArgumentNullException("key");
-            if (value == null) return null; // throw new ArgumentNullException("value");
-            if (value.Length > 1073741824) return null; // throw new ArgumentException("value exceeds 1G", "value");
-            if (!SendDataCommand(value, "GETSET", key)) return null; // throw new Exception("Unable to connect");
-            return ReadData();
-        }
-
-        /// <summary>获取集合。获取失败时返回 NULL 值。</summary>
-        public string GetSet(string key, string value)
-        {
-            if (key == null) return null; // throw new ArgumentNullException("key");
-            if (value == null) return null; // throw new ArgumentNullException("value");
-            return GetString(GetSet(key, GetBytes(value)));
-        }
-
-        string ReadLine()
-        {
-            var sb = new System.Text.StringBuilder();
-            int c;
-
-            while ((c = bstream.ReadByte()) != -1)
-            {
-                if (c == '\r')
-                    continue;
-                if (c == '\n')
-                    break;
-                sb.Append((char)c);
-            }
-            return sb.ToString();
-        }
-
-        string Connect()
+        /// <summary>连接 Redis 服务。</summary>
+        public string Connect()
         {
             try
             {
+                if (socket != null && socket.Connected) return null;
+
                 socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
                 socket.NoDelay = true;
-                socket.SendTimeout = SendTimeout;
-                socket.Connect(Host, Port);
+                socket.SendTimeout = _timeout;
+                socket.Connect(_host, _port);
                 if (!socket.Connected)
                 {
                     socket.Close();
                     socket = null;
-                    return "连接失败。";
+                    return "Socket 连接失败。";
                 }
-                bstream = new BufferedStream(new NetworkStream(socket), 16 * 1024);
+                buffered = new BufferedStream(new NetworkStream(socket), BufferSize);
 
-                if (Password != null) return SendExpectSuccess("AUTH", Password);
+                if (_pass != null) return SendBySuccess("AUTH", _pass);
                 return null;
             }
             catch (Exception ex)
@@ -278,335 +111,308 @@ namespace Apewer.Source
             }
         }
 
-        byte[] end_data = new byte[] { (byte)'\r', (byte)'\n' };
+        #endregion
 
-        bool SendDataCommand(byte[] data, string cmd, params object[] args)
+        #region Static 
+
+        // byte[] end_data = new byte[] { (byte)'\r', (byte)'\n' };
+        byte[] CRLF = new byte[] { 13, 10 };
+
+        static byte[] ToBytes(string text)
         {
-            string resp = "*" + (1 + args.Length + 1).ToString() + "\r\n";
-            resp += "$" + cmd.Length + "\r\n" + cmd + "\r\n";
-            foreach (object arg in args)
-            {
-                string argStr = arg.ToString();
-                int argStrLength = GetByteCount(argStr);
-                resp += "$" + argStrLength + "\r\n" + argStr + "\r\n";
-            }
-            resp += "$" + data.Length + "\r\n";
-
-            return SendDataRESP(data, resp);
+            if (string.IsNullOrEmpty(text)) return new byte[0];
+            return Encoding.UTF8.GetBytes(text);
         }
 
-        bool SendDataRESP(byte[] data, string resp)
+        static int Length(string text)
         {
-            if (socket == null)
-                Connect();
-            if (socket == null)
-                return false;
+            return ToBytes(text).Length;
+        }
 
-            byte[] r = GetBytes(resp);
+        static string ToText(byte[] bytes)
+        {
+            if (bytes != null && bytes.Length > 0)
+            {
+                try
+                {
+                    return Encoding.UTF8.GetString(bytes);
+                }
+                catch { }
+            }
+            return "";
+        }
+
+        #endregion
+
+        #region Common 
+
+        T OnError<T>(string message, T @return)
+        {
+            Error?.Invoke(message);
+            return @return;
+        }
+
+        object OnError(string message) => OnError<object>(message, null);
+
+        string ReadLine()
+        {
+            var sb = new StringBuilder();
+            int c;
+            while ((c = buffered.ReadByte()) != -1)
+            {
+                if (c == '\r') continue;
+                if (c == '\n') break;
+                sb.Append((char)c);
+            }
+            return sb.ToString();
+        }
+
+        byte[] ReadData()
+        {
+            string line = ReadLine();
+            if (line.Length < 1) return null;
+            if (line == "$-1") return null;
+
+            char flag = line[0];
+            if (flag == '-') return OnError(line.Substring(1), null as byte[]);
+            if (flag == '$')
+            {
+                int length;
+                if (!int.TryParse(line.Substring(1), out length)) return null;
+
+                var buffer = new byte[length];
+                int writted = 0;
+                while (writted < length)
+                {
+                    int read = buffered.Read(buffer, writted, length - writted);
+                    if (read < 1) return null;
+                    writted += read;
+                }
+
+                if (buffered.ReadByte() != '\r' || buffered.ReadByte() != '\n') return null;
+                return buffer;
+            }
+
+            return null;
+        }
+
+        bool Send(string head, byte[] data)
+        {
+            if (string.IsNullOrEmpty(head)) return false;
+            if (!string.IsNullOrEmpty(Connect())) return false;
+
+            byte[] HeadBytes = ToBytes(head);
             try
             {
-                ShowLog("C", resp);
-                socket.Send(r);
+                socket.Send(HeadBytes);
+                if (!head.EndsWith("\r\n")) socket.Send(CRLF);
                 if (data != null)
                 {
-                    socket.Send(data);
-                    socket.Send(end_data);
+                    if (data.Length > 0) socket.Send(data);
+                    socket.Send(CRLF);
+                }
+                return true;
+            }
+            catch (Exception)
+            {
+                // SocketException 已超时。
+                socket.Close();
+                socket = null;
+                return false;
+            }
+        }
+
+        /// <exception cref="ArgumentException"></exception>
+        /// <exception cref="ArgumentNullException"></exception>
+        bool SendCommand(byte[] data, string cmd, params object[] args)
+        {
+            if (string.IsNullOrEmpty(cmd)) throw new ArgumentException(nameof(cmd));
+
+            var argsLength = (args != null || args is object[]) ? args.Length : 0;
+            argsLength += 1; // cmd
+            if (data != null) argsLength += 1; // data
+
+            var sb = new StringBuilder();
+            sb.Append("*");
+            sb.Append(argsLength.ToString());
+            sb.Append("\r\n");
+
+            sb.Append("$");
+            sb.Append(cmd.Length);
+            sb.Append("\r\n");
+            sb.Append(cmd);
+            sb.Append("\r\n");
+
+            if (args != null)
+            {
+                foreach (var arg in args)
+                {
+                    var line = arg == null ? "" : arg.ToString();
+                    sb.Append("$");
+                    sb.Append(Length(line).ToString());
+                    sb.Append("\r\n");
+                    sb.Append(line);
+                    sb.Append("\r\n");
                 }
             }
-            catch (SocketException)
-            {
-                // timeout;
-                socket.Close();
-                socket = null;
 
-                return false;
+            if (data != null)
+            {
+                sb.Append("$");
+                sb.Append(data.Length.ToString());
+                sb.Append("\r\n");
             }
-            return true;
+
+            return Send(sb.ToString(), data);
         }
 
-        bool SendCommand(string cmd, params object[] args)
-        {
-            if (socket == null)
-                Connect();
-            if (socket == null)
-                return false;
+        /// <exception cref="ArgumentException"></exception>
+        /// <exception cref="ArgumentNullException"></exception>
+        bool SendCommand(string cmd, params object[] args) => SendCommand(null, cmd, args);
 
-            string resp = "*" + (1 + args.Length).ToString() + "\r\n";
-            resp += "$" + cmd.Length + "\r\n" + cmd + "\r\n";
-            foreach (object arg in args)
+        string SendBySuccess(string cmd = null, params object[] args)
+        {
+            if (!string.IsNullOrEmpty(cmd))
             {
-                string argStr = arg.ToString();
-                int argStrLength = GetByteCount(argStr);
-                resp += "$" + argStrLength + "\r\n" + argStr + "\r\n";
+                if (!SendCommand(cmd, args)) return "连接 Redis 服务器失败。";
             }
 
-            byte[] r = GetBytes(resp);
-            try
-            {
-                ShowLog("C", resp);
-                socket.Send(r);
-            }
-            catch (SocketException)
-            {
-                // timeout;
-                socket.Close();
-                socket = null;
-
-                return false;
-            }
-            return true;
-        }
-
-        [Conditional("DEBUG")]
-        void ShowLog(string id, string message)
-        {
-            Log?.Invoke(id + ": " + message.Trim().Replace("\r\n", " "));
-        }
-
-        string ExpectSuccess()
-        {
-            int c = bstream.ReadByte();
+            // 获取错误信息。
+            int c = buffered.ReadByte();
             if (c == -1) return "没有更多字节。";
 
             string s = ReadLine();
-            ShowLog("S", (char)c + s);
             if (c == '-') return s.StartsWith("ERR ") ? s.Substring(4) : s;
 
             return null;
         }
 
-        string SendExpectSuccess(string cmd, params object[] args)
+        long SendByInt(byte[] data, string cmd, params object[] args)
         {
-            if (!SendCommand(cmd, args)) return "无法连接。"; // throw new Exception("Unable to connect");
-            return ExpectSuccess();
-        }
+            if (!SendCommand(data, cmd, args)) return 0;
 
-        int SendDataExpectInt(byte[] data, string cmd, params object[] args)
-        {
-            if (!SendDataCommand(data, cmd, args)) return 0; // throw new Exception("Unable to connect");
+            int c = buffered.ReadByte();
+            if (c == -1) return 0;
 
-            int c = bstream.ReadByte();
-            if (c == -1) return 0; // throw new ResponseException("No more data");
-
-            string s = ReadLine();
-            ShowLog("S", (char)c + s);
-            if (c == '-') return 0; // throw new ResponseException(s.StartsWith("ERR ") ? s.Substring(4) : s);
+            string line = ReadLine();
+            if (c == '-') return 0;
             if (c == ':')
             {
-                int i;
-                if (int.TryParse(s, out i)) return i;
+                if (long.TryParse(line, out long value)) return value;
             }
-            return 0; // throw new ResponseException("Unknown reply on integer request: " + c + s);
+            return 0;
         }
 
-        int SendExpectInt(string cmd, params object[] args)
+        long SendByInt(string cmd, params object[] args) => SendByInt(null, cmd, args);
+
+        string SendByString(string cmd, params object[] args)
         {
-            if (!SendCommand(cmd, args)) return 0; // throw new Exception("Unable to connect");
+            if (!SendCommand(cmd, args)) return null;
 
-            int c = bstream.ReadByte();
-            if (c == -1) return 0; // throw new ResponseException("No more data");
+            int c = buffered.ReadByte();
+            if (c == -1) return null;
 
-            string s = ReadLine();
-            ShowLog("S", (char)c + s);
-            if (c == '-') return 0; // throw new ResponseException(s.StartsWith("ERR ") ? s.Substring(4) : s);
-            if (c == ':')
+            var line = ReadLine();
+            if (line.Length > 0)
             {
-                int i;
-                if (int.TryParse(s, out i)) return i;
+                if (line[0] == '-') return OnError(line, line);
+                if (line[0] == '+') return OnError(line, line);
             }
-            return 0; // throw new ResponseException("Unknown reply on integer request: " + c + s);
+            return line;
         }
 
-        string SendExpectString(string cmd, params object[] args)
-        {
-            if (!SendCommand(cmd, args)) return null; // throw new Exception("Unable to connect");
+        byte[] SendByData(string cmd, params object[] args) => SendCommand(cmd, args) ? ReadData() : null;
 
-            int c = bstream.ReadByte();
-            if (c == -1) return null; // throw new ResponseException("No more data");
+        /// <summary></summary>
+        byte[][] SendByDataArray(string cmd, params object[] args)
+        {
+            if (!SendCommand(cmd, args)) return null;
+
+            int c = buffered.ReadByte();
+            if (c == -1) return null;
 
             string s = ReadLine();
-            ShowLog("S", (char)c + s);
-            if (c == '-') return null; // throw new ResponseException(s.StartsWith("ERR ") ? s.Substring(4) : s);
-            if (c == '+') return s;
-            return null; // throw new ResponseException("Unknown reply on integer request: " + c + s);
-        }
-
-        string SendGetString(string cmd, params object[] args)
-        {
-            if (!SendCommand(cmd, args)) return null; // 连接失败时返回 NULL 值。
-            return ReadLine();
-        }
-
-        byte[] SendExpectData(string cmd, params object[] args)
-        {
-            if (!SendCommand(cmd, args)) return null; // 连接失败时返回 NULL 值。
-            return ReadData();
-        }
-
-        byte[] ReadData()
-        {
-            string s = ReadLine();
-            ShowLog("S", s);
-            if (s.Length == 0) return null; // 失败时返回 NULL 值。不 Throw 异常。
-
-            char c = s[0];
-            if (c == '-') return null; // throw new ResponseException(s.StartsWith("-ERR ") ? s.Substring(5) : s.Substring(1));
-
-            if (c == '$')
+            if (c == '-') return OnError(s, null as byte[][]);
+            if (c == '*')
             {
-                if (s == "$-1")
-                    return null;
-                int n;
-
-                if (Int32.TryParse(s.Substring(1), out n))
+                int count;
+                if (int.TryParse(s, out count))
                 {
-                    byte[] retbuf = new byte[n];
-
-                    int bytesRead = 0;
-                    do
-                    {
-                        int read = bstream.Read(retbuf, bytesRead, n - bytesRead);
-                        if (read < 1) return null; // throw new ResponseException("Invalid termination mid stream");
-                        bytesRead += read;
-                    }
-                    while (bytesRead < n);
-                    if (bstream.ReadByte() != '\r' || bstream.ReadByte() != '\n') return null; // throw new ResponseException("Invalid termination");
-                    return retbuf;
+                    byte[][] result = new byte[count][];
+                    for (int i = 0; i < count; i++) result[i] = ReadData();
+                    return result;
                 }
-                return null; // throw new ResponseException("Invalid length");
             }
+            return null;
+        }
 
-            /* don't treat arrays here because only one element works -- use DataArray!
-            //returns the number of matches
-            if (c == '*') {
-                int n;
-                if (Int32.TryParse(s.Substring(1), out n)) 
-                    return n <= 0 ? new byte [0] : ReadData();
+        /// <summary></summary>
+        string[] SendByStringArray(string cmd, params object[] args)
+        {
+            byte[][] reply = SendByDataArray(cmd, args);
+            if (reply == null) return null;
 
-                throw new ResponseException ("Unexpected length parameter" + r);
+            string[] keys = new string[reply.Length];
+            for (int i = 0; i < reply.Length; i++) keys[i] = ToText(reply[i]);
+
+            return keys;
+        }
+
+        #endregion
+
+        #region DB
+
+        /// <summary>获取服务器信息。</summary>
+        public Dictionary<string, string> Info()
+        {
+            byte[] r = SendByData("INFO");
+            var dict = new Dictionary<string, string>();
+            foreach (var line in ToText(r).Split('\n'))
+            {
+                int p = line.IndexOf(':');
+                if (p < 0) continue;
+                dict.Add(line.Substring(0, p), line.Substring(p + 1));
             }
-            */
-
-            return null; // throw new ResponseException("Unexpected reply: " + s);
+            return dict;
         }
 
-        /// <summary></summary>
-        public bool ContainsKey(string key)
+        /// <summary>选择数据库，默认为 0。</summary>
+        /// <returns>错误信息。</returns>
+        public string SelectDB(int db = 0)
         {
-            if (key == null) return false; // throw new ArgumentNullException("key");
-            return SendExpectInt("EXISTS", key) == 1;
+            _db = db;
+            return SendBySuccess("SELECT", _db);
         }
 
-        /// <summary></summary>
-        public bool Remove(string key)
+        /// <summary>清空 DB。</summary>
+        /// <returns>错误信息。</returns>
+        public string Flush(bool allDB = false)
         {
-            if (key == null) return false; // throw new ArgumentNullException("key");
-            return SendExpectInt("DEL", key) == 1;
-        }
-        /// <summary></summary>
-        public int Remove(params string[] args)
-        {
-            if (args == null) return 0; // throw new ArgumentNullException("args");
-            return SendExpectInt("DEL", args);
+            return allDB ? SendBySuccess("FLUSHALL") : SendBySuccess("FLUSHDB");
         }
 
-        /// <summary></summary>
-        public int Increment(string key)
+        /// <summary>执行同步保存操作，将所有数据的快照以 RDB 文件的形式保存到磁盘上。</summary>
+        /// <returns>错误信息。</returns>
+        public string Save(bool background = true)
         {
-            if (key == null) return 0; // throw new ArgumentNullException("key");
-            return SendExpectInt("INCR", key);
+            return background ? SendBySuccess("BGSAVE") : SendBySuccess("SAVE");
         }
 
-        /// <summary></summary>
-        public int Increment(string key, int count)
+        /// <summary>以 UNIX 时间戳格式返回最近一次 Redis 成功将数据保存到磁盘上的时间。</summary>
+        public DateTime LastSave()
         {
-            if (key == null) return 0; // throw new ArgumentNullException("key");
-            return SendExpectInt("INCRBY", key, count);
+            const long UnixEpoch = 621355968000000000L;
+            long t = SendByInt("LASTSAVE");
+            return new DateTime(UnixEpoch) + TimeSpan.FromSeconds(t);
         }
 
-        /// <summary></summary>
-        public int Decrement(string key)
-        {
-            if (key == null) return 0; // throw new ArgumentNullException("key");
-            return SendExpectInt("DECR", key);
-        }
-
-        /// <summary></summary>
-        public int Decrement(string key, int count)
-        {
-            if (key == null) return 0; // throw new ArgumentNullException("key");
-            return SendExpectInt("DECRBY", key, count);
-        }
-
-        /// <summary>获取 Key 的值类型，正确类型为 none | string | set | list。</summary>
-        public string TypeOf(string key)
-        {
-            if (key == null) return "";
-            return SendExpectString("TYPE", key);
-        }
-
-        /// <summary></summary>
-        public string RandomKey()
-        {
-            return SendExpectString("RANDOMKEY");
-        }
-
-        /// <summary></summary>
-        public bool Rename(string oldKeyname, string newKeyname)
-        {
-            if (oldKeyname == null) return false; // throw new ArgumentNullException("oldKeyname");
-            if (newKeyname == null) return false; // throw new ArgumentNullException("newKeyname");
-            return SendGetString("RENAME", oldKeyname, newKeyname)[0] == '+';
-        }
-
-        /// <summary></summary>
-        public bool Expire(string key, int seconds)
-        {
-            if (key == null) return false; // throw new ArgumentNullException("key");
-            return SendExpectInt("EXPIRE", key, seconds) == 1;
-        }
-
-        /// <summary></summary>
-        public bool ExpireAt(string key, int time)
-        {
-            if (key == null) return false;// throw new ArgumentNullException("key");
-            return SendExpectInt("EXPIREAT", key, time) == 1;
-        }
-
-        /// <summary></summary>
-        public int TimeToLive(string key)
-        {
-            if (key == null) return 0; // throw new ArgumentNullException("key");
-            return SendExpectInt("TTL", key);
-        }
-
-        /// <summary></summary>
-        public int DbSize
-        {
-            get { return SendExpectInt("DBSIZE"); }
-        }
-
-        /// <summary></summary>
-        public void Save()
-        {
-            SendExpectSuccess("SAVE");
-        }
-
-        /// <summary></summary>
-        public void BackgroundSave()
-        {
-            SendExpectSuccess("BGSAVE");
-        }
-
-        /// <summary></summary>
+        /// <summary>断开所有客户端，并关闭 Redis 服务进程。</summary>
         public void Shutdown()
         {
             SendCommand("SHUTDOWN");
             try
             {
-                // the server may return an error
-                string s = ReadLine();
-                ShowLog("S", s);
+                string s = ReadLine(); // 服务器可能会返回错误。
                 if (s.Length == 0) return; // throw new ResponseException("Zero length respose");
                 // throw new ResponseException(s.StartsWith("-ERR ") ? s.Substring(5) : s.Substring(1));
             }
@@ -618,335 +424,324 @@ namespace Apewer.Source
             }
         }
 
-        /// <summary></summary>
-        public void FlushAll()
+        #endregion
+
+        #region Key
+
+        /// <summary>获取 DB 中 Keys 的数量。</summary>
+        /// <remarks>执行 DBSIZE 命令。</remarks>
+        public long CountKeys()
         {
-            SendExpectSuccess("FLUSHALL");
+            return SendByInt("DBSIZE");
         }
 
-        /// <summary></summary>
-        public void FlushDb()
+        /// <summary>列出 Keys。</summary>
+        /// <remarks>执行 KEYS 命令。</remarks>
+        /// <returns>发生错误时返回 NULL 值。</returns>
+        public string[] ListKeys(string pattern = "*")
         {
-            SendExpectSuccess("FLUSHDB");
+            var p = string.IsNullOrEmpty(pattern) ? "*" : pattern;
+            return SendByStringArray("KEYS", p);
         }
 
-        const long UnixEpoch = 621355968000000000L;
-
-        /// <summary></summary>
-        public DateTime LastSave
+        /// <summary>包含指定 Key。</summary>
+        public bool ContainsKey(string key)
         {
-            get
-            {
-                int t = SendExpectInt("LASTSAVE");
-
-                return new DateTime(UnixEpoch) + TimeSpan.FromSeconds(t);
-            }
+            if (key == null) return false;
+            return SendByInt("EXISTS", key) == 1;
         }
 
-        /// <summary></summary>
-        public Dictionary<string, string> GetInfo()
+        /// <summary>删除指定 Key。</summary>
+        public bool Delete(string key)
         {
-            byte[] r = SendExpectData("INFO");
-            var dict = new Dictionary<string, string>();
-
-            foreach (var line in GetString(r).Split('\n'))
-            {
-                int p = line.IndexOf(':');
-                if (p == -1)
-                    continue;
-                dict.Add(line.Substring(0, p), line.Substring(p + 1));
-            }
-            return dict;
+            if (key == null) return false; // throw new ArgumentNullException("key");
+            return SendByInt("DEL", key) == 1;
         }
 
-        /// <summary></summary>
-        public string[] Keys
+        /// <summary>删除指定的多个 Key。不存在的 key 会被忽略。</summary>
+        /// <returns>删除的 Key 的数量。</returns>
+        public long Delete(params string[] keys)
         {
-            get
-            {
-                return GetKeys("*");
-            }
+            if (keys == null || keys.Length < 1) return 0;
+            return SendByInt("DEL", keys);
         }
 
-        /// <summary></summary>
-        public string[] GetKeys(string pattern)
+        /// <summary>获取 Key 的值类型，正确类型为 none | string | set | list。</summary>
+        public string TypeOf(string key)
         {
-            if (pattern == null) return null; // throw new ArgumentNullException("pattern");
-            return SendExpectStringArray("KEYS", pattern);
+            if (key == null) return "";
+            return SendByString("TYPE", key);
         }
 
-        /// <summary></summary>
-        public byte[][] MGet(params string[] keys)
+        /// <summary>随机返回一个已有的 Key。</summary>
+        public string RandomKey()
         {
-            if (keys == null) return null; // throw new ArgumentNullException("keys");
-            if (keys.Length == 0) return null; // throw new ArgumentException("keys");
-            return SendExpectDataArray("MGET", keys);
+            return SendByString("RANDOMKEY");
         }
 
-        /// <summary></summary>
-        public string[] SendExpectStringArray(string cmd, params object[] args)
+        /// <summary>对 Key 重命名。</summary>
+        /// <remarks>已经存在的 newKey 会被覆盖。</remarks>
+        public bool Rename(string oldKey, string newKey)
         {
-            byte[][] reply = SendExpectDataArray(cmd, args);
-            string[] keys = new string[reply.Length];
-            for (int i = 0; i < reply.Length; i++)
-                keys[i] = GetString(reply[i]);
-            return keys;
+            // Exceptions
+            if (string.IsNullOrEmpty(oldKey)) return false;
+            if (string.IsNullOrEmpty(newKey)) return false;
+
+            return SendByString("RENAME", oldKey, newKey)[0] == '+';
         }
 
-        /// <summary></summary>
-        public byte[][] SendExpectDataArray(string cmd, params object[] args)
+        /// <summary>设置 Key 的过期时间，过期后 Key 会被自动删除。</summary>
+        /// <remarks>在 Redis 2.1.3 之前的版本中，修改已经设置过生存时间的 Key，将会和删除 Key 有同样的效果。</remarks>
+        public bool Expire(string key, int seconds)
         {
-            if (!SendCommand(cmd, args)) return null; // throw new Exception("Unable to connect");
-            int c = bstream.ReadByte();
-            if (c == -1) return null; // throw new ResponseException("No more data");
+            // Exceptions
+            if (string.IsNullOrEmpty(key)) return false;
+            if (seconds < 1) return false;
 
-            string s = ReadLine();
-            ShowLog("S", (char)c + s);
-            if (c == '-') return null; // throw new ResponseException(s.StartsWith("ERR ") ? s.Substring(4) : s);
-            if (c == '*')
-            {
-                int count;
-                if (int.TryParse(s, out count))
-                {
-                    byte[][] result = new byte[count][];
-                    for (int i = 0; i < count; i++) result[i] = ReadData();
-                    return result;
-                }
-            }
-            return null; // throw new ResponseException("Unknown reply on multi-request: " + c + s);
+            return SendByInt("EXPIRE", key, seconds) == 1L;
         }
 
-        #region List commands
-
-        /// <summary></summary>
-        public byte[][] ListRange(string key, int start, int end)
+        /// <summary>设置 Key 的过期时间，过期后 Key 会被自动删除。</summary>
+        public bool ExpireAt(string key, DateTime time)
         {
-            return SendExpectDataArray("LRANGE", key, start, end);
+            // Exceptions
+            if (string.IsNullOrEmpty(key)) return false;
+
+            var stamp = Convert.ToInt64((time - new DateTime(1970, 1, 1, 0, 0, 0, 0)).TotalSeconds);
+            return SendByInt("EXPIREAT", key, stamp) == 1L;
         }
 
-        /// <summary></summary>
-        public void LeftPush(string key, string value)
+        /// <summary>获取 Key 过期前的剩余时间。</summary>
+        /// <remarks>秒数。当 Key 不存在时返回 -1 值。</remarks>
+        public long TimeToLive(string key)
         {
-            LeftPush(key, GetBytes(value));
-        }
+            // Exceptions
+            if (string.IsNullOrEmpty(key)) return -1;
 
-        /// <summary></summary>
-        public void LeftPush(string key, byte[] value)
-        {
-            SendDataCommand(value, "LPUSH", key);
-            ExpectSuccess();
-        }
-
-        /// <summary></summary>
-        public void RightPush(string key, string value)
-        {
-            RightPush(key, GetBytes(value));
-        }
-
-        /// <summary></summary>
-        public void RightPush(string key, byte[] value)
-        {
-            SendDataCommand(value, "RPUSH", key);
-            ExpectSuccess();
-        }
-
-        /// <summary></summary>
-        public int ListLength(string key)
-        {
-            return SendExpectInt("LLEN", key);
-        }
-
-        /// <summary></summary>
-        public byte[] ListIndex(string key, int index)
-        {
-            SendCommand("LINDEX", key, index);
-            return ReadData();
-        }
-
-        /// <summary></summary>
-        public byte[] LeftPop(string key)
-        {
-            SendCommand("LPOP", key);
-            return ReadData();
-        }
-
-        /// <summary></summary>
-        public byte[] RightPop(string key)
-        {
-            SendCommand("RPOP", key);
-            return ReadData();
+            return SendByInt("TTL", key);
         }
 
         #endregion
 
-        #region Set commands
+        #region Bytes 字节数组
 
-        /// <summary></summary>
-        public bool AddToSet(string key, byte[] member)
+        /// <summary>获取值。Key 无效时获取 NULL 值。</summary>
+        public byte[] GetBytes(string key)
         {
-            return SendDataExpectInt(member, "SADD", key) > 0;
+            // Exceptions
+            if (string.IsNullOrEmpty(key)) return null;
+
+            return SendByData("GET", key);
         }
 
-        /// <summary></summary>
-        public bool AddToSet(string key, string member)
+        /// <summary>获取多个 Key 值。</summary>
+        /// <returns>参数无效时返回 NULL 值。</returns>
+        public byte[][] GetMultipleBytes(params string[] keys)
         {
-            return AddToSet(key, GetBytes(member));
+            // Exceptions
+            if (keys == null || keys.Length == 0) return null;
+
+            return SendByDataArray("MGET", keys);
         }
 
-        /// <summary></summary>
-        public int CardinalityOfSet(string key)
+        /// <summary>设置字节数组。</summary>
+        /// <returns>错误信息。</returns>
+        public string SetBytes(string key, byte[] bytes, bool replace = true)
         {
-            return SendExpectInt("SCARD", key);
+            // Exceptions
+            if (key == null) return "Key 无效。";
+            if (bytes == null) return "Bytes 无效";
+            if (bytes.Length > MaxLength) return "Value[] 长度超出限制。";
+
+            var cmd = replace ? "SET" : "SETNX";
+            var success = SendCommand(bytes, cmd, key);
+            if (!success) return "设置失败。";
+
+            return SendBySuccess();
         }
 
-        /// <summary></summary>
-        public bool IsMemberOfSet(string key, byte[] member)
+        /// <summary>设置多个值。</summary>
+        /// <returns>错误信息。</returns>
+        public string SetBytes(IEnumerable<KeyValuePair<string, byte[]>> pairs)
         {
-            return SendDataExpectInt(member, "SISMEMBER", key) > 0;
-        }
+            // Exceptions
+            if (pairs == null) return "键值对无效。";
 
-        /// <summary></summary>
-        public bool IsMemberOfSet(string key, string member)
-        {
-            return IsMemberOfSet(key, GetBytes(member));
-        }
+            var bytes = null as byte[];
+            var keys = new List<string>();
+            using (var memory = new MemoryStream())
+            {
+                foreach (var pair in pairs)
+                {
+                    if (string.IsNullOrEmpty(pair.Key)) continue;
+                    if (keys.Contains(pair.Key)) continue;
 
-        /// <summary></summary>
-        public byte[][] GetMembersOfSet(string key)
-        {
-            return SendExpectDataArray("SMEMBERS", key);
-        }
+                    var keyBytes = ToBytes(pair.Key);
+                    var keyLength = ToBytes("$" + keyBytes.Length.ToString() + "\r\n");
+                    memory.Write(keyLength, 0, keyLength.Length);
+                    memory.Write(keyBytes, 0, keyBytes.Length);
+                    memory.Write(CRLF, 0, CRLF.Length);
 
-        /// <summary></summary>
-        public byte[] GetRandomMemberOfSet(string key)
-        {
-            return SendExpectData("SRANDMEMBER", key);
-        }
+                    var valueBytes = pair.Value ?? new byte[0];
+                    var valueLength = ToBytes("$" + valueBytes.Length + "\r\n");
+                    memory.Write(valueLength, 0, valueLength.Length);
+                    memory.Write(valueBytes, 0, valueBytes.Length);
+                    memory.Write(CRLF, 0, CRLF.Length);
 
-        /// <summary></summary>
-        public byte[] PopRandomMemberOfSet(string key)
-        {
-            return SendExpectData("SPOP", key);
-        }
+                    keys.Add(pair.Key);
+                }
+                if (keys.Count > 0) bytes = memory.ToArray();
+            }
 
-        /// <summary></summary>
-        public bool RemoveFromSet(string key, byte[] member)
-        {
-            return SendDataExpectInt(member, "SREM", key) > 0;
-        }
+            if (keys.Count < 1 || bytes == null || bytes.Length < 1) return "无法生成指令。";
 
-        /// <summary></summary>
-        public bool RemoveFromSet(string key, string member)
-        {
-            return RemoveFromSet(key, GetBytes(member));
-        }
-
-        /// <summary></summary>
-        public byte[][] GetUnionOfSets(params string[] keys)
-        {
-            if (keys == null) return null; // throw new ArgumentNullException();
-            return SendExpectDataArray("SUNION", keys);
-        }
-
-        void StoreSetCommands(string cmd, params string[] keys)
-        {
-            if (String.IsNullOrEmpty(cmd)) return; // throw new ArgumentNullException("cmd");
-            if (keys == null) return; // throw new ArgumentNullException("keys");
-            SendExpectSuccess(cmd, keys);
-        }
-
-        /// <summary></summary>
-        public void StoreUnionOfSets(params string[] keys)
-        {
-            StoreSetCommands("SUNIONSTORE", keys);
-        }
-
-        /// <summary></summary>
-        public byte[][] GetIntersectionOfSets(params string[] keys)
-        {
-            if (keys == null) return null; // throw new ArgumentNullException();
-
-            return SendExpectDataArray("SINTER", keys);
-        }
-
-        /// <summary></summary>
-        public void StoreIntersectionOfSets(params string[] keys)
-        {
-            StoreSetCommands("SINTERSTORE", keys);
-        }
-
-        /// <summary></summary>
-        public byte[][] GetDifferenceOfSets(params string[] keys)
-        {
-            if (keys == null) return null; // throw new ArgumentNullException();
-
-            return SendExpectDataArray("SDIFF", keys);
-        }
-
-        /// <summary></summary>
-        public void StoreDifferenceOfSets(params string[] keys)
-        {
-            StoreSetCommands("SDIFFSTORE", keys);
-        }
-
-        /// <summary></summary>
-        public bool MoveMemberToSet(string srcKey, string destKey, byte[] member)
-        {
-            return SendDataExpectInt(member, "SMOVE", srcKey, destKey) > 0;
+            var head = "*" + (keys.Count * 2 + 1).ToString() + "\r\n$4\r\nMSET\r\n";
+            var sent = Send(head, bytes);
+            if (!sent) return "发送指令失败。";
+            return SendBySuccess();
         }
 
         #endregion
 
-        /// <summary></summary>
-        public void Dispose()
+        #region Text
+
+        /// <summary>获取值。Key 无效时获取 NULL 值。</summary>
+        public string GetText(string key)
         {
-            Dispose(true);
-            GC.SuppressFinalize(this);
+            // Exceptions
+            if (key == null) return null;
+
+            var bytes = GetBytes(key);
+            if (bytes == null) return null;
+            return ToText(bytes);
         }
 
-        /// <summary></summary>
-        ~Redis()
+        /// <summary>设置 UTF-8 文本。返回错误信息。</summary>
+        public string SetText(string key, string value, bool replace = true)
         {
-            Dispose(false);
+            // Exceptions
+            if (key == null) return "Key 无效。";
+            if (value == null) return "Value 无效";
+
+            var bytes = value.Length < 1 ? new byte[0] : ToBytes(value);
+            return SetBytes(key, bytes, replace);
         }
 
-        /// <summary></summary>
-        protected virtual void Dispose(bool disposing)
+        /// <summary>设置多个值。返回错误信息。</summary>
+        public string SetText(IEnumerable<KeyValuePair<string, string>> pairs)
         {
-            if (disposing)
+            // Exceptions
+            if (pairs == null) return "键值对无效。";
+
+            var list = new List<KeyValuePair<string, byte[]>>();
+            foreach (var pair in pairs)
             {
-                SendCommand("QUIT");
-                ExpectSuccess();
-                socket.Close();
-                socket = null;
+                var value = ToBytes(pair.Value);
+                list.Add(new KeyValuePair<string, byte[]>(pair.Key, value));
             }
+            return SetBytes(list);
         }
 
-        private static byte[] GetBytes(string text)
+        #endregion
+
+        #region Value 数值
+
+        /// <summary>增大 Key 中储存的数值，当 Key 不存在，则先初始化为 0，再执行操作。</summary>
+        /// <remarks>参数 By 为 1 时执行 INCR，否则执行 INCRBY。</remarks>
+        /// <returns>执行操作后的值。发生错误时返回 0 值。</returns>
+        public long Increment(string key, long by = 1)
         {
-            if (string.IsNullOrEmpty(text)) return new byte[0];
-            return System.Text.Encoding.UTF8.GetBytes(text);
+            // Exceptions
+            if (string.IsNullOrEmpty(key)) return 0;
+
+            if (by == 1) return SendByInt("INCR", key);
+            else return SendByInt("INCRBY", key, by);
         }
 
-        private static string GetString(byte[] bytes)
+        /// <summary>减小 Key 中储存的数值，当 Key 不存在，则先初始化为 0，再执行操作。</summary>
+        /// <remarks>参数 By 为 1 时执行 DECR，否则执行 DECRBY。</remarks>
+        /// <returns>执行操作后的值。发生错误时返回 0 值。</returns>
+        public long Decrement(string key, long by = 1)
         {
-            if (bytes != null && bytes.Length > 0)
+            // Exceptions
+            if (string.IsNullOrEmpty(key)) return 0;
+
+            if (by == 1) return SendByInt("DECR", key);
+            return SendByInt("DECRBY", key, by);
+        }
+
+        #endregion
+
+        #region Set 集合。
+
+        /// <summary>返回 list, set 或 sorted set 中的元素。</summary>
+        /// <returns>排序后的元素列表。</returns>
+        public byte[][] Sort(string key, int skip = 0, int count = 0, bool alpha = false, bool desc = false, string by = null, string get = null)
+        {
+            // Exceptions
+            if (string.IsNullOrEmpty(key)) return null;
+
+            var array = new ArrayList();
+            array.Add(key);
+            if (skip > 0 || count > 0)
             {
-                try
-                {
-                    return System.Text.Encoding.UTF8.GetString(bytes);
-                }
-                catch { }
+                array.Add("LIMIT");
+                array.Add(skip > 0 ? skip : 0);
+                array.Add(count > 0 ? count : 0);
             }
-            return "";
+            if (alpha) array.Add("ALPHA");
+            if (desc) array.Add("DESC");
+            if (!string.IsNullOrEmpty(by))
+            {
+                array.Add("BY");
+                array.Add(by);
+            }
+            if (!string.IsNullOrEmpty(get))
+            {
+                array.Add("GET");
+                array.Add(get);
+            }
 
+            var options = array.ToArray();
+            return SendByDataArray("SORT", options);
         }
 
-        private static int GetByteCount(string text)
+        /// <summary>存储 list, set 或 sorted set 中的元素。</summary>
+        /// <returns>存储在目的列表中元素个数。</returns>
+        public long Sort(string key, string store, int skip = 0, int count = 0, bool alpha = false, bool desc = false, string by = null, string get = null)
         {
-            if (string.IsNullOrEmpty(text)) return 0;
-            return System.Text.Encoding.UTF8.GetByteCount(text);
+            // Exceptions
+            if (string.IsNullOrEmpty(key)) return -1;
+            if (string.IsNullOrEmpty(store)) return -1;
+
+            var array = new ArrayList();
+            array.Add(key);
+            array.Add("STORE");
+            array.Add(store);
+            if (skip > 0 || count > 0)
+            {
+                array.Add("LIMIT");
+                array.Add(skip > 0 ? skip : 0);
+                array.Add(count > 0 ? count : 0);
+            }
+            if (alpha) array.Add("ALPHA");
+            if (desc) array.Add("DESC");
+            if (!string.IsNullOrEmpty(by))
+            {
+                array.Add("BY");
+                array.Add(by);
+            }
+            if (!string.IsNullOrEmpty(get))
+            {
+                array.Add("GET");
+                array.Add(get);
+            }
+
+            var options = array.ToArray();
+            return SendByInt("SORT", options);
         }
+
+        #endregion
 
     }
 

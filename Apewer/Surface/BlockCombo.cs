@@ -155,36 +155,36 @@ namespace Apewer.Surface
         public event EventHandler Changed;
 
         /// <summary>添加选项。</summary>
-        /// <param name="argValue"></param>
-        public void Add(string argValue)
+        /// <param name="value"></param>
+        public void Add(string value)
         {
-            Add(argValue, argValue);
+            Add(value, value);
         }
 
         /// <summary>添加选项。</summary>
-        /// <param name="argValue"></param>
-        /// <param name="argAlias"></param>
-        public void Add(string argValue, string argAlias)
+        /// <param name="value"></param>
+        /// <param name="alias"></param>
+        public void Add(string value, string alias)
         {
-            Add(argValue, argAlias, Color.Black);
+            Add(value, alias, Color.Black);
         }
 
         /// <summary>添加选项。</summary>
-        /// <param name="argValue"></param>
-        /// <param name="argAlias"></param>
-        /// <param name="argColor"></param>
-        public void Add(string argValue, string argAlias, Color argColor)
+        /// <param name="value"></param>
+        /// <param name="alias"></param>
+        /// <param name="color"></param>
+        public void Add(string value, string alias, Color color)
         {
-            if (argValue != null)
+            if (value != null)
             {
-                var vvalue = argValue;
-                var valias = string.IsNullOrEmpty(argAlias) ? vvalue : argAlias;
-                var vcolor = (argColor == null) ? Color.Black : argColor;
-                _value.Add(vvalue);
-                _alias.Add(valias);
-                _color.Add(vcolor);
+                var v = value;
+                var a = string.IsNullOrEmpty(alias) ? v : alias;
+                var c = (color == null) ? Color.Black : color;
+                _value.Add(v);
+                _alias.Add(a);
+                _color.Add(c);
 
-                _input.Items.Add(valias);
+                _input.Items.Add(a);
             }
         }
 

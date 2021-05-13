@@ -75,9 +75,9 @@ namespace Apewer.Surface
         #region public accessor
 
         /// <summary>添加子控件。</summary>
-        public void Add(Control argControl)
+        public void Add(Control control)
         {
-            if (argControl != null) this.Controls.Add(argControl);
+            if (control != null) this.Controls.Add(control);
         }
 
         /// <summary>移除所有子控件。</summary>
@@ -99,10 +99,10 @@ namespace Apewer.Surface
         }
 
         /// <summary>获取子控件。</summary>
-        /// <param name="argIndex">子控件索引。</param>
-        public Control this[int argIndex]
+        /// <param name="index">子控件索引。</param>
+        public Control this[int index]
         {
-            get { return this.Controls[argIndex]; }
+            get { return this.Controls[index]; }
         }
 
         /// <summary></summary>

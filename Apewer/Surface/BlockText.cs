@@ -188,21 +188,21 @@ namespace Apewer.Surface
         }
 
         /// <summary>设置样式为候选项。</summary>
-        private void GoCandidate(BlockButton argButton)
+        private void GoCandidate(BlockButton button)
         {
-            argButton.NormalBorder = FormsUtility.White;
-            argButton.NormalText = FormsUtility.GraceSilver;
-            argButton.HoverBorder = FormsUtility.GraceWall;
-            argButton.HoverText = FormsUtility.Gray;
+            button.NormalBorder = FormsUtility.White;
+            button.NormalText = FormsUtility.GraceSilver;
+            button.HoverBorder = FormsUtility.GraceWall;
+            button.HoverText = FormsUtility.Gray;
         }
 
         /// <summary>设置样式为当前项。</summary>
-        private void GoCurrent(BlockButton argButton)
+        private void GoCurrent(BlockButton button)
         {
-            argButton.NormalBorder = FormsUtility.GraceSilver;
-            argButton.NormalText = Color.Black;
-            argButton.HoverBorder = FormsUtility.GraceSilver;
-            argButton.HoverText = Color.Black;
+            button.NormalBorder = FormsUtility.GraceSilver;
+            button.NormalText = Color.Black;
+            button.HoverBorder = FormsUtility.GraceSilver;
+            button.HoverText = Color.Black;
         }
 
         #endregion
@@ -223,58 +223,58 @@ namespace Apewer.Surface
         }
 
         /// <summary>添加选项。</summary>
-        /// <param name="argValue">选项值。</param>
-        public void Add(string argValue)
+        /// <param name="value">选项值。</param>
+        public void Add(string value)
         {
-            Add(argValue, argValue, Color.Black);
+            Add(value, value, Color.Black);
         }
 
         /// <summary>添加选项。</summary>
-        /// <param name="argValue">选项值。</param>
-        /// <param name="argColor">文字颜色。</param>
-        private void Add(string argValue, Color argColor)
+        /// <param name="value">选项值。</param>
+        /// <param name="color">文字颜色。</param>
+        private void Add(string value, Color color)
         {
-            Add(argValue, argValue, argColor);
+            Add(value, value, color);
         }
 
         /// <summary>添加选项。</summary>
-        /// <param name="argValue">选项值。</param>
-        /// <param name="argAlias">显示名称。</param>
-        public void Add(string argValue, string argAlias)
+        /// <param name="value">选项值。</param>
+        /// <param name="alias">显示名称。</param>
+        public void Add(string value, string alias)
         {
-            Add(argValue, argAlias, Color.Black);
+            Add(value, alias, Color.Black);
         }
 
         /// <summary>添加选项。</summary>
-        /// <param name="argValue">选项值。</param>
-        /// <param name="argAlias">显示名称。</param>
-        /// <param name="argColor">文字颜色。</param>
-        private void Add(string argValue, string argAlias, Color argColor)
+        /// <param name="value">选项值。</param>
+        /// <param name="alias">显示名称。</param>
+        /// <param name="color">文字颜色。</param>
+        private void Add(string value, string alias, Color color)
         {
-            if (argValue != null)
+            if (value != null)
             {
-                var vvalue = string.IsNullOrEmpty(argValue) ? "" : argValue;
-                var valias = string.IsNullOrEmpty(argAlias) ? vvalue : argAlias;
-                var vcolor = (argColor == null) ? Color.Black : argColor;
-                _value.Add(vvalue);
-                _alias.Add(valias);
-                _color.Add(vcolor);
+                var v = string.IsNullOrEmpty(value) ? "" : value;
+                var a = string.IsNullOrEmpty(alias) ? v : alias;
+                var c = (color == null) ? Color.Black : color;
+                _value.Add(v);
+                _alias.Add(a);
+                _color.Add(c);
 
                 // combo
-                _combo.Items.Add(valias);
+                _combo.Items.Add(a);
 
                 // radio
                 _radio.Add(new BlockButton());
-                var vindex = _alias.Count - 1;
-                _radio[vindex].Caption = _alias[vindex];
-                _radio[vindex].Tag = argValue;
-                _radio[vindex].BodyMargin = new Padding(1);
-                _radio[vindex].MouseDown += Event_Radio_MouseDown;
-                _radio[vindex].MouseMove += Event_Caption_MouseMove;
-                _radio[vindex].MouseLeave += Event_Caption_MouseLeave;
-                if (_mode != moderadio) _radio[vindex].Visible = false;
-                _right.Controls.Add(_radio[vindex]);
-                GoCandidate(_radio[vindex]);
+                var index = _alias.Count - 1;
+                _radio[index].Caption = _alias[index];
+                _radio[index].Tag = value;
+                _radio[index].BodyMargin = new Padding(1);
+                _radio[index].MouseDown += Event_Radio_MouseDown;
+                _radio[index].MouseMove += Event_Caption_MouseMove;
+                _radio[index].MouseLeave += Event_Caption_MouseLeave;
+                if (_mode != moderadio) _radio[index].Visible = false;
+                _right.Controls.Add(_radio[index]);
+                GoCandidate(_radio[index]);
 
                 ControlAdjust();
             }
@@ -336,11 +336,11 @@ namespace Apewer.Surface
         }
 
         /// <summary>可选项中包含指定值。</summary>
-        public bool Contain(string argValue)
+        public bool Contain(string value)
         {
             foreach (var vi in _value)
             {
-                if (vi == argValue) return true;
+                if (vi == value) return true;
             }
             return false;
         }

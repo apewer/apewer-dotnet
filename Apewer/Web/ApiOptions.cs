@@ -13,13 +13,13 @@ namespace Apewer.Web
         /// <remarks>默认值：不允许，响应空。</remarks>
         public static bool AllowFavIcon { get; set; } = false;
 
-        /// <summary>允许 Invoker 解析 robot.txt 请求。</summary>
+        /// <summary>允许 Invoker 解析 robots.txt 请求。</summary>
         /// <remarks>默认值：不允许，拒绝搜索引擎收录根目录。</remarks>
-        public static bool AllowRobot { get; set; } = false;
+        public static bool AllowRobots { get; set; } = false;
 
         /// <summary>允许 Invoker 枚举输出 Applications 或 Functions。</summary>
-        /// <remarks>默认值：允许，输出列表。</remarks>
-        public static bool AllowEnumerate { get; set; } = true;
+        /// <remarks>默认值：不允许，不输出列表。</remarks>
+        public static bool AllowEnumerate { get; set; } = false;
 
         /// <summary>允许 Invoker 输出 Exception 对象的属性。</summary>
         /// <remarks>默认值：不允许输出。</remarks>
@@ -56,6 +56,33 @@ namespace Apewer.Web
         /// <summary>设置 Access-Control-Max-Age 的值。</summary>
         /// <remarks>默认值：60。</remarks>
         public static int AccessControlMaxAge { get; set; } = 60;
+
+        /// <summary>移除 Response 中的 Server 属性。</summary>
+        /// <remarks>默认值：不移除。</remarks>
+        public static bool RemoveResponseServer { get; set; } = false;
+
+        /// <summary>允许同步 IO。</summary>
+        /// <remarks>
+        /// <para>默认值：允许。</para>
+        /// <para>允许：使用同步方法写入 Response.Body，可能会导致线程不足而崩溃。</para>
+        /// <para>不允许：必须用异步方法写入 Response.Body。</para>
+        /// </remarks>
+        internal static bool AllowSynchronousIO { get; set; } = true;
+
+        #region Static Web
+
+        private static Type _default = null;
+
+        /// <summary>获取默认控制器类型。</summary>
+        public static Type Default { get { return _default; } }
+
+        /// <summary>设置默认控制器类型。</summary>
+        public static void SetDefault<T>() where T : ApiController => _default = typeof(T);
+
+        /// <summary>取消默认控制器类型。</summary>
+        public static void CancelDefault() => _default = null;
+
+        #endregion
 
     }
 

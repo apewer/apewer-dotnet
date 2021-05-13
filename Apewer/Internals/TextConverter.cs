@@ -49,14 +49,14 @@ namespace Apewer.Internals
         public static string ToBase64(string argPlain)
         {
             var vbytes = ToBinary(argPlain);
-            var vcipher = ByteHelper.ToBase64(vbytes);
+            var vcipher = BinaryUtility.ToBase64(vbytes);
             return vcipher;
         }
 
         /// <summary>将 Base64 文本以 UTF-8 转换为明文文本。</summary>
         public static string FromBase64(string argCipher)
         {
-            var vbytes = ByteHelper.FromBase64(argCipher);
+            var vbytes = BinaryUtility.FromBase64(argCipher);
             var vplain = FromBinary(vbytes);
             return vplain;
         }

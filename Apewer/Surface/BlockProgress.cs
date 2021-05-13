@@ -89,8 +89,8 @@ namespace Apewer.Surface
         }
 
         /// <summary>增加当前进度值，不会超过最大进度值。</summary>
-        /// <param name="argStep">进度步长值。</param>
-        public void Plus(int argStep)
+        /// <param name="step">进度步长值。</param>
+        public void Plus(int step)
         {
             Value = Value + 1;
         }

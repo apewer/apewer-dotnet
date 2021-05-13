@@ -17,15 +17,15 @@ namespace Apewer.Surface
     {
 
         /// <summary>保存为 PNG 文件。</summary>
-        public static byte[] SaveAsPng(this Image argThis, bool argDisposeImage = false)
+        public static byte[] SaveAsPng(this Image @this, bool disposeImage = false)
         {
-            return ImageUtility.SaveAsBytes(argThis, ImageFormat.Png, argDisposeImage);
+            return ImageUtility.SaveAsBytes(@this, ImageFormat.Png, disposeImage);
         }
 
         /// <summary>保存为 JPEG 文件。</summary>
-        public static byte[] SaveAsJpeg(this Image argThis, bool argDisposeImage = false)
+        public static byte[] SaveAsJpeg(this Image @this, bool disposeImage = false)
         {
-            return ImageUtility.SaveAsBytes(argThis, ImageFormat.Jpeg, argDisposeImage);
+            return ImageUtility.SaveAsBytes(@this, ImageFormat.Jpeg, disposeImage);
         }
 
         /// <summary></summary>

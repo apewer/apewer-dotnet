@@ -16,7 +16,7 @@ namespace Apewer.Surface
         private FontFamily _fontfamily = null;
         private Dictionary<string, string> _names = null;
 
-        private FontInstance(FontFamily argFontFamily) { _fontfamily = argFontFamily; }
+        private FontInstance(FontFamily fontFamily) { _fontfamily = fontFamily; }
 
         /// <summary></summary>
         public Dictionary<string, string> FontFamiliy
@@ -72,12 +72,12 @@ namespace Apewer.Surface
         }
 
         /// <summary></summary>
-        public List<string> EnemerateChars(string argFontFamily)
+        public List<string> EnemerateChars(string fontFamily)
         {
             var list = new List<string>();
-            if (string.IsNullOrEmpty(argFontFamily)) return list;
+            if (string.IsNullOrEmpty(fontFamily)) return list;
 
-            var fontfamily = new FontFamily(argFontFamily);
+            var fontfamily = new FontFamily(fontFamily);
             var typefaces = fontfamily.GetTypefaces();
             foreach (var typeface in typefaces)
             {
@@ -114,10 +114,10 @@ namespace Apewer.Surface
         }
 
         /// <summary></summary>
-        public static List<FontInstance> FromFile(string argPath)
+        public static List<FontInstance> FromFile(string path)
         {
             var list = new List<FontInstance>();
-            var fontfamilies = Fonts.GetFontFamilies(argPath);
+            var fontfamilies = Fonts.GetFontFamilies(path);
             foreach (var fontfamily in fontfamilies)
             {
                 list.Add(new FontInstance(fontfamily));

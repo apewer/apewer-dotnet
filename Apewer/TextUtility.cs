@@ -15,16 +15,22 @@ namespace Apewer
     {
 
         /// <summary>UTF-8 BOM。</summary>
-        public static readonly byte[] Bom = Constant.Bom;
+        public static byte[] Bom { get => new byte[] { 0xEF, 0xBB, 0xBF }; }
+
+        /// <summary>CRLF。</summary>
+        public static readonly string CRLF = "\r\n";
+
+        /// <summary>LF。</summary>
+        public static readonly string LF = "\n";
 
         /// <summary>空文本。</summary>
         public const string EmptyString = Constant.EmptyString;
 
         /// <summary>合并为字符串。</summary>
-        public static string Merge(params object[] cells) => Join(null, cells);
+        public static string Merge(params object[] cells) => Join(null, cells as IEnumerable<object>);
 
         /// <summary>合并为字符串。</summary>
-        public static string Merge(IEnumerable<object> cells) => Join(null, (IEnumerable<object>)cells);
+        public static string Merge(IEnumerable<object> cells) => Join(null, cells as IEnumerable<object>);
 
         /// <summary>合并为字符串。</summary>
         public static string Join(string separator, params object[] cells) => Join(separator, (IEnumerable<object>)cells);
@@ -520,6 +526,53 @@ namespace Apewer
 
             var result = sb.ToString();
             return result;
+        }
+
+        /// <summary>字符串仅使用英文。可指定空字符串的返回值。</summary>
+        public static bool IsEnglish(string text, bool ifEmpty = true)
+        {
+            if (string.IsNullOrEmpty(text)) return ifEmpty;
+            var trim = text.Trim();
+            if (string.IsNullOrEmpty(trim)) return ifEmpty;
+            return Regex.IsMatch(trim, "(^[0-9a-zA-Z_ -;:,~!@#%&=<>~\\(\\)\\.\\$\\^\\`\\'\\\"\\&\\{\\}\\[\\]\\|\\*\\+\\?]{0,80}$)");
+        }
+
+        /// <summary>转换文本为驼峰形式。</summary>
+        public static string ToCamel(string text)
+        {
+            if (string.IsNullOrEmpty(text) || !char.IsUpper(text[0])) return text;
+
+            var chars = text.ToCharArray();
+            for (int i = 0; i < chars.Length; i++)
+            {
+                if (i == 1 && !char.IsUpper(chars[i]))
+                {
+                    break;
+                }
+
+                bool hasNext = (i + 1) < chars.Length;
+                if (i > 0 && hasNext)
+                {
+                    // if the next character is a space, which is not considered uppercase 
+                    // (otherwise we wouldn't be here...)
+                    // we want to ensure that the following:
+                    // 'FOO bar' is rewritten as 'foo bar', and not as 'foO bar'
+                    // The code was written in such a way that the first word in uppercase
+                    // ends when if finds an uppercase letter followed by a lowercase letter.
+                    // now a ' ' (space, (char)32) is considered not upper
+                    // but in that case we still want our current character to become lowercase
+                    var nextChar = chars[i + 1];
+                    if (!char.IsUpper(nextChar))
+                    {
+                        if (char.IsSeparator(nextChar)) chars[i] = char.ToLowerInvariant(chars[i]);
+                        break;
+                    }
+                }
+
+                chars[i] = char.ToLowerInvariant(chars[i]);
+            }
+
+            return new string(chars);
         }
 
     }

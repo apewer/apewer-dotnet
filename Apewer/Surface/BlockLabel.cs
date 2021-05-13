@@ -29,7 +29,7 @@ namespace Apewer.Surface
         /// <summary>界面线程调用器。</summary>
         protected delegate void Invoker();
 
-        private void _init(string argText, Form argForm)
+        private void _init(string text, Form form)
         {
             AutoEllipsis = true;
             AutoSize = false;
@@ -39,11 +39,11 @@ namespace Apewer.Surface
             ForeColor = FormsUtility.Black;
             AutoEllipsis = true;
 
-            Text = string.IsNullOrEmpty(argText) ? "" : argText;
+            Text = string.IsNullOrEmpty(text) ? "" : text;
 
-            if (argForm != null)
+            if (form != null)
             {
-                _formptr = argForm.Handle;
+                _formptr = form.Handle;
                 _movable = true;
                 MouseDown += Event_Caption_MouseDown;
             }
@@ -68,34 +68,25 @@ namespace Apewer.Surface
         }
 
         /// <summary></summary>
-        /// <param name="argText"></param>
-        public BlockLabel(string argText)
+        /// <param name="text"></param>
+        public BlockLabel(string text)
         {
-            _init(argText, null);
+            _init(text, null);
         }
 
         /// <summary></summary>
-        /// <param name="argForm"></param>
-        public BlockLabel(Form argForm)
-        {
-            _init("", argForm);
-        }
+        /// <param name="form"></param>
+        public BlockLabel(Form form) => _init("", form);
 
         /// <summary></summary>
-        /// <param name="argForm"></param>
-        /// <param name="argText"></param>
-        public BlockLabel(Form argForm, string argText)
-        {
-            _init(argText, argForm);
-        }
+        /// <param name="form"></param>
+        /// <param name="text"></param>
+        public BlockLabel(Form form, string text) => _init(text, form);
 
         /// <summary></summary>
-        /// <param name="argText"></param>
-        /// <param name="argForm"></param>
-        public BlockLabel(string argText, Form argForm)
-        {
-            _init(argText, argForm);
-        }
+        /// <param name="text"></param>
+        /// <param name="form"></param>
+        public BlockLabel(string text, Form form) => _init(text, form);
 
         private void Event_Caption_MouseDown(object sender, MouseEventArgs e)
         {

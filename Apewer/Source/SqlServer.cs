@@ -1,6 +1,6 @@
-﻿/* 2019.9.20.0 */
+﻿#if NET40 || NET461
 
-#if NET40 || NET461
+/* 2021.02.20 */
 
 using Apewer;
 using Apewer.Source;
@@ -81,19 +81,10 @@ namespace Apewer.Source
         /// <summary>获取或设置日志记录。</summary>
         public Logger Logger { get; set; }
 
-        private void Log(Action<Logger> action)
-        {
-            if (action == null) return;
-            var logger = Logger;
-#if DEBUG
-            if (logger == null) logger = Logger.Default;
-#endif
-            if (logger != null) action(logger);
-        }
-
         private void LogError(string action, Exception ex, string addtion)
         {
-            Log((logger) => logger.Error(this, "SQL Server", action, ex.GetType().FullName, ex.Message, addtion));
+            var logger = Logger;
+            if (logger != null) logger.Error(this, "SQL Server", action, ex.GetType().FullName, ex.Message, addtion);
         }
 
         #endregion
@@ -517,7 +508,7 @@ namespace Apewer.Source
             var type = entity.GetType();
 
             entity.FixProperties();
-            entity.Updated = ClockUtility.Lucid;
+            entity.Updated = ClockUtility.LucidNow;
 
             var structure = null as TableStructure;
             try { structure = TableStructure.ParseModel(entity); }
@@ -538,7 +529,7 @@ namespace Apewer.Source
         /// <summary>获取具有指定 Key 的记录。</summary>
         public Result<T> QueryRecord<T>(string key, long flag = 0) where T : Record
         {
-            var k = TextUtility.RestrictGuid(key);
+            var k = TextUtility.SafeKey(key);
             if (TextUtility.IsBlank(k) == false)
             {
                 try
@@ -551,9 +542,9 @@ namespace Apewer.Source
                     query.Dispose();
                     if (list.Count > 0) return new Result<T>(list[0]);
                 }
-                catch (Exception argException)
+                catch (Exception ex)
                 {
-                    return new Result<T>(argException);
+                    return new Result<T>(ex);
                 }
             }
             return new Result<T>(new Exception("参数无效。"));
@@ -572,9 +563,9 @@ namespace Apewer.Source
                 query.Dispose();
                 return new Result<List<T>>(list);
             }
-            catch (Exception argException)
+            catch (Exception ex)
             {
-                return new Result<List<T>>(argException);
+                return new Result<List<T>>(ex);
             }
         }
 
@@ -616,9 +607,9 @@ namespace Apewer.Source
                     query.Dispose();
                     return new Result<List<string>>(list);
                 }
-                catch (Exception argException)
+                catch (Exception ex)
                 {
-                    return new Result<List<string>>(argException);
+                    return new Result<List<string>>(ex);
                 }
             }
             return new Result<List<string>>(new Exception("参数无效。"));
@@ -643,9 +634,9 @@ namespace Apewer.Source
                 query.Dispose();
                 return new Result<List<string>>(list);
             }
-            catch (Exception argException)
+            catch (Exception ex)
             {
-                return new Result<List<string>>(argException);
+                return new Result<List<string>>(ex);
             }
         }
 
@@ -945,14 +936,14 @@ namespace Apewer.Source
         /// <exception cref="System.ArgumentNullException"></exception>
         public static string GenerateInsertStatement(string table, IEnumerable<IDataParameter> parameters)
         {
-            if (table == null) throw new ArgumentNullException("argTable");
-            var vtable = TextUtility.AntiInject(table, 255);
-            if (TextUtility.IsBlank(vtable)) throw new ArgumentException("表名无效。", "argTable");
+            if (table == null) throw new ArgumentNullException(nameof(table));
+            var tableName = TextUtility.AntiInject(table, 255);
+            if (TextUtility.IsBlank(tableName)) throw new ArgumentException("表名无效。", nameof(table));
 
             var vcolumns = GetParametersNames(parameters);
             if (vcolumns.Count < 1) return TextUtility.EmptyString;
 
-            return GenerateInsertStatement(vtable, vcolumns);
+            return GenerateInsertStatement(tableName, vcolumns);
         }
 
         /// <summary>生成 UPDATE 语句，键字段名为“_key”。表名必须有效，键值必须有效，无有效参数时将获取空结果。</summary>
@@ -960,18 +951,18 @@ namespace Apewer.Source
         /// <exception cref="System.ArgumentNullException"></exception>
         public static string GenerateUpdateStatement(string table, string key, IEnumerable<IDataParameter> parameters)
         {
-            if (table == null) throw new ArgumentNullException("argTable");
-            var vtable = TextUtility.AntiInject(table, 255);
-            if (TextUtility.IsBlank(vtable)) throw new ArgumentException("表名无效。", "argTable");
+            if (table == null) throw new ArgumentNullException(nameof(table));
+            var t = TextUtility.AntiInject(table, 255);
+            if (TextUtility.IsBlank(t)) throw new ArgumentException("表名无效。", nameof(table));
 
             if (key == null) throw new ArgumentNullException("argKey");
-            var vkey = TextUtility.AntiInject(key, 255);
-            if (TextUtility.IsBlank(vkey)) throw new ArgumentException("键值无效。", "argKey");
+            var k = TextUtility.AntiInject(key, 255);
+            if (TextUtility.IsBlank(k)) throw new ArgumentException("键值无效。", nameof(table));
 
-            var vcolumns = GetParametersNames(parameters);
-            if (vcolumns.Count < 1) return TextUtility.EmptyString;
+            var columes = GetParametersNames(parameters);
+            if (columes.Count < 1) return TextUtility.EmptyString;
 
-            return GenerateUpdateStatement(vtable, vkey, vcolumns);
+            return GenerateUpdateStatement(t, k, columes);
         }
 
         #endregion

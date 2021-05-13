@@ -73,10 +73,7 @@ namespace Apewer
                         if (i["addresswidth"].ToString() == "64") return true;
                     }
                 }
-                catch (Exception ex)
-                {
-                    Console.WriteLine(ex.ToString());
-                }
+                catch { }
                 return false;
             }
         }
@@ -314,7 +311,7 @@ namespace Apewer
             {
                 exception = ex;
             }
-            KernelUtility.Dispose(process);
+            RuntimeUtility.Dispose(process);
             return exception;
         }
 
@@ -490,7 +487,7 @@ namespace Apewer
             {
                 dm.dmPelsWidth = width;
                 dm.dmPelsHeight = height;
-                //if (argDepth > 0) vdm.dmBitsPerPel = argDepth;
+                //if (argDepth > 0) dm.dmBitsPerPel = depth;
 
                 // 改变分辨率。
                 int cds = User32.ChangeDisplaySettings(ref dm, Constant.CDS_TEST);
@@ -654,22 +651,22 @@ namespace Apewer
         }
 
         /// <summary>向指定窗体发送消息。</summary>
-        public static void PostMessage(IntPtr argHandle, int argMessage)
+        public static void PostMessage(IntPtr handle, int message)
         {
-            if (argHandle != IntPtr.Zero)
+            if (handle != IntPtr.Zero)
             {
-                User32.PostMessage(argHandle, argMessage, IntPtr.Zero, IntPtr.Zero);
+                User32.PostMessage(handle, message, IntPtr.Zero, IntPtr.Zero);
             }
         }
 
         /// <summary>还原显示指定窗体，并设置焦点至该窗体。</summary>
-        /// <param name="argHandle"></param>
-        public static void RestoreWindow(IntPtr argHandle)
+        /// <param name="handle"></param>
+        public static void RestoreWindow(IntPtr handle)
         {
-            if (argHandle != IntPtr.Zero)
+            if (handle != IntPtr.Zero)
             {
-                User32.ShowWindow(argHandle, Constant.SW_RESTORE);
-                User32.SetForegroundWindow(argHandle);
+                User32.ShowWindow(handle, Constant.SW_RESTORE);
+                User32.SetForegroundWindow(handle);
             }
         }
 

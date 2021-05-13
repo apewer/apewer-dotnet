@@ -63,7 +63,7 @@ namespace Apewer.Source
             if (record.Flag == 0) record.Flag = 1;
             if (TextUtility.IsBlank(record.Key)) record.Key = TextUtility.NewGuid();
 
-            var now = ClockUtility.Lucid;
+            var now = ClockUtility.LucidNow;
             if (TextUtility.IsBlank(record.Created)) record.Created = now;
             if (TextUtility.IsBlank(record.Updated)) record.Updated = now;
         }
@@ -75,7 +75,7 @@ namespace Apewer.Source
             var list = new List<Type>();
             foreach (var a in assemblies)
             {
-                var types = ClassUtility.GetTypes(a);
+                var types = RuntimeUtility.GetTypes(a);
                 foreach (var t in types)
                 {
                     if (!EnumerateTableTypes(t, typeof(T))) continue;
@@ -91,7 +91,7 @@ namespace Apewer.Source
             if (type == null || @base == null) return false;
             if (!type.IsAbstract)
             {
-                if (ClassUtility.ContainsAttribute<TableAttribute>(type, false))
+                if (RuntimeUtility.ContainsAttribute<TableAttribute>(type, false))
                 {
                     if (type.Equals(@base))
                     {
@@ -99,7 +99,7 @@ namespace Apewer.Source
                     }
                     else
                     {
-                        if (ClassUtility.IsInherits(type, @base)) return true; ;
+                        if (RuntimeUtility.IsInherits(type, @base)) return true; ;
                     }
                 }
             }

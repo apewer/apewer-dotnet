@@ -109,7 +109,7 @@ namespace Apewer.Network
                             http.ContentType = value;
                             break;
                         case "date":
-                            // request.Date = DateTimeUtility.Parse(value);
+                            // request.Date = ClockUtility.Parse(value);
                             break;
                         case "expect":
                             http.Expect = value;
@@ -120,7 +120,7 @@ namespace Apewer.Network
                             break;
 #endif
                         case "if-modified-since":
-                            // request.IfModifiedSince = DateTimeUtility.Parse(value);
+                            // request.IfModifiedSince = ClockUtility.Parse(value);
                             break;
                         case "referer":
                         case "referrer":
@@ -198,7 +198,7 @@ namespace Apewer.Network
             response._properties["CharacterSet"] = http.CharacterSet;
             response._properties["ContentEncoding"] = http.ContentEncoding;
             response._properties["ContentType"] = http.ContentType;
-            response._properties["LastModified"] = ClockValue.Create(http.LastModified).Lucid;
+            response._properties["LastModified"] = ClockUtility.ToLucid(http.LastModified);
             response._properties["Method"] = http.Method;
             response._properties["ProtocolVersion"] = http.ProtocolVersion.ToString();
             response._properties["Url"] = http.ResponseUri.OriginalString;
@@ -315,7 +315,7 @@ namespace Apewer.Network
         /// <summary>POST application/x-www-form-urlencoded</summary>
         public static HttpClient SimpleForm(string url, TextSet form, int timeout = 30000)
         {
-            return SimpleForm(url, ClassUtility.GetOrigin(form), timeout);
+            return SimpleForm(url, RuntimeUtility.GetOrigin(form), timeout);
         }
 
         /// <summary>合并表单参数，不包含 Query 的 ? 符号。</summary>

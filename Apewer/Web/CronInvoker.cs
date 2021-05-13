@@ -23,7 +23,7 @@ namespace Apewer.Web
         /// <summary>获取或设置 Log 处理程序。</summary>
         public Action<string> LogAction { get { return _log; } set { _log = value; } }
 
-        internal void Log(params object[] content) => CronLog.Invoke(_log, content);
+        internal void Log(params object[] content) => Logger?.Text(typeof(CronInvoker), content);
 
         /// <summary>加载程序集。</summary>
         public void Load(IEnumerable<Assembly> assemblies)
@@ -136,7 +136,7 @@ namespace Apewer.Web
             var types = GetTypes();
             foreach (var type in types)
             {
-                var attribute = ClassUtility.GetAttribute<CronAttribute>(type, false);
+                var attribute = RuntimeUtility.GetAttribute<CronAttribute>(type, false);
                 if (attribute == null) continue;
 
                 var instance = new CronInstance();
@@ -157,12 +157,12 @@ namespace Apewer.Web
             var assemblies = _assemblies;
             foreach (var assembly in assemblies)
             {
-                var types = ClassUtility.GetTypes(assembly);
+                var types = RuntimeUtility.GetTypes(assembly);
                 foreach (var type in types)
                 {
                     if (!type.IsPublic) continue;
                     if (type.IsAbstract) continue;
-                    if (!ClassUtility.CanNewClass(type)) continue;
+                    if (!RuntimeUtility.CanNew(type)) continue;
 
                     list.Add(type);
                 }
@@ -174,6 +174,9 @@ namespace Apewer.Web
         #endregion
 
         #region Static
+
+        /// <summary>获取或设置日志记录器。</summary>
+        public static Logger Logger { get; set; }
 
         /// <summary>在当前线程开始 Cron 调用，可能会阻塞当前线程。可指定 Log 处理程序。</summary>
         public static CronInvoker Start(Assembly assembly, Action<string> log = null)

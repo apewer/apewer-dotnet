@@ -223,19 +223,19 @@ namespace Apewer.Surface
         /// <summary>
         /// 
         /// </summary>
-        public void LoadImage(byte[] argImage)
+        public void LoadImage(byte[] image)
         {
             Clear();
 
-            if (argImage.Length < 1) return;
+            if (image.Length < 1) return;
             if (!this.IsHandleCreated) return;
             if (!_picture.IsHandleCreated) return;
 
             Invoke(new Invoker(delegate ()
             {
-                var vmemory = new MemoryStream(argImage);
-                var vbitmap = new Bitmap(vmemory);
-                _picture.BackgroundImage = vbitmap;
+                var memory = new MemoryStream(image);
+                var bitmap = new Bitmap(memory);
+                _picture.BackgroundImage = bitmap;
             }));
         }
 

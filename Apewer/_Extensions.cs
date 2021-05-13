@@ -1,14 +1,15 @@
 ﻿using Apewer;
 using Apewer.Internals;
+using Apewer.Models;
 using Apewer.Source;
 using Apewer.Surface;
 using Apewer.Web;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.IO;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Text;
 
 #if NETFX || NETCORE
@@ -24,49 +25,49 @@ public static class Extensions
     /// <summary>克隆对象，创建新对象。可指定包含对象的属性和字段。</summary>
     public static T Clone<T>(this T @this, T failed = default(T), bool properties = true, bool fields = false) where T : new()
     {
-        return ClassUtility.Clone(@this, failed, properties, fields);
+        return RuntimeUtility.Clone(@this, failed, properties, fields);
     }
 
     /// <summary>解析源对象。</summary>
     public static Dictionary<string, string> GetOrigin(this TextSet @this)
     {
-        return ClassUtility.GetOrigin(@this);
+        return RuntimeUtility.GetOrigin(@this);
     }
 
     /// <summary>解析源对象。</summary>
     public static Dictionary<string, object> GetOrigin(this ObjectSet @this)
     {
-        return ClassUtility.GetOrigin(@this);
+        return RuntimeUtility.GetOrigin(@this);
     }
 
     /// <summary>解析源对象。</summary>
     public static Dictionary<string, T> GetOrigin<T>(this ObjectSet<T> @this)
     {
-        return ClassUtility.GetOrigin(@this);
+        return RuntimeUtility.GetOrigin(@this);
     }
 
     /// <summary>调用 Get 方法。</summary>
     public static object Get(this PropertyInfo @this, object instance)
     {
-        return ClassUtility.InvokeGet<object>(instance, @this);
+        return RuntimeUtility.InvokeGet<object>(instance, @this);
     }
 
     /// <summary>调用 Set 方法。</summary>
     public static void Set(this PropertyInfo @this, object instance, object value)
     {
-        ClassUtility.InvokeSet<object>(instance, @this, value);
+        RuntimeUtility.InvokeSet<object>(instance, @this, value);
     }
 
     /// <summary>调用 Get 方法。</summary>
     public static T Get<T>(this PropertyInfo @this, object instance)
     {
-        return ClassUtility.InvokeGet<T>(instance, @this);
+        return RuntimeUtility.InvokeGet<T>(instance, @this);
     }
 
     /// <summary>调用 Set 方法。</summary>
     public static void Set<T>(this PropertyInfo @this, object instance, T value)
     {
-        ClassUtility.InvokeSet<T>(instance, @this, value);
+        RuntimeUtility.InvokeSet<T>(instance, @this, value);
     }
 
     /// <summary>调用方法。</summary>
@@ -79,25 +80,25 @@ public static class Extensions
     /// <exception cref="TargetParameterCountException"></exception>
     public static object Invoke(this MethodInfo @this, object instace, params object[] parameters)
     {
-        return ClassUtility.InvokeMethod(instace, @this, parameters);
+        return RuntimeUtility.InvokeMethod(instace, @this, parameters);
     }
 
     /// <summary>遍历公开属性。</summary>
     public static void ForEachProperties(this Type @this, Action<PropertyInfo> action)
     {
-        ClassUtility.ForEachPublicProperties(@this, action);
+        RuntimeUtility.ForEachPublicProperties(@this, action);
     }
 
     /// <summary>判断静态属性。</summary>
     public static bool IsStatic(this PropertyInfo @this)
     {
-        return ClassUtility.IsStatic(@this);
+        return RuntimeUtility.IsStatic(@this);
     }
 
     /// <summary>判断类型。</summary>
     public static bool TypeEquals<T>(this object @this)
     {
-        return ClassUtility.TypeEquals(@this, typeof(T));
+        return RuntimeUtility.TypeEquals(@this, typeof(T));
     }
 
     #endregion
@@ -208,9 +209,6 @@ public static class Extensions
     /// <summary>返回此字符串转换为大写形式的副本。</summary>
     public static string SafeUpper(this string @this) => TextUtility.ToUpper(@this);
 
-    /// <summary>约束字符串用于 Key。</summary>
-    public static string RestrictKey(this string @this) => TextUtility.RestrictGuid(TextUtility.ToLower(@this));
-
     /// <summary>约束字符串长度范围，超出的部分将被截取去除。</summary>
     public static string RestrictLength(this string @this, int length) => TextModifier.RestrictLength(@this, length);
 
@@ -286,7 +284,7 @@ public static class Extensions
     public static byte[] WipeTextBom(this byte[] @this) => BinaryUtility.WipeTextBom(@this);
 
     /// <summary>为字节数组增加字节。</summary>
-    public static byte[] Append(this byte[] @this, params byte[] bytes) => BinaryUtility.Append(@this, bytes);
+    public static byte[] Append(this byte[] @this, params byte[] bytes) => BinaryUtility.Merge(@this, bytes);
 
     /// <summary>检查字节数组是 UTF-8 文本，默认最多检测 1MB 数据。</summary>
     /// <param name="bytes">要检查的字节数组。</param>
@@ -301,23 +299,23 @@ public static class Extensions
     #region DateTime
 
     /// <summary>获取毫秒时间戳。</summary>
-    public static long GetStamp(this DateTime @this) => DateTimeUtility.GetStamp(@this);
-
-    /// <summary>获取毫秒时间戳。</summary>
-    public static long ToStamp(this DateTime @this) => DateTimeUtility.ToStamp(@this);
+    public static long ToStamp(this DateTime @this, bool byMilliseconds = true) => ClockUtility.ToStamp(@this, byMilliseconds);
 
     /// <summary>转换为易于阅读的文本。</summary>
-    public static string ToLucid(this DateTime @this, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true) => DateTimeUtility.ToLucid(@this, date, time, seconds, milliseconds);
+    public static string ToLucid(this DateTime @this, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true) => ClockUtility.ToLucid(@this, date, time, seconds, milliseconds);
 
     /// <summary>转换为紧凑的文本。</summary>
-    public static string ToCompact(this DateTime @this, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true) => DateTimeUtility.ToCompact(@this, date, time, seconds, milliseconds);
+    public static string ToCompact(this DateTime @this, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true) => ClockUtility.ToCompact(@this, date, time, seconds, milliseconds);
 
     /// <summary>当前 DateTime 为闰年。</summary>
-    public static bool IsLeapYear(this DateTime @this) => DateTimeUtility.IsLeapYear(DateTimeUtility.GetDateTime(@this).Year);
+    public static bool IsLeapYear(this DateTime @this) => ClockUtility.IsLeapYear(@this);
 
     #endregion
 
     #region Json
+
+    /// <summary>Json 对象可用。</summary>
+    public static bool Available(this Json @this) => @this != null && @this.Available;
 
     /// <summary>生成 JSON 对象，失败时返回 NULL。</summary>
     /// <param name="this">将要解析的对象。</param>
@@ -361,6 +359,9 @@ public static class Extensions
     /// <summary>设置属性名称为小写。</summary>
     public static Json ToLower(this Json @this) => Json.ToLower(@this);
 
+    /// <summary>设置属性名称为驼峰形式。</summary>
+    public static Json ToCamel(this Json @this) => Json.ToCamel(@this);
+
     #endregion
 
     #region Stream
@@ -371,8 +372,14 @@ public static class Extensions
     /// <summary>读取源流中的数据，并将数据写入目标流，获取写入的字节数。</summary>
     public static long Read(this Stream @this, Stream destination, Action<long> progress = null) => BinaryUtility.Read(@this, destination, progress);
 
+    /// <summary>读取源流中的数据，并将数据写入目标流，获取写入的字节数。</summary>
+    public static long Read(this Stream @this, Stream destination, Func<long, bool> progress = null) => BinaryUtility.Read(@this, destination, progress);
+
     /// <summary>读取源流中的数据，获取写入的字节。</summary>
-    public static byte[] Read(this Stream @this, bool dispose = false) => BinaryUtility.Read(@this, dispose);
+    public static byte[] Read(this Stream @this, bool dispose) => BinaryUtility.Read(@this, 1024, dispose);
+
+    /// <summary>读取源流中的数据。</summary>
+    public static byte[] Read(this Stream @this, int buffer = 1024, bool dispose = false) => BinaryUtility.Read(@this, buffer, dispose);
 
     /// <summary>向流写入数据。</summary>
     ///  <param name="this">源流。</param>
@@ -402,11 +409,11 @@ public static class Extensions
     #region Type
 
     /// <summary>判断指定类型具有特性。</summary>
-    public static bool ContainsAttribute<T>(this Type @this, bool inherit = false) where T : Attribute => ClassUtility.ContainsAttribute<T>(@this, inherit);
+    public static bool ContainsAttribute<T>(this Type @this, bool inherit = false) where T : Attribute => RuntimeUtility.ContainsAttribute<T>(@this, inherit);
 
     #endregion
 
-    #region IEnumerable、Array、List、Dictionary
+    #region IEnumerable、Array、Collection、List、Dictionary
 
     /// <summary></summary>
     public static IList<T> Add<T>(this IList<T> @this, IEnumerable<T> items)
@@ -422,26 +429,26 @@ public static class Extensions
     public static IList<T> Add<T>(this IList<T> @this, params T[] items) => Add<T>(@this, items as IEnumerable<T>);
 
     /// <summary></summary>
-    public static bool IsEmpty<T>(this IEnumerable<T> @this) => ClassUtility.IsEmpty(@this);
+    public static bool IsEmpty<T>(this IEnumerable<T> @this) => RuntimeUtility.IsEmpty(@this);
 
     /// <summary></summary>
-    public static bool NotEmpty<T>(this IEnumerable<T> @this) => ClassUtility.NotEmpty(@this);
+    public static bool NotEmpty<T>(this IEnumerable<T> @this) => RuntimeUtility.NotEmpty(@this);
 
     /// <summary></summary>
-    public static bool Contains<T>(this IEnumerable<T> @this, T cell) => ClassUtility.Contains(@this, cell);
+    public static bool Contains<T>(this IEnumerable<T> @this, T cell) => RuntimeUtility.Contains(@this, cell);
 
     /// <summary>获取集合中元素的数量。</summary>
-    public static int Count<T>(this IEnumerable<T> @this) => ClassUtility.Count(@this);
+    public static int Count<T>(this IEnumerable<T> @this) => RuntimeUtility.Count(@this);
 
     /// <summary>对元素去重，且去除 NULL 值。</summary>
-    public static T[] Distinct<T>(this IEnumerable<T> @this) => ClassUtility.Distinct(@this);
+    public static T[] Distinct<T>(this IEnumerable<T> @this) => RuntimeUtility.Distinct(@this);
 
     /// <summary></summary>
-    public static List<T> Sub<T>(this IEnumerable<T> @this, long start = 0, long count = -1, Func<T> stuffer = null) => ClassUtility.Sub<T>(@this, start, count, stuffer);
+    public static List<T> Sub<T>(this IEnumerable<T> @this, long start = 0, long count = -1, Func<T> stuffer = null) => RuntimeUtility.Sub<T>(@this, start, count, stuffer);
 
     /// <summary>安全转换为 List&lt;<typeparamref name="T"/>&gt; 对象。可指定排除 NULL 值元素。</summary>
     /// <typeparam name="T"></typeparam>
-    public static List<T> SafeList<T>(this IEnumerable<T> @this, bool excludeNull = false) => ClassUtility.ToList<T>(@this, excludeNull);
+    public static List<T> SafeList<T>(this IEnumerable<T> @this, bool excludeNull = false) => RuntimeUtility.ToList<T>(@this, excludeNull);
 
     /// <summary>升序排序。</summary>
     public static List<T> SortAscend<T>(this List<T> @this) where T : IComparable<T> => SortUtility.AscendT(@this);
@@ -477,6 +484,9 @@ public static class Extensions
         return true;
     }
 
+    /// <summary>生成 StringPairs 对象实例为副本。</summary>
+    public static StringPairs ToStringPairs(this NameValueCollection @this) => StringPairs.From(@this);
+
     #endregion
 
     #region Source
@@ -506,17 +516,11 @@ public static class Extensions
 
     #region Web API
 
-#if NETFX
-
     /// <summary>获取查询字符串。</summary>
-    public static string QueryString(this ApiRequest @this, string name, bool decode = false) => PageUtility.QueryString(name, decode);
+    public static string QueryString(this ApiRequest @this, string name) => WebUtility.QueryString(@this, name);
 
     /// <summary>获取表单。</summary>
-    public static string Form(this ApiRequest @this, string name) => PageUtility.RequestForm(name);
-
-#endif
-
-#if NETFX || NETCORE
+    public static string Form(this ApiRequest @this, string name) => WebUtility.Form(@this, name);
 
     /// <summary>获取 URL 查询段，不存在的段为 NULL 值。可要求解码。</summary>
     public static string GetSegmentalUrl(this ApiRequest @this, int index = 3, bool decode = false) => WebUtility.GetSegmentalUrl(@this, index, decode);
@@ -524,46 +528,46 @@ public static class Extensions
     /// <summary>获取 URL 查询段，不存在的段为 NULL 值。可要求解码。</summary>
     public static string GetSegmental(this Uri @this, int index = 3, bool decode = false) => WebUtility.GetSegmental(@this, index, decode);
 
-    /// <summary>获取参数，指定可能的参数名，从 URL 中获取参数时将解码。</summary>
-    public static string GetParameter(this ApiRequest @this, params string[] names) => WebUtility.GetParameter(@this, names);
+    /// <summary>获取参数，指定可能的参数名，从 URL 中获取参数时将解码，默认不修剪参数值。</summary>
+    public static string GetParameter(this ApiRequest @this, params string[] names) => WebUtility.GetParameter(@this, false, names);
+
+    /// <summary>获取参数，指定可能的参数名，从 URL 中获取参数时将解码，可要求修剪参数值。</summary>
+    public static string GetParameter(this ApiRequest @this, bool trim, params string[] names) => WebUtility.GetParameter(@this, trim, names);
 
     /// <summary>设置 status 为 error，并设置 message 的内容。</summary>
-    public static void Error(this ApiResponse @this, string message = "未知错误。") => ApiInternals.RespondError(@this, message);
+    public static void Error(this ApiResponse @this, string message = "未知错误。") => WebUtility.SetError(@this, message);
 
     /// <summary>设置 status 为 error，并设置 message 的内容。</summary>
-    public static void Error(this ApiResponse @this, Exception exception) => ApiInternals.RespondError(@this, exception);
+    public static void Error(this ApiResponse @this, Exception exception) => WebUtility.SetError(@this, exception);
 
     /// <summary>输出 UTF-8 文本。</summary>
-    public static void Text(this ApiResponse @this, string content, string type = "text/plain; charset=utf-8") => ApiInternals.RespondText(@this, content, type);
+    public static void Text(this ApiResponse @this, string content, string type = "text/plain; charset=utf-8") => WebUtility.SetText(@this, content, type);
 
     /// <summary>输出字节数组。</summary>
-    public static void Binary(this ApiResponse @this, byte[] content, string type = "application/octet-stream") => ApiInternals.RespondBinary(@this, content, type);
+    public static void Binary(this ApiResponse @this, byte[] content, string type = "application/octet-stream") => WebUtility.SetBinary(@this, content, type);
 
     /// <summary>输出二进制。</summary>
-    public static void Binary(this ApiResponse @this, Stream content, string type = "application/octet-stream") => ApiInternals.RespondBinary(@this, content, type);
+    public static void Binary(this ApiResponse @this, Stream content, string type = "application/octet-stream") => WebUtility.SetBinary(@this, content, type);
 
     /// <summary>输出文件。</summary>
-    public static void File(this ApiResponse @this, Stream stream, string name, string type = "application/octet-stream") => ApiInternals.RespondFile(@this, stream, name, type);
+    public static void File(this ApiResponse @this, Stream stream, string name, string type = "application/octet-stream") => WebUtility.SetFile(@this, stream, name, type);
 
     /// <summary>重定向。</summary>
-    public static void Redirect(this ApiResponse @this, string url) => ApiInternals.RespondRedirect(@this, url);
+    public static void Redirect(this ApiResponse @this, string url) => WebUtility.SetRedirect(@this, url);
 
-    /// <summary></summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="this"></param>
-    /// <returns></returns>
-    public static T Use<T>(this ApiController @this) where T : ApiController, new()
-    {
-        var current = @this;
-        var target = new T();
-        if (current != null)
-        {
-            target.Request = current.Request;
-            target.Response = current.Response;
-            target.AfterInitialized?.Invoke();
-        }
-        return target;
-    }
+    /// <summary>创建新控制器实例并运行。</summary>
+    /// <typeparam name="T">新控制器的类型。</typeparam>
+    /// <param name="@this">当前控制器。</param>
+    public static T Run<T>(this ApiController @this) where T : ApiController, new() => WebUtility.Run<T>(@this);
+
+    /// <summary>创建新控制器实例并运行。</summary>
+    /// <param name="@this">当前控制器。</param>
+    /// <param name="controller">新控制器的类型。</param>
+    public static ApiController Run(this ApiController @this, Type controller) => WebUtility.Run(@this, controller);
+
+    /// <summary>创建新控制器实例并运行。</summary>
+    /// <param name="@this">当前控制器。</param>
+    public static ApiController RunDefault(this ApiController @this) => WebUtility.Run(@this, ApiOptions.Default);
 
     /// <summary>设置响应，当发生错误时设置响应。返回错误信息。</summary>
     public static string Respond(this ApiResponse @this, IList list, bool lower = true, int depth = -1, bool force = false) => WebUtility.Respond(@this, list, lower, depth, force);
@@ -573,8 +577,6 @@ public static class Extensions
 
     /// <summary>设置响应，当发生错误时设置响应。返回错误信息。</summary>
     public static string Respond(this ApiResponse @this, Json data, bool lower = true) => WebUtility.Respond(@this, data, lower);
-
-#endif
 
     #endregion
 

@@ -1,17 +1,12 @@
 ﻿#if NET40 || NET461
 
-using Apewer;
-using Apewer.Source;
+/* 2021.02.20 */
+
 using Externals.MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.SqlClient;
-using System.Data.OleDb;
-using System.Data.Common;
 using System.Text;
-using System.Windows.Forms;
-using System.Windows.Media.Animation;
 
 namespace Apewer.Source
 {
@@ -75,19 +70,10 @@ namespace Apewer.Source
         /// <summary>获取或设置日志记录。</summary>
         public Logger Logger { get; set; }
 
-        private void Log(Action<Logger> action)
-        {
-            if (action == null) return;
-            var logger = Logger;
-#if DEBUG
-            if (logger == null) logger = Logger.Default;
-#endif
-            if (logger != null) action(logger);
-        }
-
         private void LogError(string action, Exception ex, string addtion)
         {
-            Log((logger) => logger.Error(this, "MySQL", action, ex.GetType().FullName, ex.Message, addtion));
+            var logger = Logger;
+            if (logger != null) logger.Error(this, "MySQL", action, ex.GetType().FullName, ex.Message, addtion);
         }
 
         #endregion
@@ -237,7 +223,7 @@ namespace Apewer.Source
             var dps = null as List<IDataParameter>;
             if (parameters != null)
             {
-                var count = ClassUtility.Count(parameters);
+                var count = RuntimeUtility.Count(parameters);
                 dps = new List<IDataParameter>(count);
                 foreach (var p in parameters)
                 {
@@ -436,7 +422,7 @@ namespace Apewer.Source
         {
             if (entity == null) return "参数无效。";
             entity.FixProperties();
-            if (resetKey) Record.ResetKey(entity);
+            if (resetKey) entity.ResetKey();
 
             var structure = null as TableStructure;
             try { structure = TableStructure.ParseModel(entity); }
@@ -457,7 +443,7 @@ namespace Apewer.Source
         {
             if (entity == null) return "参数无效。";
             entity.FixProperties();
-            entity.Updated = ClockUtility.Lucid;
+            entity.Updated = ClockUtility.LucidNow;
 
             var structure = null as TableStructure;
             try { structure = TableStructure.ParseModel(entity); }
@@ -496,7 +482,7 @@ namespace Apewer.Source
         /// <summary>获取记录。</summary>
         public Result<T> QueryRecord<T>(string key, long flag = 0) where T : Record
         {
-            var k = TextUtility.RestrictGuid(key);
+            var k = TextUtility.SafeKey(key);
             if (k.IsEmpty()) new Result<T>(new Exception("参数无效。"));
             try
             {
@@ -567,9 +553,9 @@ namespace Apewer.Source
                         return new Result<List<string>>(list);
                     }
                 }
-                catch (Exception argException)
+                catch (Exception ex)
                 {
-                    return new Result<List<string>>(argException);
+                    return new Result<List<string>>(ex);
                 }
             }
             return new Result<List<string>>(new Exception("参数无效。"));
@@ -834,9 +820,9 @@ namespace Apewer.Source
             return TextUtility.Merge("`", (string)column.Field, "` ", type);
         }
 
-        private static string GetParameterName(string argParameter)
+        private static string GetParameterName(string parameter)
         {
-            var name = TextUtility.AntiInject(argParameter, 255);
+            var name = TextUtility.AntiInject(parameter, 255);
             if (name.StartsWith("@") && name.Length > 1)
             {
                 name = name.Substring(1, name.Length - 1);
@@ -844,24 +830,24 @@ namespace Apewer.Source
             return name;
         }
 
-        private static string GetParameterName(IDataParameter argParameter)
+        private static string GetParameterName(IDataParameter parameter)
         {
             var name = TextUtility.EmptyString;
-            if (argParameter != null)
+            if (parameter != null)
             {
-                name = GetParameterName(argParameter.ParameterName);
+                name = GetParameterName(parameter.ParameterName);
             }
             return name;
         }
 
-        private static List<string> GetParametersNames(IEnumerable<IDataParameter> argParameters)
+        private static List<string> GetParametersNames(IEnumerable<IDataParameter> parameters)
         {
             var columns = new List<string>();
-            if (argParameters != null)
+            if (parameters != null)
             {
-                columns.Capacity = ClassUtility.Count(argParameters);
+                columns.Capacity = RuntimeUtility.Count(parameters);
                 var columnsAdded = 0;
-                foreach (var parameter in argParameters)
+                foreach (var parameter in parameters)
                 {
                     var name = GetParameterName(parameter);
                     var isblank = TextUtility.IsBlank(name);
@@ -947,16 +933,16 @@ namespace Apewer.Source
         /// <summary>生成 INSERT INTO 语句。表名必须有效，无有效参数时将获取空结果。</summary>
         /// <exception cref="System.ArgumentException"></exception>
         /// <exception cref="System.ArgumentNullException"></exception>
-        public static string GenerateInsertStatement(string argTable, IEnumerable<IDataParameter> parameters)
+        public static string GenerateInsertStatement(string table, IEnumerable<IDataParameter> parameters)
         {
-            if (argTable == null) throw new ArgumentNullException("argTable");
-            var table = TextUtility.AntiInject(argTable, 255);
-            if (TextUtility.IsBlank(table)) throw new ArgumentException("表名无效。", "argTable");
+            if (table == null) throw new ArgumentNullException("table");
+            var tableName = TextUtility.AntiInject(table, 255);
+            if (TextUtility.IsBlank(tableName)) throw new ArgumentException("表名无效。", "table");
 
             var columns = GetParametersNames(parameters);
             if (columns.Count < 1) return TextUtility.EmptyString;
 
-            return GenerateInsertStatement(table, columns);
+            return GenerateInsertStatement(tableName, columns);
         }
 
         /// <summary>生成 UPDATE 语句，键字段名为“_key”。表名必须有效，键值必须有效，无有效参数时将获取空结果。</summary>

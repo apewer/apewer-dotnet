@@ -27,9 +27,26 @@ namespace Apewer.WebSocket
     {
         public static LogLevel Level = LogLevel.Info;
 
+        public static Logger Logger { get; set; }
+
         public static Action<LogLevel, string, Exception> LogAction = (level, message, ex) =>
         {
-            if (level >= Level) Console.WriteLine("{0} [{1}] {2} {3}", DateTime.Now, level, message, ex);
+            if (level < Level) return;
+            switch (level)
+            {
+                case LogLevel.Debug:
+                    Logger?.Debug(typeof(WebSocketLog), message);
+                    break;
+                case LogLevel.Info:
+                    Logger?.Text(typeof(WebSocketLog), message);
+                    break;
+                case LogLevel.Warn:
+                    Logger?.Warning(typeof(WebSocketLog), message);
+                    break;
+                case LogLevel.Error:
+                    Logger?.Error(typeof(WebSocketLog), message);
+                    break;
+            }
         };
 
         public static void Warn(string message, Exception ex = null)

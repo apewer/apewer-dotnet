@@ -18,6 +18,9 @@ namespace Apewer
             catch (Exception ex) { return ex; }
         }
 
+        /// <summary>文件操作线程锁。</summary>
+        public static object Locker = new object();
+
         #region delete
 
         /// <summary>删除文件。</summary>
@@ -45,7 +48,7 @@ namespace Apewer
                     File.Delete(dest);
                     return null;
                 }
-                catch { }
+                catch (Exception ex) { return ex; }
             }
             try
             {
@@ -78,7 +81,7 @@ namespace Apewer
                     Directory.Delete(dest, true);
                     return null;
                 }
-                catch { }
+                catch (Exception ex) { return ex; }
             }
             try
             {
@@ -90,29 +93,54 @@ namespace Apewer
 
         #endregion
 
-        /// <summary>向文件追加数据。文件不存在将创建，存在则覆盖。</summary>
-        public static bool AppendFile(string path, params byte[] bytes)
+        #region path
+
+        /// <summary>无效的路径字符。</summary>
+        public static char[] InvalidPathChars
         {
-            return StorageHelper.AppendFile(path, bytes);
+            get => new char[] {
+                '\\', '/', '\'', '"', ':', '*', '?', '<', '>', '|',
+                '\0', '\a', '\b', '\t', '\n', '\v', '\f', '\r',
+                '\u0001', '\u0002', '\u0003', '\u0004', '\u0005', '\u0006', '\u000e', '\u000f',
+                '\u0010', '\u0011', '\u0012', '\u0013', '\u0014', '\u0015', '\u0016', '\u0017',
+                '\u0018', '\u0019', '\u001a', '\u001b', '\u001c', '\u001d', '\u001e', '\u001f'
+            };
         }
 
-        /// <summary>向文件写入数据，每写入 1 KB 数据后将执行回调。若写入失败则返回 -1 值。</summary>
-        public static long AppendFile(string path, Stream stream, Action<Int64> callback = null)
+        /// <summary>合并路径。</summary>
+        public static string CombinePath(params string[] paths)
         {
-            return StorageHelper.AppendFile(path, stream, callback);
+            if (paths == null || paths.Length < 1) return "";
+            try
+            {
+#if NET20
+                var result = paths[0];
+                for (var i = 0; i < paths.Length; i++)
+                {
+                    result = Path.Combine(result, paths[i]);
+                }
+                return result;
+#else
+                return Path.Combine(paths);
+#endif
+            }
+            catch { return ""; }
         }
 
-        /// <summary>确保目录存在，若不存在则创建，返回目录的存在状态。</summary>
-        public static bool AssureDirectory(string path)
+        /// <summary>获取文件或目录的存在状态。</summary>
+        public static bool PathExists(string path)
         {
-            return StorageHelper.AssureDirectory(path);
+            if (string.IsNullOrEmpty(path)) return false;
+            if (File.Exists(path)) return true;
+            if (Directory.Exists(path)) return true;
+            return false;
         }
 
-        /// <summary>确保目标路径的上级目录存在，若不存在则创建，返回上级目录的存在状态。</summary>
-        public static bool AssureParent(string path)
-        {
-            return StorageHelper.AssureParent(path);
-        }
+        /// <summary>获取目录的存在状态。</summary>
+        public static bool DirectoryExists(string path) => string.IsNullOrEmpty(path) ? false : Directory.Exists(path);
+
+        /// <summary>获取文件的存在状态。</summary>
+        public static bool FileExists(string path) => string.IsNullOrEmpty(path) ? false : File.Exists(path);
 
         /// <summary>获取文件或目录的上级目录完整路径，失败时返回 NULL 值。。</summary>
         public static string GetParentPath(string path)
@@ -126,126 +154,165 @@ namespace Apewer
             return null;
         }
 
-        /// <summary>复制文件。默认不替换目标路径的文件。</summary>
-        public static bool CopyFile(string source, string destination, bool replace = false)
-        {
-            return StorageHelper.CopyFile(source, destination, replace);
-        }
-
-        /// <summary>获取目录的存在状态。</summary>
-        public static bool DirectoryExists(string path)
-        {
-            return StorageHelper.DirectoryExists(path);
-        }
-
-        /// <summary>获取文件的存在状态。</summary>
-        public static bool FileExists(string path)
-        {
-            return StorageHelper.FileExists(path);
-        }
-
         /// <summary>修正文件名，去除不允许的字符。</summary>
-        public static string FixFileName(string filename)
+        public static string FixFileName(string fileName)
         {
-            return StorageHelper.FixFileName(filename);
+            var result = fileName;
+            if (string.IsNullOrEmpty(result))
+            {
+                result = Constant.EmptyString;
+            }
+            else
+            {
+                var invalid = InvalidPathChars;
+                foreach (var c in invalid) result = result.Replace(c.ToString(), "");
+            }
+            if (result.Length > 0) result = result.Trim();
+            return result;
         }
 
         /// <summary>获取指定目录的子目录，可指定递归子目录。</summary>
-        public static List<string> GetSubDirectories(string path, bool recursive = false)
-        {
-            return StorageHelper.GetSubDirectories(path, recursive, true);
-        }
+        public static List<string> GetSubDirectories(string directory, bool recursive = false, bool recurPrecedence = true) => GetSubDirectories(directory, recursive ? -1 : 0, recurPrecedence);
 
-        /// <summary>获取指定目录的子目录，可指定递归子目录的深度。</summary>
-        public static List<string> GetSubDirectories(string path, int depth)
+        /// <summary>获取指定目录下子目录的路径。</summary>
+        /// <param name="directory">顶级目录。</param>
+        /// <param name="recurDepth">子目录递归深度，指定为 0 时不递归，指定为 -1 时无限递归。</param>
+        /// <param name="recurPrecedence">优先排列递归项。</param>
+        public static List<string> GetSubDirectories(string directory, int recurDepth, bool recurPrecedence = true)
         {
-            return StorageHelper.GetSubDirectories(path, depth, true);
-        }
+            var list = new List<string>();
+            if (string.IsNullOrEmpty(directory)) return list;
 
-        /// <summary>获取指定目录的子文件，可指定递归子目录。</summary>
-        public static List<string> GetSubFiles(string path, bool recursive = false)
-        {
-            return StorageHelper.GetSubFiles(path, recursive, true);
-        }
-
-        /// <summary>获取指定目录的子文件，可指定递归子目录的深度。</summary>
-        public static List<string> GetSubFiles(string path, int depth)
-        {
-            return StorageHelper.GetSubFiles(path, depth, true);
-        }
-
-        /// <summary>打开文件，并获取文件流。可选文件的锁定状态。</summary>
-        public static FileStream OpenFile(string path, bool share = true)
-        {
-            return StorageHelper.OpenFile(path, share);
-        }
-
-        /// <summary>获取文件或目录的存在状态。</summary>
-        public static bool PathExists(string path)
-        {
-            return StorageHelper.PathExists(path);
-        }
-
-        /// <summary>读取文件，获取文件内容。当文件为 UTF-8 文本文件时，可去除 BOM 头。</summary>
-        public static byte[] ReadFile(string path, bool wipeBom = false)
-        {
-            return StorageHelper.ReadFile(path, wipeBom);
-        }
-
-        /// <summary>将数据写入新文件，若文件已存在则覆盖。返回写入的字节数，发生错误时返回 -1 值。</summary>
-        public static long WriteFile(string path, Stream stream, Action<Int64> callback = null)
-        {
-            var created = CreateFile(path, 0, true);
-            if (created && stream != null)
-            {
-                var result = 0L;
-                try
-                {
-                    var file = OpenFile(path);
-                    if (file != null)
-                    {
-                        result = StreamHelper.Read(stream, file, Constant.DefaultBufferCapacity, callback);
-                    }
-                    KernelUtility.Dispose(file);
-                }
-                catch { }
-                return result;
-            }
-            return -1;
-        }
-
-        /// <summary>将数据写入新文件，若文件已存在则覆盖。</summary>
-        public static bool WriteFile(string path, params byte[] bytes)
-        {
-            if (string.IsNullOrEmpty(path)) return false;
-            if (!CreateFile(path, 0, true)) return false;
+            var directories = new string[0];
 
             try
             {
-                if (bytes != null && bytes.LongLength > 0L)
+                directories = Directory.GetDirectories(directory);
+            }
+            catch { }
+
+            foreach (var d in directories)
+            {
+                var recurlist = new List<string>();
+                if (recurDepth != 0)
                 {
-                    File.WriteAllBytes(path, bytes);
+                    var depth = (recurDepth > 0) ? recurDepth - 1 : recurDepth;
+                    var subrecur = GetSubDirectories(d, depth, recurPrecedence);
+                    recurlist.AddRange(subrecur);
+                }
+
+                if (recurPrecedence)
+                {
+                    list.AddRange(recurlist);
+                    list.Add(d);
+                }
+                else
+                {
+                    list.Add(d);
+                    list.AddRange(recurlist);
                 }
             }
-            catch { return false; }
 
-            return true;
+            return list;
         }
 
-        /// <summary>将数据写入新文件，若文件已存在则覆盖。</summary>
-        public static bool WriteFile(string path, bool bom, params byte[] bytes)
+        /// <summary>获取指定目录的子文件，可指定递归子目录。</summary>
+        public static List<string> GetSubFiles(string path, bool recursive = false, bool recurPrecedence = true) => GetSubFiles(path, recursive ? -1 : 0, recurPrecedence);
+
+        /// <summary>获取指定目录下子文件的路径。</summary>
+        /// <param name="directory">顶级目录。</param>
+        /// <param name="recurDepth">子目录递归深度，指定为 0 时不递归，指定为 -1 时无限递归。</param>
+        /// <param name="recurPrecedence">优先排列递归项。</param>
+        public static List<string> GetSubFiles(string directory, int recurDepth, bool recurPrecedence = true)
         {
-            return WriteFile(path, bom ? BinaryUtility.AddTextBom(bytes) : bytes);
+            var list = new List<string>();
+            if (string.IsNullOrEmpty(directory)) return list;
+
+            var dirs = new List<string>();
+            if (recurDepth == 0)
+            {
+                dirs.Add(directory);
+            }
+            else
+            {
+                var recurdicrotylist = GetSubDirectories(directory, recurDepth, recurPrecedence);
+                if (recurPrecedence)
+                {
+                    dirs.AddRange(recurdicrotylist);
+                    dirs.Add(directory);
+                }
+                else
+                {
+                    dirs.Add(directory);
+                    dirs.AddRange(recurdicrotylist);
+                }
+            }
+
+            foreach (var d in dirs)
+            {
+                try
+                {
+                    var files = System.IO.Directory.GetFiles(d);
+                    list.AddRange(files);
+                }
+                catch { }
+            }
+
+            return list;
         }
 
-        /// <summary>将数据写入新文件，若文件已存在则覆盖。</summary>
-        public static bool WriteFile(string path, Json json, bool bom = false)
+        #endregion
+
+        #region directory
+
+        /// <summary>确信指定存在指定目录。</summary>
+        public static bool AssureDirectory(string path)
         {
             if (string.IsNullOrEmpty(path)) return false;
-            if (json == null || json.IsNull || json.IsNone) return false;
-            var text = json.ToString(true);
-            var bytes = TextUtility.ToBinary(text);
-            return StorageHelper.WriteFile(path, bom, bytes);
+            try
+            {
+                if (File.Exists(path)) return false;
+                if (Directory.Exists(path)) return true;
+                var created = Directory.CreateDirectory(path);
+                return created.Exists;
+            }
+            catch { }
+            return false;
+        }
+
+        /// <summary>确信指定存在指定路径所在的上级目录。</summary>
+        public static bool AssureParent(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            var parent = Constant.EmptyString;
+            try { parent = Directory.GetParent(path).FullName; } catch { }
+            var result = AssureDirectory(parent);
+            return result;
+        }
+
+        #endregion
+
+        #region file
+
+        /// <summary>打开文件，并获取文件流。若文件不存在，则先创建文件；若获取失败，则返回 NULL 值。可选文件的锁定状态。</summary>
+        public static FileStream OpenFile(string path, bool share = true)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path)) return null;
+                if (DirectoryExists(path)) return null;
+
+                if (AssureParent(path))
+                {
+                    var m = FileMode.OpenOrCreate;
+                    var a = FileAccess.ReadWrite;
+                    var s = share ? FileShare.ReadWrite : FileShare.None;
+                    var stream = new FileStream(path, m, a, s);
+                    return stream;
+                }
+            }
+            catch { }
+            return null;
         }
 
         /// <summary>创建一个空文件且不保留句柄。</summary>
@@ -255,8 +322,173 @@ namespace Apewer
         /// <returns>创建成功。</returns>
         public static bool CreateFile(string path, long length = 0, bool replace = false)
         {
-            return StorageHelper.CreateFile(path, length, replace);
+            if (string.IsNullOrEmpty(path)) return false;
+            if (!replace && File.Exists(path)) return false;
+            lock (Locker)
+            {
+                var file = null as FileStream;
+                var success = false;
+                try
+                {
+                    var m = replace ? FileMode.Create : FileMode.OpenOrCreate;
+                    file = new FileStream(path, m, FileAccess.ReadWrite, FileShare.ReadWrite);
+                    if (length > 0) file.SetLength(length);
+                    success = true;
+                }
+                catch { }
+                RuntimeUtility.Dispose(file);
+                return success;
+            }
         }
+
+        /// <summary>复制文件。</summary>
+        /// <param name="source">旧路径。</param>
+        /// <param name="destination">新路径。</param>
+        /// <param name="replace">新路径存在时，替换新文件。</param>
+        public static bool CopyFile(string source, string destination, bool replace = true)
+        {
+            if (string.IsNullOrEmpty(source)) return false;
+            if (string.IsNullOrEmpty(destination)) return false;
+            lock (Locker)
+            {
+                if (!FileExists(source)) return false;
+                try
+                {
+                    File.Copy(source, destination, replace);
+                    return true;
+                }
+                catch { return false; }
+            }
+        }
+
+        /// <summary>向文件追加数据。文件不存在时将创建。</summary>
+        public static bool AppendFile(string path, params byte[] bytes)
+        {
+            if (bytes == null || bytes.Length < 1) return false;
+            lock (Locker)
+            {
+                var assured = AssureParent(path);
+                if (!assured) return false;
+
+                using (var file = OpenFile(path, true))
+                {
+                    if (file == null) return false;
+                    try
+                    {
+                        file.Position = file.Length;
+                        file.Write(bytes, 0, bytes.Length);
+                        file.Flush();
+                        return true;
+                    }
+                    catch { return false; }
+                }
+            }
+        }
+
+        /// <summary>将数据写入新文件，若文件已存在则覆盖。</summary>
+        public static bool WriteFile(string path, params byte[] bytes) => WriteFile(path, false, bytes);
+
+        /// <summary>将数据写入新文件，若文件已存在则覆盖。</summary>
+        public static bool WriteFile(string path, bool bom, params byte[] bytes)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            if (bom)
+            {
+                lock (Locker)
+                {
+                    if (bytes == null || bytes.Length < 1)
+                    {
+                        try
+                        {
+                            File.WriteAllBytes(path, TextUtility.Bom);
+                            return true;
+                        }
+                        catch
+                        {
+                            return false;
+                        }
+                    }
+                    else
+                    {
+                        var file = OpenFile(path, true);
+                        var success = false;
+                        try
+                        {
+                            var write1 = BinaryUtility.Write(file, TextUtility.Bom);
+                            if (write1 == TextUtility.Bom.Length)
+                            {
+                                var write2 = BinaryUtility.Write(file, bytes);
+                                if (bytes != null && bytes.LongLength > 0L)
+                                {
+
+                                }
+                                success = true;
+                            }
+                        }
+                        catch { }
+                        RuntimeUtility.Dispose(file);
+                        return success;
+                    }
+                }
+            }
+            else
+            {
+                lock (Locker)
+                {
+                    try
+                    {
+                        File.WriteAllBytes(path, bytes);
+                        return true;
+                    }
+                    catch
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        /// <summary>将数据写入新文件，若文件已存在则覆盖。</summary>
+        public static bool WriteFile(string path, Json json, bool bom = false)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            if (json == null || json.IsNull || json.IsNone) return false;
+            var text = json.ToString(true);
+            var bytes = TextUtility.ToBinary(text);
+            return WriteFile(path, bom, bytes);
+        }
+
+        /// <summary>读取文件，获取文件内容。当文件为 UTF-8 文本文件时，可去除 BOM 头。</summary>
+        public static byte[] ReadFile(string path, bool wipeBom = false)
+        {
+            if (!FileExists(path)) return Constant.EmptyBytes;
+            lock (Locker)
+            {
+                try
+                {
+                    var bytes = File.ReadAllBytes(path);
+                    if (wipeBom) bytes = BinaryUtility.WipeTextBom(bytes);
+                    return bytes;
+                }
+                catch { }
+            }
+            return Constant.EmptyBytes;
+        }
+
+        /// <summary>获取指定文件的字节数，获取失败时返回 -1 值。</summary>
+        public static long GetFileLength(string path)
+        {
+            try
+            {
+                var info = new FileInfo(path);
+                return info.Length;
+            }
+            catch { }
+            return -1;
+        }
+
+        #endregion
+
 
         /// <summary>获取文件的最后写入时间。</summary>
         public static DateTime GetFileLastWriteTime(string path, bool utc = false)
@@ -290,7 +522,7 @@ namespace Apewer
         /// <param name="output">要输出的 ZIP 流。</param>
         public static Exception ToZip(Dictionary<string, string> files, Stream output)
         {
-            if (files == null) return new ArgumentNullException("files");
+            if (files == null) return new ArgumentNullException(nameof(files));
 
             var streams = new List<Stream>();
             var ex = BinaryUtility.ToZip(files.Keys, output, (name) =>
@@ -305,7 +537,7 @@ namespace Apewer
                 streams.Add(input);
                 return input;
             }, (name) => GetFileLastWriteTime(files[name]), true);
-            KernelUtility.Dispose(streams);
+            RuntimeUtility.Dispose(streams);
             return ex;
         }
 
@@ -314,13 +546,13 @@ namespace Apewer
         /// <param name="output">要输出的 ZIP 文件路径，已存在的文件将被删除。</param>
         public static Exception ToZip(Dictionary<string, string> files, string output)
         {
-            if (output.IsEmpty()) return new ArgumentException("output");
+            if (output.IsEmpty()) return new ArgumentException(nameof(output));
             if (FileExists(output)) DeleteFile(output);
             if (FileExists(output)) return new IOException();
             var stream = OpenFile(output);
             if (stream == null) return new IOException();
             var ex = ToZip(files, stream);
-            KernelUtility.Dispose(stream, true);
+            RuntimeUtility.Dispose(stream, true);
             return ex;
         }
 
@@ -338,7 +570,6 @@ namespace Apewer
                 if (name.StartsWith("\\")) name = name.Substring(1);
                 if (name.StartsWith("/")) name = name.Substring(1);
                 dict.Add(name, path);
-                Console.WriteLine(name);
             }
 
             return ToZip(dict, output);
@@ -349,13 +580,13 @@ namespace Apewer
         /// <param name="output">要输出的 ZIP 文件路径，已存在的旧文件将被删除。</param>
         public static Exception ToZip(string directory, string output)
         {
-            if (output.IsEmpty()) return new ArgumentException("output");
+            if (output.IsEmpty()) return new ArgumentException(nameof(output));
             if (FileExists(output)) DeleteFile(output);
             if (FileExists(output)) return new IOException("无法删除现有文件。");
             var stream = OpenFile(output);
             if (stream == null) return new IOException("无法创建文件。");
             var ex = ToZip(directory, stream);
-            KernelUtility.Dispose(stream, true);
+            RuntimeUtility.Dispose(stream, true);
             return ex;
         }
 
@@ -395,7 +626,7 @@ namespace Apewer
                 if (output == null) throw new IOException("无法创建文件 " + path + "。");
                 if (info.ContainsKey(path))
                 {
-                    KernelUtility.Dispose(output);
+                    RuntimeUtility.Dispose(output);
                     return null;
                 }
                 info.Add(path, modifield);
@@ -454,6 +685,23 @@ namespace Apewer
             if (stream == null) return null;
             var bytes = BinaryUtility.Read(stream, true);
             return bytes;
+        }
+
+        /// <summary>监视文件夹的变化。</summary>
+        public static FileSystemWatcher NewFileSystemWatcher(string directory, FileSystemEventHandler action)
+        {
+            var watcher = new FileSystemWatcher();
+            watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size;
+            watcher.IncludeSubdirectories = true;
+            watcher.Path = directory;
+
+            watcher.Created += (s, e) => action?.Invoke(watcher, e);
+            watcher.Deleted += (s, e) => action?.Invoke(watcher, e);
+            watcher.Changed += (s, e) => action?.Invoke(watcher, e);
+            watcher.Renamed += (s, e) => action?.Invoke(watcher, e);
+            watcher.EnableRaisingEvents = true;
+
+            return watcher;
         }
 
     }

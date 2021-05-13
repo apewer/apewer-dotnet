@@ -120,49 +120,49 @@ namespace Apewer.Surface
         }
 
         /// <summary></summary>
-        public void Write(string argText = "") { Write(argText, ForeColor); }
+        public void Write(string text = "") { Write(text, ForeColor); }
 
         /// <summary></summary>
-        public void Blue(string argText = "") { Write(argText, FormsUtility.Blue); }
+        public void Blue(string text = "") { Write(text, FormsUtility.Blue); }
 
         /// <summary></summary>
-        public void Purple(string argText = "") { Write(argText, FormsUtility.Purple); }
+        public void Purple(string text = "") { Write(text, FormsUtility.Purple); }
 
         /// <summary></summary>
-        public void Orange(string argText = "") { Write(argText, FormsUtility.Orange); }
+        public void Orange(string text = "") { Write(text, FormsUtility.Orange); }
 
         /// <summary></summary>
-        public void Black(string argText = "") { Write(argText, FormsUtility.Black); }
+        public void Black(string text = "") { Write(text, FormsUtility.Black); }
 
         /// <summary></summary>
-        public void Green(string argText = "") { Write(argText, FormsUtility.Green); }
+        public void Green(string text = "") { Write(text, FormsUtility.Green); }
 
         /// <summary></summary>
-        public void Red(string argText = "") { Write(argText, FormsUtility.Red); }
+        public void Red(string text = "") { Write(text, FormsUtility.Red); }
 
         /// <summary></summary>
-        public void Gray(string argText = "") { Write(argText, FormsUtility.GraceLocked); }
+        public void Gray(string text = "") { Write(text, FormsUtility.GraceLocked); }
 
         /// <summary></summary>
-        public void Error(string argText = "") { Red(argText); }
+        public void Error(string text = "") { Red(text); }
 
         /// <summary></summary>
-        public void Write(string argText, Color argColor)
+        public void Write(string text, Color color)
         {
-            string vtext = string.IsNullOrEmpty(argText) ? " " : argText;
+            string t = string.IsNullOrEmpty(text) ? " " : text;
             try
             {
                 Invoke(new Invoker(delegate ()
                 {
-                    int vindex = _table.Rows.Add(DateTimeUtility.NowLucid, argText);
-                    var vcolor = (argColor == null) ? FormsUtility.Black : argColor;
-                    _table.Rows[vindex].Height = 24;
-                    _table.Rows[vindex].Cells[0].Style.Padding = new Padding(6, 0, 4, 0);
-                    _table.Rows[vindex].Cells[0].Style.ForeColor = FormsUtility.GraceLocked;
-                    _table.Rows[vindex].Cells[0].Style.SelectionForeColor = FormsUtility.GraceLocked;
-                    _table.Rows[vindex].Cells[1].Style.ForeColor = vcolor;
-                    _table.Rows[vindex].Cells[1].Style.SelectionForeColor = vcolor;
-                    _table.CurrentCell = _table[0, vindex];
+                    int i = _table.Rows.Add(ClockUtility.LucidNow, t);
+                    var c = (color == null) ? FormsUtility.Black : color;
+                    _table.Rows[i].Height = 24;
+                    _table.Rows[i].Cells[0].Style.Padding = new Padding(6, 0, 4, 0);
+                    _table.Rows[i].Cells[0].Style.ForeColor = FormsUtility.GraceLocked;
+                    _table.Rows[i].Cells[0].Style.SelectionForeColor = FormsUtility.GraceLocked;
+                    _table.Rows[i].Cells[1].Style.ForeColor = c;
+                    _table.Rows[i].Cells[1].Style.SelectionForeColor = c;
+                    _table.CurrentCell = _table[0, i];
                 }));
             }
             catch { }

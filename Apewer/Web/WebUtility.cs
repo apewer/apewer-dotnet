@@ -1,12 +1,12 @@
-﻿using Apewer;
-using System;
-using System.Collections.Generic;
-using System.Text;
-using System.Diagnostics;
-using Apewer.Models;
-using System.IO;
-using System.Collections;
+﻿using Apewer.Models;
 using Apewer.Source;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.IO;
+using System.Net;
+using System.Text;
 
 #if NETFX
 using System.Web;
@@ -67,14 +67,14 @@ namespace Apewer.Web
             return null;
         }
 
-        /// <summary>获取参数并解码。</summary>
-        public static string GetParameter(string encoded, params string[] names)
+        /// <summary>获取参数并解码，可要求修剪参数值。</summary>
+        public static string GetParameter(string encoded, bool trim, params string[] names)
         {
             if (string.IsNullOrEmpty(encoded)) return null;
             if (names == null || names.Length < 1) return null;
 
             // Names 转为小写，加强适配。
-            var lowerNames = new List<string>();
+            var lowerNames = new List<string>(names.Length);
             foreach (var name in names)
             {
                 var lower = TextUtility.ToLower(name);
@@ -90,6 +90,7 @@ namespace Apewer.Web
             {
                 var left = parameter.Key;
                 var right = parameter.Value;
+                if (trim) right = TextUtility.ToLower(right);
                 var lowerLeft = TextUtility.ToLower(left);
                 if (lowerNames.Contains(right))
                 {
@@ -101,149 +102,118 @@ namespace Apewer.Web
             return matched ? "" : null;
         }
 
-        /// <summary>指定可能的参数名，从 URL 中获取参数值并解码。</summary>
-        public static string GetParameter(Uri url, params string[] names)
-        {
-            return url == null ? null : GetParameter(url.Query, names);
-        }
+        /// <summary>获取参数并解码，默认不修剪参数值。</summary>
+        public static string GetParameter(string encoded, params string[] names) => GetParameter(encoded, false, names);
 
-#if NETFX || NETCORE
+        /// <summary>指定可能的参数名，从 URL 中获取参数值并解码，默认不修剪参数值。</summary>
+        public static string GetParameter(Uri url, params string[] names) => url == null ? null : GetParameter(url.Query, false, names);
 
-        /// <summary>获取程序目录的路径。</summary>
-        public static string AppDirectory
+        /// <summary>获取参数，默认不修剪参数值。</summary>
+        public static string GetParameter(List<KeyValuePair<string, string>> parameters, params string[] names) => GetParameter(parameters, false, names);
+
+        /// <summary>指定可能的参数名，从 URL 中获取参数值并解码，可要求修剪参数值。</summary>
+        public static string GetParameter(Uri url, bool trim, params string[] names) => url == null ? null : GetParameter(url.Query, trim, names);
+
+        /// <summary>获取参数，可要求修剪参数值。</summary>
+        public static string GetParameter(List<KeyValuePair<string, string>> parameters, bool trim, params string[] names)
         {
-            get
+            if (parameters == null || parameters.Count < 1) return null;
+            if (names == null || names.Length < 1) return null;
+
+            var lowerNames = new List<string>(names.Length);
+            foreach (var name in names)
             {
-                // AppDomain.CurrentDomain.BaseDirectory
-                // AppDomain.CurrentDomain.SetupInformation.ApplicationBase
-                return AppDomain.CurrentDomain.SetupInformation.ApplicationBase;
+                var lower = TextUtility.ToLower(name);
+                if (string.IsNullOrEmpty(lower)) continue;
+                lowerNames.Add(lower);
             }
+
+            foreach (var parameter in parameters)
+            {
+                var lowerKey = TextUtility.ToLower(parameter.Key);
+                if (lowerNames.Contains(lowerKey))
+                {
+                    var value = parameter.Value;
+                    if (trim) value = TextUtility.ToLower(value);
+                    if (!string.IsNullOrEmpty(value)) return value;
+                }
+            }
+            return null;
         }
 
-        #region http 
-
-        /// <summary>获取直连端的 IP。</summary>
-        public static string GetDirectIP(ApiRequest request)
+        /// <summary>修剪 IP 地址，去除无效的部分。</summary>
+        public static string TrimIP(string text)
         {
-            if (request == null) return null;
-            if (request.Context == null) return null;
-            return GetDirectIP(request.Context.Request);
+            var trimmed = TextUtility.Trim(text);
+            if (string.IsNullOrEmpty(trimmed)) return "";
+
+            var ip = TextUtility.Trim(trimmed.Split(':')[0]);
+            return NetworkUtility.IsIP(ip) ? ip : "";
         }
 
-        /// <summary>获取直连端的 IP。</summary>
-        public static string GetDirectIP(HttpRequest request)
+        private static string GetClientIP(string directIP, StringPairs headers)
         {
-            if (request == null) return null;
-#if NETFX
-            return request.UserHostAddress;
-#else
-            if (request.HttpContext == null || request.HttpContext.Connection == null) return null;
-            return request.HttpContext.Connection.RemoteIpAddress.ToString();
-#endif
-        }
+            // 获取直连 IP。
+            var ip = directIP;
 
-        /// <summary>获取客户端 IP。</summary>
-        public static string GetClientIP(ApiRequest request, bool withProxy = false)
-        {
-            if (request == null) return null;
-            if (request.Context == null) return null;
-            return GetClientIP(request.Context.Request, withProxy);
-        }
+            if (NetworkUtility.FromLAN(ip)) // 直连 IP 来自内网。
+            {
+                // 请求可能由内网服务器反向代理，检测 Forwarded IP，取最后一个 IP。
+                foreach (var header in headers)
+                {
+                    if (header.Key != "x-forwarded-for") continue;
 
-        /// <summary>获取客户端 IP。</summary>
-#if NETFX
-        public static string GetClientIP(System.Web.HttpRequest request, bool withProxy = false)
-#else
-        public static string GetClientIP(Microsoft.AspNetCore.Http.HttpRequest request, bool withProxy = false)
-#endif
-        {
-            if (request == null) return null;
-            var d = GetDirectIP(request);
-            var f = GetForwardedIP(request);
+                    var fips = new List<string>();
+                    var split = header.Value.Split(',', ' ');
+                    foreach (var para in split)
+                    {
+                        var fip = TrimIP(para);
+                        if (!string.IsNullOrEmpty(fip)) fips.Add(fip);
+                    }
+                    if (fips.Count > 0) return fips[fips.Count - 1];
+                    break;
+                }
+            }
+            else // 直连 IP 来自公网。
+            {
+                // 请求可能由阿里云 CDN 反向代理，检测 Ali-CDN-Real-IP。
+                foreach (var header in headers)
+                {
+                    if (header.Key != "ali-cdn-real-ip") continue;
 
-            // 去除端口。
-            if (d.NotEmpty()) d = d.Split(':')[0];
-            if (f.NotEmpty()) f = f.Split(':')[0];
-
-            // 没有代理，返回 Direct IP。
-            if (string.IsNullOrEmpty(f)) return d;
-
-            // 有代理，先加入 Forwarded IP，再加入 Direct IP。
-            var ip = f;
-            if (withProxy && !string.IsNullOrEmpty(d)) ip = ip + "," + d;
+                    var alicdn_ip = TrimIP(header.Value);
+                    if (!string.IsNullOrEmpty(alicdn_ip)) return alicdn_ip;
+                    break;
+                }
+            }
 
             return ip;
         }
 
         /// <summary>请求来自于可信客户端。</summary>
-        public static bool FromTrusted(HttpRequest request, params string[] addresses)
+        public static bool FromTrusted(string clientIP, params string[] addresses)
         {
-            if (request == null) return false;
+            var cip = TrimIP(clientIP);
+            if (!NetworkUtility.IsIP(cip)) return false;
 
             // 解析可信地址。
-            var ips = new List<string>();
-            if (addresses != null)
+            if (addresses == null) return false;
+            foreach (var address in addresses)
             {
-                foreach (var address in addresses)
+                if (NetworkUtility.IsIP(address))
                 {
-                    var ip = address;
-                    if (!NetworkUtility.IsIP(ip)) ip = NetworkUtility.Resolve(ip);
-                    if (!NetworkUtility.IsIP(ip)) continue;
-                    if (ips.Contains(ip)) continue;
-                    ips.Add(ip);
-                }
-            }
-
-            // 检测代理 IP。
-            var headers = GetHeaders(request);
-            var proxyIP = headers.GetValue("Ali-CDN-Real-IP", true).SafeTrim();
-            if (proxyIP.NotEmpty())
-            {
-                var split = proxyIP.Split(' ', '|', ',', ':');
-                proxyIP = split.Length > 0 ? split[0] : null;
-            }
-            if (proxyIP.IsEmpty())
-            {
-                proxyIP = headers.GetValue("X-Forwarded-For", true).SafeTrim();
-                if (proxyIP.NotEmpty())
-                {
-                    var split = proxyIP.Split(' ', '|', ',', ':');
-                    proxyIP = split.Length > 0 ? split[0] : null;
-                }
-            }
-            if (proxyIP.NotEmpty() && ips.Contains(proxyIP)) return true;
-
-            // 检测直连 IP，
-            var directIP = GetDirectIP(request);
-            if (NetworkUtility.IsIP(directIP))
-            {
-                if (proxyIP.IsEmpty())
-                {
-                    if (NetworkUtility.FromLAN(directIP)) return true;
-                    if (ips.Contains(directIP)) return true;
-                }
-                else
-                {
-                    if (NetworkUtility.FromLAN(proxyIP) && NetworkUtility.FromLAN(directIP)) return true;
+                    if (address == cip) return true;
+                    continue;
                 }
 
+                var tip = NetworkUtility.Resolve(address);
+                if (NetworkUtility.IsIP(tip))
+                {
+                    if (tip == cip) return true;
+                }
             }
 
             return false;
-        }
-
-        /// <summary>请求来自于可信客户端。</summary>
-        public static bool FromTrusted(HttpContext context, params string[] addresses)
-        {
-            if (context == null) return false;
-            return FromTrusted(context.Request, addresses);
-        }
-
-        /// <summary>请求来自于可信客户端。</summary>
-        public static bool FromTrusted(ApiRequest request, params string[] addresses)
-        {
-            if (request == null) return false;
-            return FromTrusted(request.Context, addresses);
         }
 
         /// <summary>获取 HTTP 方法。</summary>
@@ -265,130 +235,208 @@ namespace Apewer.Web
             return Network.HttpMethod.NULL;
         }
 
-        /// <summary>获取 HTTP 方法。</summary>
-        public static Network.HttpMethod GetMethod(HttpRequest request)
-        {
-            if (request == null) return Network.HttpMethod.NULL;
-#if NETFX
-            return GetMethod(request.HttpMethod);
-#else
-            return GetMethod(request.Method);
-#endif
-        }
-
-        #endregion
-
-        #region request 
-
-        /// <summary>获取请求的 URL，失败时返回 NULL 值。</summary>
-        public static Uri GetUrl(HttpRequest request)
-        {
-            if (request == null) return null;
-#if NETFX
-            return request.Url;
-#else
-            var context = request.HttpContext;
-            if (context == null) return null;
-
-            var https = request.IsHttps;
-            var port = context.Connection.LocalPort;
-            var query = request.QueryString == null ? null : request.QueryString.Value;
-
-            var sb = new StringBuilder();
-            sb.Append(https ? "https://" : "http://");
-            sb.Append(request.Host.Host ?? "");
-            if ((https && port != 443) || (!https && port != 80))
-            {
-                sb.Append(":");
-                sb.Append(port);
-            }
-            sb.Append(request.Path);
-            if (!string.IsNullOrEmpty(query))
-            {
-                sb.Append("?");
-                sb.Append(query);
-            }
-
-            var url = sb.ToString();
-            var uri = new Uri(url);
-            return uri;
-#endif
-        }
-
-        /// <summary>获取 HTTP 头。</summary>
-        public static StringPairs GetHeaders(HttpRequest request)
-        {
-            var sp = new StringPairs();
-            if (request != null && request.Headers != null)
-            {
-#if NETFX
-                foreach (var key in request.Headers.AllKeys)
-#else
-                foreach (var key in request.Headers.Keys)
-#endif
-                {
-                    try
-                    {
-                        var values = request.Headers[key];
-                        var text = values.ToString();
-                        sp.Add(new KeyValuePair<string, string>(key, text));
-                    }
-                    catch { }
-                }
-            }
-            return sp;
-        }
-
-        /// <summary>获取 X-Forwarded-For。</summary>
+        /// <summary>获取 X-Forwarded-For，不存在时返回 NULL 值。</summary>
         public static string GetForwardedIP(StringPairs headers)
         {
-            if (headers == null) return null;
-            var value = headers.GetValue("x-forwarded-for");
-            if (!string.IsNullOrEmpty(value)) value = value.Split(":")[0];
-            return value;
+            if (headers == null) return "";
+            var value = headers.GetValue("x-forwarded-for", true);
+            if (string.IsNullOrEmpty(value)) return "";
+
+            var split = value.Split(',');
+            var ips = new List<string>();
+            foreach (var para in split)
+            {
+                var ip = TrimIP(para);
+                if (string.IsNullOrEmpty(ip)) continue;
+                ips.Add(ip);
+            }
+            if (ips.Count > 0) return string.Join(", ", ips.ToArray());
+
+            return "";
         }
 
-        /// <summary>获取 X-Forwarded-For。</summary>
-        public static string GetForwardedIP(ApiRequest request)
+        /// <summary>获取 User Agent。</summary>
+        public static string GetUserAgent(StringPairs headers) => headers == null ? null : headers.GetValue("user-agent");
+
+        /// <summary>获取查询字符串。</summary>
+        public static string QueryString(ApiRequest request, string name)
         {
             if (request == null) return null;
-            return GetForwardedIP(request.Headers);
+            if (request.Parameters == null) return null;
+            if (string.IsNullOrEmpty(name)) return null;
+
+            return request.Parameters.GetValue(name, true);
         }
 
-        /// <summary>获取 X-Forwarded-For。</summary>
-        public static string GetForwardedIP(HttpRequest request) => GetForwardedIP(GetHeaders(request));
-
-        /// <summary>获取 User Agent。</summary>
-        public static string GetUserAgent(StringPairs headers)
+        /// <summary>获取表单。</summary>
+        public static string Form(ApiRequest request, string name)
         {
-            if (headers == null) return null;
-            return headers.GetValue("user-agent");
+            if (request == null) return null;
+            if (string.IsNullOrEmpty(request.PostText)) return null;
+            if (string.IsNullOrEmpty(name)) return null;
+
+            var ps = ParseParameters(request.PostText, true);
+            return ps.GetValue(name, true);
         }
 
-        /// <summary>获取 User Agent。</summary>
-        public static string GetUserAgent(HttpRequest request) => GetUserAgent(GetHeaders(request));
+        #region ApiController
+
+        /// <summary>以 POST 转移请求到其它 URL。</summary>
+        public static string Transfer(ApiController controller, string url, string application = null, string function = null)
+        {
+            if (controller == null || controller.Request == null || controller.Response == null) return "ApiControllser 无效。";
+            if (url.IsEmpty()) return "ApiController 无效。";
+
+            var s = Json.NewObject();
+            s.SetProperty("random", TextUtility.NewGuid());
+            s.SetProperty("application", application.IsEmpty() ? controller.Request.Application : application);
+            s.SetProperty("function", function.IsEmpty() ? controller.Request.Function : function);
+            s.SetProperty("data", controller.Request.Data);
+            s.SetProperty("session", controller.Request.Session);
+            s.SetProperty("ticket", controller.Request.Ticket);
+            s.SetProperty("page", controller.Request.Page);
+
+            var c = new Network.HttpClient();
+            c.Request.Url = url;
+            c.Request.Method = Network.HttpMethod.POST;
+            // TODO 设置 Request 的 Cookies。
+            c.Request.Data = s.ToString().GetBytes();
+
+            var e = c.Send();
+            if (e != null) return e.Message;
+
+            // TODO 解析 Response 的 Cookies。
+            var r = Json.Parse(c.Response.Data.GetString());
+
+            if (r == null || !r.Available)
+            {
+                controller.Response.Error("请求失败。");
+                return "请求失败。";
+            }
+
+            if (r["status"] != "ok")
+            {
+                controller.Response.Error(r["message"]);
+                return r["message"];
+            }
+
+            controller.Response.Data.Reset(r.GetProperty("data"));
+            return null;
+        }
+
+        /// <summary>创建新控制器实例并运行。</summary>
+        /// <typeparam name="T">新控制器的类型。</typeparam>
+        /// <param name="current">当前控制器。</param>
+        public static T Run<T>(ApiController current) where T : ApiController, new()
+        {
+            if (current == null) return null;
+            var target = new T();
+            target.Request = current.Request;
+            target.Response = current.Response;
+            target.AfterInitialized?.Invoke();
+            return target;
+        }
+
+        /// <summary>创建新控制器实例并运行。</summary>
+        /// <param name="current">当前控制器。</param>
+        /// <param name="controller">新控制器的类型。</param>
+        public static ApiController Run(ApiController current, Type controller)
+        {
+            if (current == null || controller == null) return null;
+            if (!RuntimeUtility.IsInherits(controller, typeof(ApiController))) return null;
+            var target = ApiProcessor.CreateController(controller);
+            if (target == null) return null;
+            target.Request = current.Request;
+            target.Response = current.Response;
+            target.AfterInitialized?.Invoke();
+            return target;
+        }
 
         #endregion
 
-        #region response
+        #region ApiRequest
 
-        /// <summary>发送 302 状态，将客户端重新定向到新 URL。</summary>
-        public static void RedirectResponse(HttpResponse response, string url)
+        /// <summary>获取 URL 查询段，不存在的段为 NULL 值。可要求解码。</summary>
+        public static string GetSegmentalUrl(ApiRequest request, int index = 3, bool decode = false)
         {
-            if (response == null) return;
-            try { response.Redirect(url, true); } catch { }
+            return request == null ? null : GetSegmental(request.Url, index, decode);
         }
 
-        /// <summary>停止并关闭响应流。可指定向发送缓冲区的数据。</summary>
-        public static void StopResponse(HttpResponse response, bool flush = true)
+        /// <summary>获取参数，指定可能的参数名，从 URL 中获取参数时将解码，默认不修剪参数值。</summary>
+        public static string GetParameter(ApiRequest request, params string[] names) => GetParameter(request, false, names);
+
+        /// <summary>获取参数，指定可能的参数名，从 URL 中获取参数时将解码，可要求修剪参数值。</summary>
+        public static string GetParameter(ApiRequest request, bool trim, params string[] names)
         {
-            if (response == null) return;
-#if NETFX
-            try { if (flush) response.Flush(); } catch { }
-            try { response.Close(); } catch { }
-            // try { response.End(); } catch { }
-#endif
+            if (request == null) return null;
+            if (names == null || names.Length < 1) return null;
+
+            var dedupNames = new List<string>(names.Length);
+            var lowerNames = new List<string>(names.Length);
+            foreach (var name in names)
+            {
+                if (string.IsNullOrEmpty(name)) continue;
+                if (dedupNames.Contains(name)) continue;
+                else dedupNames.Add(name);
+
+                var lower = TextUtility.ToLower(name);
+                if (lowerNames.Contains(lower)) continue;
+                else lowerNames.Add(lower);
+            }
+
+            var matched = false;
+
+            // POST 优先。
+            var data = request.Data;
+            if (data != null && data.IsObject)
+            {
+                var properties = data.GetProperties();
+                if (properties != null)
+                {
+                    // Json 区分大小写，先全字匹配。
+                    foreach (var property in properties)
+                    {
+                        if (!property.IsProperty) continue;
+                        var name = property.Name;
+                        if (!dedupNames.Contains(name)) continue;
+                        var value = property.Value;
+                        if (value == null) continue;
+                        matched = true;
+                        var text = value.ToString();
+                        if (trim) text = TextUtility.Trim(text);
+                        if (!string.IsNullOrEmpty(text)) return text;
+                    }
+
+                    // 以小写模糊匹配。
+                    foreach (var property in properties)
+                    {
+                        if (!property.IsProperty) continue;
+                        var name = TextUtility.ToLower(property.Name);
+                        if (!lowerNames.Contains(name)) continue;
+                        var value = property.Value;
+                        if (value == null) continue;
+                        matched = true;
+                        var text = value.ToString();
+                        if (trim) text = TextUtility.Trim(text);
+                        if (!string.IsNullOrEmpty(text)) return text;
+                    }
+                }
+            }
+
+            // 从已解析的 Get 参数中搜索。
+            if (request.Parameters != null)
+            {
+                var value = GetParameter(request.Parameters, trim, names);
+                if (!string.IsNullOrEmpty(value)) return value;
+                if (value != null) matched = true;
+            }
+
+            return matched ? "" : null;
         }
+
+        #endregion
+
+        #region ApiResponse
 
         /// <summary>设置响应。</summary>
         public static string Respond(ApiResponse response, Json data, bool lower = true)
@@ -455,177 +503,625 @@ namespace Apewer.Web
             return null;
         }
 
-        /// <summary>从 Response 头中移除 Server 属性。</summary>
+        /// <summary>设置 status 为 error，并设置 message 的内容。</summary>
+        public static void SetError(ApiResponse response, string message = "未知错误。")
+        {
+            if (response == null) return;
+            response.Type = ApiFormat.Json;
+            response.Status = "error";
+            response.Message = message ?? TextUtility.EmptyString;
+        }
+
+        /// <summary>设置 status 为 error，并设置 message 的内容。</summary>
+        public static void SetError(ApiResponse response, Exception exception)
+        {
+            if (response == null) return;
+            response.Exception = exception;
+            response.Type = ApiFormat.Json;
+            response.Status = "error";
+            try
+            {
+                response.Message = exception == null ? "无效异常。" : exception.Message;
+                response.Data.Reset(Json.NewObject());
+                response.Data["message"] = exception.Message;
+                response.Data["helplink"] = exception.HelpLink;
+                response.Data["source"] = exception.Source;
+                response.Data["stacktrace"] = Json.Parse(exception.StackTrace.Split('\n'), true);
+            }
+            catch { }
+        }
+
+        /// <summary>输出 UTF-8 文本。</summary>
+        public static void SetText(ApiResponse response, string content, string type = "text/plain; charset=utf-8")
+        {
+            if (response == null) return;
+            response.Type = ApiFormat.Text;
+            response.TextString = content;
+            response.TextType = type ?? "text/plain; charset=utf-8";
+        }
+
+        /// <summary>输出字节数组。</summary>
+        public static void SetBinary(ApiResponse response, byte[] content, string type = "application/octet-stream")
+        {
+            if (response == null) return;
+            response.Type = ApiFormat.Binary;
+            response.BinaryStream = null;
+            response.BinaryBytes = content;
+            response.BinaryType = type ?? "application/octet-stream";
+        }
+
+        /// <summary>输出二进制。</summary>
+        public static void SetBinary(ApiResponse response, Stream content, string type = "application/octet-stream")
+        {
+            if (response == null) return;
+            response.Type = ApiFormat.Binary;
+            response.BinaryStream = content;
+            response.BinaryBytes = null;
+            response.BinaryType = type ?? "application/octet-stream";
+        }
+
+        /// <summary>输出文件。</summary>
+        public static void SetFile(ApiResponse response, Stream stream, string name, string type = "application/octet-stream")
+        {
+            if (response == null) return;
+            response.Type = ApiFormat.File;
+            response.FileStream = stream;
+            response.FileName = name;
+            response.FileType = type ?? "application/octet-stream";
+        }
+
+        /// <summary>重定向。</summary>
+        public static void SetRedirect(ApiResponse response, string url)
+        {
+            if (response == null) return;
+            response.Type = ApiFormat.Redirect;
+            response.RedirectUrl = url;
+        }
+
+        #endregion
+
+        #region Application & Path
+
+        /// <summary>获取程序目录的路径。</summary>
+        public static string AppDirectory
+        {
+            get
+            {
+                // AppDomain.CurrentDomain.BaseDirectory
+                // AppDomain.CurrentDomain.SetupInformation.ApplicationBase
+                return AppDomain.CurrentDomain.BaseDirectory;
+            }
+        }
+
+        /// <summary>MapPath。</summary>
+        public static string MapPath(params string[] names)
+        {
+            var list = new List<string>();
+            if (names != null)
+            {
+                var invalid = StorageUtility.InvalidPathChars;
+                foreach (var name in names)
+                {
+                    if (string.IsNullOrEmpty(name)) continue;
+                    var split = name.Split('/', '\\');
+                    foreach (var s in split)
+                    {
+                        var sb = new StringBuilder();
+                        foreach (var c in s)
+                        {
+                            if (Array.IndexOf(invalid, "c") < 0) sb.Append(c);
+                        }
+                        var t = sb.ToString();
+                        if (!string.IsNullOrEmpty(t)) list.Add(t);
+                    }
+                }
+            }
+            return list.Count > 1 ? StorageUtility.CombinePath(list.ToArray()) : list[0];
+        }
+
+        #endregion
+
+        #region Request - GetMethod
+
+        /// <summary>获取 HTTP 方法。</summary>
+        public static Network.HttpMethod GetMethod(HttpListenerRequest request)
+        {
+            if (request == null) return Network.HttpMethod.NULL;
+            return GetMethod(request.HttpMethod);
+        }
+
+#if NETFX || NETCORE
+
+        /// <summary>获取 HTTP 方法。</summary>
+        public static Network.HttpMethod GetMethod(HttpRequest request)
+        {
+            if (request == null) return Network.HttpMethod.NULL;
+#if NETFX
+            return GetMethod(request.HttpMethod);
+#else
+            return GetMethod(request.Method);
+#endif
+        }
+
+#endif
+
+        #endregion
+
+        #region Request - Client IP
+
+        /// <summary>获取直连端的 IP。</summary>
+        public static string GetDirectIP(HttpListenerRequest request)
+        {
+            if (request == null) return null;
+            var ip = request.UserHostAddress;
+            return TrimIP(ip);
+        }
+
+        /// <summary>获取客户端 IP。</summary>
+        public static string GetClientIP(HttpListenerRequest request)
+        {
+            if (request == null) return null;
+            var headers = GetHeaders(request, true);
+            var directIP = GetDirectIP(request);
+            return GetClientIP(directIP, headers);
+        }
+
+#if NETFX || NETCORE
+
+        /// <summary>获取直连端的 IP。</summary>
+        public static string GetDirectIP(HttpRequest request)
+        {
+            if (request == null) return null;
+#if NETFX
+            var ip = request.UserHostAddress;
+#else
+            if (request.HttpContext == null || request.HttpContext.Connection == null) return null;
+            var ip = request.HttpContext.Connection.RemoteIpAddress.ToString();
+#endif
+            return TrimIP(ip);
+        }
+
+        /// <summary>获取客户端 IP。</summary>
+        public static string GetClientIP(HttpRequest request)
+        {
+            if (request == null) return null;
+            var headers = GetHeaders(request, true);
+            var directIP = GetDirectIP(request);
+            return GetClientIP(directIP, headers);
+        }
+
+#endif
+
+        #endregion
+
+        #region Request - URL
+
+        /// <summary>获取请求的 URL，失败时返回 NULL 值。</summary>
+        public static Uri GetUrl(HttpListenerRequest request)
+        {
+            if (request == null) return null;
+            return request.Url;
+        }
+
+#if NETFX || NETCORE
+
+        /// <summary>获取请求的 URL，失败时返回 NULL 值。</summary>
+        public static Uri GetUrl(HttpRequest request)
+        {
+            if (request == null) return null;
+#if NETFX
+            return request.Url;
+#else
+            var context = request.HttpContext;
+            if (context == null) return null;
+
+            var https = request.IsHttps;
+            var port = context.Connection.LocalPort;
+            var query = request.QueryString == null ? null : request.QueryString.Value;
+
+            var sb = new StringBuilder();
+            sb.Append(https ? "https://" : "http://");
+            sb.Append(request.Host.Host ?? "");
+            if ((https && port != 443) || (!https && port != 80))
+            {
+                sb.Append(":");
+                sb.Append(port);
+            }
+            sb.Append(request.Path);
+            if (!string.IsNullOrEmpty(query))
+            {
+                sb.Append("?");
+                sb.Append(query);
+            }
+
+            var url = sb.ToString();
+            var uri = new Uri(url);
+            return uri;
+#endif
+        }
+
+#endif
+
+        #endregion
+
+        #region Request - Parameters
+
+        /// <summary>解析 URL 的查询字符串，获取所有已解码的参数。</summary>
+        public static StringPairs ParseUrlParameters(HttpListenerRequest request)
+        {
+            if (request == null) return new StringPairs();
+            if (request.Url == null) return new StringPairs();
+            return ParseParameters(request.Url.Query);
+        }
+
+#if NETFX || NETCORE
+
+        /// <summary>解析 URL 的查询字符串，获取所有已解码的参数。</summary>
+        public static StringPairs ParseUrlParameters(HttpRequest request)
+        {
+            if (request == null) return new StringPairs();
+#if NETFX
+            if (request.Url == null) return new StringPairs();
+            return ParseParameters(request.Url.Query);
+#else
+            var list = new StringPairs();
+            if (request.Query == null) return list;
+
+            var keys = request.Query.Keys;
+            list.Capacity = keys.Count;
+            foreach (var key in keys)
+            {
+                list.Add(new KeyValuePair<string, string>(key, request.Query[key]));
+            }
+            list.Capacity = list.Count;
+            return list;
+#endif
+        }
+
+#endif
+
+        #endregion
+
+        #region Request - Headers
+
+        /// <summary>获取 HTTP 头。</summary>
+        public static StringPairs GetHeaders(HttpListenerRequest request, bool lowerKey = false)
+        {
+            var sp = new StringPairs();
+            if (request != null && request.Headers != null)
+            {
+                foreach (var key in request.Headers.AllKeys)
+                {
+                    try
+                    {
+                        var v = request.Headers[key];
+                        if (string.IsNullOrEmpty(v)) continue;
+                        var k = lowerKey ? key.ToLower() : key;
+                        sp.Add(k, v);
+                    }
+                    catch { }
+                }
+            }
+            return sp;
+        }
+
+        /// <summary>获取 User Agent。</summary>
+        public static string GetUserAgent(HttpListenerRequest request) => GetUserAgent(GetHeaders(request));
+
+#if NETFX || NETCORE
+
+        /// <summary>获取 HTTP 头。</summary>
+        public static StringPairs GetHeaders(HttpRequest request, bool lowerKey = false)
+        {
+            var sp = new StringPairs();
+            if (request != null && request.Headers != null)
+            {
+#if NETFX
+                foreach (var key in request.Headers.AllKeys)
+#else
+                foreach (var key in request.Headers.Keys)
+#endif
+                {
+                    try
+                    {
+                        var v = request.Headers[key];
+                        if (string.IsNullOrEmpty(v)) continue;
+                        var k = lowerKey ? key.ToLower() : key;
+                        sp.Add(k, v);
+                    }
+                    catch { }
+                }
+            }
+            return sp;
+        }
+
+        /// <summary>获取 X-Forwarded-For。</summary>
+        public static string GetForwardedIP(HttpRequest request) => GetForwardedIP(GetHeaders(request));
+
+        /// <summary>获取 User Agent。</summary>
+        public static string GetUserAgent(HttpRequest request) => GetUserAgent(GetHeaders(request));
+
+#endif
+
+        #endregion
+
+        #region Response - Redirect
+
+        /// <summary>将客户端重新定向到新 URL。</summary>
+        /// <remarks>响应 302 状态。</remarks>
+        public static void Redirect(HttpListenerResponse response, string url)
+        {
+            if (response == null) return;
+            try { response.Redirect(url); } catch { }
+        }
+
+#if NETFX
+
+        /// <summary>将客户端重新定向到新 URL。</summary>
+        /// <remarks>响应 302 状态。</remarks>
+        public static void Redirect(HttpResponse response, string url)
+        {
+            if (response == null) return;
+            try { response.Redirect(url, true); } catch { }
+        }
+
+#endif
+
+#if NETCORE
+
+        /// <summary>将客户端重新定向到新 URL。</summary>
+        /// <remarks>默认响应 302 状态。可指定 permanent = true 以响应 301 状态。</remarks>
+        public static void Redirect(HttpResponse response, string url, bool permanent = false)
+        {
+            if (response == null) return;
+            try { response.Redirect(url, permanent); } catch { }
+        }
+
+#endif
+
+        #endregion
+
+        #region Response - Stop
+
+        /// <summary>停止并关闭响应流。可指定向发送缓冲区的数据。</summary>
+        public static void Stop(HttpListenerResponse response, bool flush = true)
+        {
+            if (response == null) return;
+            try { if (flush) response.OutputStream.Flush(); } catch { }
+            try { response.Close(); } catch { }
+        }
+
+#if NETFX || NETCORE
+
+        /// <summary>停止并关闭响应流。可指定向发送缓冲区的数据。</summary>
+        public static void Stop(HttpResponse response, bool flush = true)
+        {
+            if (response == null) return;
+#if NETFX
+            try { if (flush) response.Flush(); } catch { }
+            try { response.Close(); } catch { }
+            // try { response.End(); } catch { }
+#endif
+        }
+
+#endif
+
+        #endregion
+
+        #region Response - Headers
+
+        /// <summary>从 Response 头中移除 Server 和 X-Powered-By 属性。</summary>
+        public static void RemoveServer(HttpListenerResponse response)
+        {
+            if (response == null) return;
+            var keys = new List<string>(response.Headers.AllKeys);
+            if (keys.Contains("Server")) response.Headers.Remove("Server");
+            if (keys.Contains("X-Powered-By")) response.Headers.Remove("X-Powered-By");
+        }
+
+        /// <summary>添加 Header 属性，返回错误信息。</summary>
+        public static string AddHeader(HttpListenerResponse response, string name, string value)
+        {
+            if (response == null || string.IsNullOrEmpty(name) || string.IsNullOrEmpty(value)) return "参数无效。";
+            try
+            {
+                response.AddHeader(name, value);
+                return null;
+            }
+            catch (Exception ex) { return ex.Message; }
+        }
+
+        /// <summary>添加多个 Headers 属性。</summary>
+        public static void AddHeaders(HttpListenerResponse response, StringPairs headers)
+        {
+            if (response == null || headers == null) return;
+            foreach (var key in headers.GetAllKeys())
+            {
+                var values = headers.GetValues(key);
+                foreach (var value in values) AddHeader(response, key, value);
+            }
+        }
+
+#if NETFX || NETCORE
+
+        /// <summary>从 Response 头中移除 Server 和 X-Powered-By 属性。</summary>
         public static void RemoveServer(HttpResponse response)
         {
             if (response == null) return;
-
 #if NETFX
             var keys = new List<string>(response.Headers.AllKeys);
 #else
             var keys = new List<string>(response.Headers.Keys);
 #endif
-
             if (keys.Contains("Server")) response.Headers.Remove("Server");
             if (keys.Contains("X-Powered-By")) response.Headers.Remove("X-Powered-By");
         }
 
+        /// <summary>添加 Header 属性，返回错误信息。</summary>
+        public static string AddHeader(HttpResponse response, string name, string value)
+        {
+            if (response == null || string.IsNullOrEmpty(name) || string.IsNullOrEmpty(value)) return "参数无效。";
+            try
+            {
+#if NET20
+                response.AddHeader(name, value);
+#else
+                response.Headers.Add(name, value);
+#endif
+                return null;
+            }
+            catch (Exception ex) { return ex.Message; }
+        }
+
+        /// <summary>添加多个 Headers 属性。</summary>
+        public static void AddHeaders(HttpResponse response, StringPairs headers)
+        {
+            if (response == null || headers == null) return;
+            foreach (var key in headers.GetAllKeys())
+            {
+                var values = headers.GetValues(key);
+                foreach (var value in values) AddHeader(response, key, value);
+            }
+        }
+
+#endif
+
         #endregion
 
-        #region api
+        #region Response - Cache Control
 
-        /// <summary>获取 URL 查询段，不存在的段为 NULL 值。可要求解码。</summary>
-        public static string GetSegmentalUrl(ApiRequest request, int index = 3, bool decode = false)
+        /// <summary>设置缓存时间，单位为秒，最大为 2592000 秒（30 天）。</summary>
+        public static void SetCacheControl(HttpListenerResponse response, int seconds = 0)
         {
-            return request == null ? null : GetSegmental(request.Url, index, decode);
+            if (response == null) return;
+            var s = seconds;
+            if (s < 0) s = 0;
+            if (s > 2592000) s = 2592000;
+            if (s > 0)
+            {
+                AddHeader(response, "Cache-Control", $"public, max-age={s}, s-maxage={s}");
+            }
+            else
+            {
+                AddHeader(response, "Cache-Control", "no-cache, no-store, must-revalidate");
+                AddHeader(response, "Pragma", "no-cache");
+            }
         }
 
-        /// <summary>获取参数。</summary>
-        public static string GetParameter(List<KeyValuePair<string, string>> parameters, params string[] names)
+#if NETFX || NETCORE
+
+        /// <summary>设置缓存时间，单位为秒，最大为 2592000 秒（30 天）。</summary>
+        public static void SetCacheControl(HttpResponse response, int seconds = 0)
         {
-            if (parameters == null || parameters.Count < 1) return null;
-            if (names == null || names.Length < 1) return null;
-
-            var lowerNames = new List<string>();
-            foreach (var name in names)
+            if (response == null) return;
+            var s = seconds;
+            if (s < 0) s = 0;
+            if (s > 2592000) s = 2592000;
+#if NETFX
+            if (s > 0)
             {
-                var lower = TextUtility.ToLower(name);
-                if (string.IsNullOrEmpty(lower)) continue;
-                lowerNames.Add(lower);
+                response.CacheControl = "public";
+                response.Cache.SetCacheability(HttpCacheability.Public);
+                response.Cache.SetMaxAge(TimeSpan.FromSeconds(seconds));
+                response.Cache.SetProxyMaxAge(TimeSpan.FromSeconds(seconds));
+                response.Cache.SetRevalidation(HttpCacheRevalidation.AllCaches);
             }
-
-            foreach (var parameter in parameters)
+            else
             {
-                var lowerKey = TextUtility.ToLower(parameter.Key);
-                if (lowerNames.Contains(lowerKey))
-                {
-                    var value = parameter.Value;
-                    if (!string.IsNullOrEmpty(value)) return value;
-                }
+                var minutes = s < 60 ? 0 : (s / 60);
+                response.CacheControl = "no-cache";
+                response.Cache.SetCacheability(HttpCacheability.NoCache);
+                response.Cache.SetNoStore();
+                AddHeader(response, "Pragma", "no-cache");
             }
-            return null;
+#else
+            if (s > 0)
+            {
+                AddHeader(response, "Cache-Control", $"public, max-age={s}, s-maxage={s}");
+            }
+            else
+            {
+                AddHeader(response, "Cache-Control", "no-cache, no-store, must-revalidate");
+                AddHeader(response, "Pragma", "no-cache");
+            }
+#endif
         }
 
-        /// <summary>获取参数，指定可能的参数名，从 URL 中获取参数时将解码。</summary>
-        public static string GetParameter(ApiRequest request, params string[] names)
-        {
-            if (request == null) return null;
-            if (names == null || names.Length < 1) return null;
-
-            var sameNames = new List<string>();
-            var lowerNames = new List<string>();
-            foreach (var name in names)
-            {
-                if (string.IsNullOrEmpty(name)) continue;
-                if (!sameNames.Contains(name)) sameNames.Add(name);
-
-                var lower = TextUtility.ToLower(name);
-                if (string.IsNullOrEmpty(lower)) continue;
-                if (!lowerNames.Contains(lower)) lowerNames.Add(lower);
-            }
-
-            // POST 优先。
-            var data = request.Data;
-            if (data != null && data.IsObject)
-            {
-                var properties = data.GetProperties();
-                if (properties != null)
-                {
-                    // Json 区分大小写，先全字匹配。
-                    foreach (var property in properties)
-                    {
-                        if (!property.IsProperty) continue;
-                        if (sameNames.Contains(property.Name) && property.Value != null)
-                        {
-                            var value = property.Value;
-                            if (value == null) continue;
-                            var text = value.ToString();
-                            if (!string.IsNullOrEmpty(text)) return text;
-                        }
-                    }
-
-                    // 以小写模糊匹配。
-                    foreach (var property in properties)
-                    {
-                        if (!property.IsProperty) continue;
-                        var lowerName = TextUtility.ToLower(property.Name);
-                        if (lowerNames.Contains(lowerName) && property.Value != null)
-                        {
-                            var value = property.Value;
-                            if (value == null) continue;
-                            var text = value.ToString();
-                            if (!string.IsNullOrEmpty(text)) return text;
-                        }
-                    }
-                }
-            }
-
-            // 从已解析的 Parameters 中搜索。
-            if (request.Parameters != null)
-            {
-                var value = GetParameter(request.Parameters);
-                if (!string.IsNullOrEmpty(value)) return value;
-            }
-
-            // GET 参数。
-            if (request.Parameters != null)
-            {
-                // 全字匹配。
-                foreach (var kvp in request.Parameters)
-                {
-                    if (string.IsNullOrEmpty(kvp.Key) || string.IsNullOrEmpty(kvp.Value)) continue;
-                    if (sameNames.Contains(kvp.Key)) return kvp.Value;
-                }
-
-                // 以小写模糊匹配。
-                foreach (var kvp in request.Parameters)
-                {
-                    var lowerKey = TextUtility.ToLower(kvp.Key);
-                    if (string.IsNullOrEmpty(lowerKey) || string.IsNullOrEmpty(kvp.Value)) continue;
-                    if (lowerNames.Contains(lowerKey)) return kvp.Value;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>转移 WebAPI 请求到其它服务器、应用或功能。</summary>
-        public static string Transfer(ApiController controller, string url, string application = null, string function = null)
-        {
-            if (controller == null || controller.Request == null || controller.Response == null) return "ApiControllser 无效。";
-            if (url.IsEmpty()) return "ApiControllser 无效。";
-
-            var s = Json.NewObject();
-            s.SetProperty("random", TextUtility.NewGuid());
-            s.SetProperty("application", application.IsEmpty() ? controller.Request.Application : application);
-            s.SetProperty("function", function.IsEmpty() ? controller.Request.Function : function);
-            s.SetProperty("data", controller.Request.Data);
-            s.SetProperty("session", controller.Request.Session);
-            s.SetProperty("ticket", controller.Request.Ticket);
-            s.SetProperty("page", controller.Request.Page);
-
-            var c = Network.HttpClient.SimplePost(url, s.ToString().GetBytes());
-            var r = Json.Parse(c.Response.Data.GetString());
-
-            if (r == null || !r.Available)
-            {
-                controller.Response.Error("请求失败。");
-                return "请求失败。";
-            }
-
-            if (r["status"] != "ok")
-            {
-                controller.Response.Error(r["message"]);
-                return r["message"];
-            }
-
-            controller.Response.Data.Reset(r.GetProperty("data"));
-            return null;
-        }
+#endif
 
         #endregion
-        
+
         #region Cookies
+
+        // https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie
+        // https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Headers/Set-Cookie
+
+        // <cookie-name> 可以是除了控制字符 (CTLs)、空格 (spaces) 或制表符 (tab)之外的任何 US-ASCII 字符。
+        // 同时不能包含以下分隔字符： ( ) < > @ , ; : \ " /  [ ] ? = { }.
+
+        // <cookie-value> 是可选的，如果存在的话，那么需要包含在双引号里面。
+        // 支持除了控制字符（CTLs）、空格（whitespace）、双引号（double quotes）、逗号（comma）、分号（semicolon）以及反斜线（backslash）之外的任意 US-ASCII 字符。
+
+        // 关于编码：许多应用会对 cookie 值按照URL编码（URL encoding）规则进行编码，但是按照 RFC 规范，这不是必须的。
+        // 不过满足规范中对于 <cookie-value> 所允许使用的字符的要求是有用的。
+
+        /// <summary>获取 Cookies。</summary>
+        public static StringPairs GetCookies(HttpListenerRequest request)
+        {
+            var sp = new StringPairs();
+            if (request != null && request.Cookies != null)
+            {
+                for (var i = 0; i < request.Cookies.Count; i++)
+                {
+                    try
+                    {
+                        var cookie = request.Cookies[i];
+                        var key = cookie.Name;
+                        var value = cookie.Value ?? "";
+                        sp.Add(new KeyValuePair<string, string>(key, value));
+                    }
+                    catch { }
+                }
+            }
+            return sp;
+        }
+
+        /// <summary>设置响应的 Cookies。</summary>
+        public static string SetCookies(HttpListenerResponse response, IEnumerable<KeyValuePair<string, string>> cookies)
+        {
+            // experimentation_subject_id
+            if (cookies == null) return "参数 Response 无效。";
+            foreach (var kvp in cookies)
+            {
+                var error = SetCookie(response, kvp.Key, kvp.Value);
+                if (error.NotEmpty()) return error;
+            }
+            return null;
+        }
+
+        /// <summary>设置响应的 Cookie。</summary>
+        public static string SetCookie(HttpListenerResponse response, string key, string value)
+        {
+            if (response == null) return null;
+            var k = key.SafeTrim();
+            var v = value.SafeTrim();
+            if (k.IsEmpty()) return "参数 Key 无效。";
+
+            try
+            {
+                var cookie = new Cookie(k, v);
+                var now = DateTime.Now;
+                cookie.Expires = v.IsEmpty() ? now.AddDays(-1) : now.AddYears(1);
+                response.SetCookie(cookie);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
+        }
+
+#if NETFX || NETCORE
 
         /// <summary>获取 Cookies。</summary>
         public static StringPairs GetCookies(HttpRequest request)
@@ -664,10 +1160,8 @@ namespace Apewer.Web
         {
             // experimentation_subject_id
             if (cookies == null) return "参数 Response 无效。";
-            var count = 0;
             foreach (var kvp in cookies)
             {
-                count++;
                 var error = SetCookie(response, kvp.Key, kvp.Value);
                 if (error.NotEmpty()) return error;
             }
@@ -703,9 +1197,9 @@ namespace Apewer.Web
             }
         }
 
-        #endregion
-
 #endif
+
+        #endregion
 
     }
 

@@ -74,25 +74,25 @@ namespace Apewer.Surface
         /// <summary>
         /// 
         /// </summary>
-        /// <param name="argColor"></param>
-        /// <param name="argTitleHeight"></param>
-        /// <param name="argBorder"></param>
-        public void PaintWall(Color argColor, int argTitleHeight, bool argBorder = true)
+        /// <param name="color"></param>
+        /// <param name="titleHeight"></param>
+        /// <param name="border"></param>
+        public void PaintWall(Color color, int titleHeight, bool border = true)
         {
-            var vbitmap = new Bitmap(Width, Height);
-            var vgraphic = Graphics.FromImage(vbitmap);
-            var vbrush = new SolidBrush(argColor);
-            var vpen = new Pen(argColor);
+            var bitmap = new Bitmap(Width, Height);
+            var graphic = Graphics.FromImage(bitmap);
+            var brush = new SolidBrush(color);
+            var pen = new Pen(color);
 
-            vgraphic.FillRectangle(vbrush, 0, 0, Width, argTitleHeight);
-            if (argBorder) vgraphic.DrawRectangle(vpen, 0, 0, Width - 1, Height - 1);
+            graphic.FillRectangle(brush, 0, 0, Width, titleHeight);
+            if (border) graphic.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
 
-            vpen.Dispose();
-            vbrush.Dispose();
-            vgraphic.Dispose();
+            pen.Dispose();
+            brush.Dispose();
+            graphic.Dispose();
 
             if (BackgroundImage != null) BackgroundImage.Dispose();
-            BackgroundImage = vbitmap;
+            BackgroundImage = bitmap;
         }
 
         #endregion

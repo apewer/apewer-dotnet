@@ -89,63 +89,43 @@ namespace Apewer.Surface
         }
 
         /// <summary></summary>
-        public void Beautify(int argRowIndex)
+        public void Beautify(int rowIndex)
         {
             this.ColumnHeadersHeight = 30;
-            if (argRowIndex >= 0)
+            if (rowIndex >= 0)
             {
-                if (argRowIndex < this.Rows.Count)
+                if (rowIndex < this.Rows.Count)
                 {
-                    this.Rows[argRowIndex].Height = 30;
+                    this.Rows[rowIndex].Height = 30;
                 }
             }
         }
 
         /// <summary>设置指定单元格的文本颜色。</summary>
-        /// <param name="argRow">行。</param>
-        /// <param name="argColumn">列。</param>
-        /// <param name="argColor">文本颜色。</param>
-        public void SetCellColor(int argRow, string argColumn, Color argColor)
+        /// <param name="row">行。</param>
+        /// <param name="column">列。</param>
+        /// <param name="color">文本颜色。</param>
+        public void SetCellColor(int row, string column, Color color)
         {
             try
             {
-                Rows[argRow].Cells[argColumn].Style.ForeColor = argColor;
-                Rows[argRow].Cells[argColumn].Style.SelectionForeColor = argColor;
+                Rows[row].Cells[column].Style.ForeColor = color;
+                Rows[row].Cells[column].Style.SelectionForeColor = color;
             }
             catch { }
         }
 
         /// <summary>设置指定单元格的文本颜色为红色。</summary>
-        /// <param name="argRow">行。</param>
-        /// <param name="argColumn">列。</param>
-        public void SetCellRed(int argRow, string argColumn)
-        {
-            SetCellColor(argRow, argColumn, FormsUtility.Red);
-        }
+        public void SetCellRed(int row, string column) => SetCellColor(row, column, FormsUtility.Red);
 
         /// <summary>设置指定单元格的文本颜色为绿色。</summary>
-        /// <param name="argRow">行。</param>
-        /// <param name="argColumn">列。</param>
-        public void SetCellGreen(int argRow, string argColumn)
-        {
-            SetCellColor(argRow, argColumn, FormsUtility.Green);
-        }
+        public void SetCellGreen(int row, string column) => SetCellColor(row, column, FormsUtility.Green);
 
         /// <summary>设置指定单元格的文本颜色为蓝色。</summary>
-        /// <param name="argRow">行。</param>
-        /// <param name="argColumn">列。</param>
-        public void SetCellBlue(int argRow, string argColumn)
-        {
-            SetCellColor(argRow, argColumn, FormsUtility.Blue);
-        }
+        public void SetCellBlue(int row, string column) => SetCellColor(row, column, FormsUtility.Blue);
 
         /// <summary>设置指定单元格的文本颜色为黑色。</summary>
-        /// <param name="argRow">行。</param>
-        /// <param name="argColumn">列。</param>
-        public void SetCellBlack(int argRow, string argColumn)
-        {
-            SetCellColor(argRow, argColumn, Color.Black);
-        }
+        public void SetCellBlack(int row, string column) => SetCellColor(row, column, Color.Black);
 
     }
 }

@@ -94,7 +94,7 @@ namespace Apewer.Network
             {
                 _background = value;
                 try { if (_listener != null) _listener.IsBackground = value; }
-                catch (Exception argex) { RaiseExcepted(argex); }
+                catch (Exception ex) { RaiseExcepted(ex); }
             }
         }
 
@@ -199,7 +199,7 @@ namespace Apewer.Network
             get
             {
                 try { if (_socket != null) return _socket.Connected; }
-                catch (Exception argex) { RaiseExcepted(argex); }
+                catch (Exception ex) { RaiseExcepted(ex); }
                 return false;
             }
         }
@@ -233,14 +233,14 @@ namespace Apewer.Network
                         }
                     }
                 }
-                catch (SocketException argEx)
+                catch (SocketException ex)
                 {
-                    if (argEx.ErrorCode != 10060) RaiseExcepted(argEx);
-                    if (argEx.ErrorCode == 10054) break;
+                    if (ex.ErrorCode != 10060) RaiseExcepted(ex);
+                    if (ex.ErrorCode == 10054) break;
                 }
-                catch (Exception argEx)
+                catch (Exception ex)
                 {
-                    RaiseExcepted(argEx);
+                    RaiseExcepted(ex);
                     // break;
                 }
             }
@@ -294,9 +294,9 @@ namespace Apewer.Network
                     return;
                 }
             }
-            catch (Exception argEx)
+            catch (Exception ex)
             {
-                RaiseExcepted(argEx);
+                RaiseExcepted(ex);
             }
 
             while ((!_break) && (_socket != null))
@@ -312,9 +312,9 @@ namespace Apewer.Network
                             _socket.Send(vb);
                             RaiseSent(vb);
                         }
-                        catch (Exception argEx)
+                        catch (Exception ex)
                         {
-                            RaiseExcepted(argEx);
+                            RaiseExcepted(ex);
                         }
                     }
                     else
@@ -334,8 +334,8 @@ namespace Apewer.Network
                     _socket.Disconnect(false);
                     _socket.Close();
                 }
-                catch (SocketException argEx) { RaiseExcepted(argEx); }
-                catch (Exception argEx) { RaiseExcepted(argEx); }
+                catch (SocketException ex) { RaiseExcepted(ex); }
+                catch (Exception ex) { RaiseExcepted(ex); }
                 _socket = null;
             }
         }

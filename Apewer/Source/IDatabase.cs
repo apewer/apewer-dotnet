@@ -10,6 +10,9 @@ namespace Apewer.Source
     public interface IDatabase : IDisposable
     {
 
+        /// <summary>获取或设置日志记录器。</summary>
+        Logger Logger { get; set; }
+
         /// <summary>数据库当前在线，表示连接可用。</summary>
         bool Online { get; }
 

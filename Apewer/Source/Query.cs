@@ -615,13 +615,13 @@ namespace Apewer.Source
         /// <summary></summary>
         internal static DateTime DateTime(IQuery query, int row, string column)
         {
-            if (query == null) return DateTimeUtility.Origin;
+            if (query == null) return ClockUtility.Origin;
             var value = query.Value(row, column);
-            if (value == null) return DateTimeUtility.Origin;
+            if (value == null) return ClockUtility.Origin;
             if (value is DateTime) return (DateTime)value;
             DateTime result;
             var parsed = System.DateTime.TryParse(value.ToString(), out result);
-            return parsed ? result : DateTimeUtility.Origin;
+            return parsed ? result : ClockUtility.Origin;
         }
 
         #endregion

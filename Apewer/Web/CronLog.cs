@@ -28,7 +28,7 @@ namespace Apewer.Web
         /// <summary>调用 Log 处理程序。</summary>
         public static void Invoke(Action<string> action, params object[] content)
         {
-            KernelUtility.InBackground(() =>
+            RuntimeUtility.InBackground(() =>
             {
                 var text = Merge(content);
                 lock (Locker)
@@ -44,12 +44,7 @@ namespace Apewer.Web
         }
 
         /// <summary>向控制台写入文本的 Log 处理程序。</summary>
-        public static void Console(string text)
-        {
-            if (string.IsNullOrEmpty(text)) return;
-            var withTime = TextUtility.Merge(DateTime.Now.ToLucid(), "  ", text);
-            System.Console.WriteLine(withTime);
-        }
+        public static void Console(string text) => Logger.Console.Text(nameof (CronLog), text);
 
     }
 

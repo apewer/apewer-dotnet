@@ -1,9 +1,13 @@
 ﻿using Apewer.Internals;
+using Apewer.Models;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Threading;
+
+using cc = System.ConsoleColor;
 
 namespace Apewer
 {
@@ -17,17 +21,32 @@ namespace Apewer
         private bool _enabled = true;
         private Func<string, bool> _preoutput = null;
 
+        private bool _useconsole = true;
+        private bool _usefile = false;
+        private bool _uselock = false;
+
         /// <summary>已启用。</summary>
         public virtual bool Enabled { get; set; }
 
+        /// <summary>在后台线程处理日志。默认值：FALSE。</summary>
+        internal virtual bool Background { get; set; } = false;
+
+        /// <summary>捕获并丢弃事件中的异常。默认值：FALSE。</summary>
+        public virtual bool Catch { get; set; } = false;
+
         /// <summary>使用控制台输出。默认值：TRUE。</summary>
-        public virtual bool UseConsole { get; set; } = true;
+        public virtual bool UseConsole
+        {
+            get { return _useconsole; }
+            set { if (!_uselock) _useconsole = value; }
+        }
 
         /// <summary>使用日志文件。默认值：FALSE。</summary>
-        public virtual bool UseFile { get; set; } = false;
-
-        /// <summary>输出前的检查，返回值将确认输出。</summary>
-        public virtual Func<string, bool> PreOutput { get; set; }
+        public virtual bool UseFile
+        {
+            get { return _usefile; }
+            set { if (!_uselock) _usefile = value; }
+        }
 
         /// <summary>异常。设置处理方法以替代 UseConsole 和 UseFile。</summary>
         public virtual Event<Exception> OnException { get; set; }
@@ -38,145 +57,220 @@ namespace Apewer
         /// <summary>注意。设置处理方法以替代 UseConsole 和 UseFile。</summary>
         public virtual Event<string> OnWarning { get; set; }
 
+        /// <summary>注意。设置处理方法以替代 UseConsole 和 UseFile。</summary>
+        public virtual Event<string> OnInfo { get; set; }
+
         /// <summary>文本。设置处理方法以替代 UseConsole 和 UseFile。</summary>
         public virtual Event<string> OnText { get; set; }
 
         /// <summary>调试。设置处理方法以替代 UseConsole 和 UseFile。</summary>
         public virtual Event<string> OnDebug { get; set; }
 
-        private void Call<T>(string text, Event<T> defined, Action<string> action)
+        private void Invoke(Action action)
         {
-            var pre = PreOutput;
-            if (pre != null)
+            if (Background)
             {
-                var @continue = PreOutput(text);
-                if (!@continue) return;
+                RuntimeUtility.InBackground(action);
+                return;
             }
-            if (defined == null)
-            {
-                if (UseConsole) ToConsole(text);
-                if (UseFile) ToFile(text);
-            }
-            else
-            {
-                try
-                {
-                    action(text);
-                }
-                catch { }
-            }
+            action.Invoke();
         }
 
         /// <summary>记录异常。</summary>
-        public virtual void Exception(object sender, Exception exception)
+        public virtual void Exception(object sender, Exception exception) => Invoke(() =>
         {
-            string text;
+            if (OnException != null)
+            {
+                OnException(sender, exception);
+                return;
+            }
+
+            var item = new LogItem();
+            item.Tag = "EXCEPTION";
+            item.Color = ConsoleColor.DarkMagenta;
+            item.Sender = sender;
+
+            item.Exception = exception;
             if (exception == null)
             {
-                text = "无效异常。";
+                item.Content = "无效异常。";
             }
             else
             {
-                try { text = TextUtility.Join(" | ", exception.GetType().FullName, exception.Message); }
-                catch { text = "获取异常时再次引发了异常。"; }
+                var type = exception.GetType().FullName;
+                try
+                {
+                    item.Content = MergeContent(type, exception.Message);
+                }
+                catch
+                {
+                    item.Content = $"获取异常 {type} 的消息时再次引发了异常。";
+                }
             }
-            Call(MergeText(true, "EXCEPTION", text), OnException, (t) => OnException(sender, exception));
-        }
+
+            if (UseConsole) ToConsole(item);
+            if (UseFile) ToFile(item);
+        });
+
+        private void Colorful(object sender, string tag, Nullable<ConsoleColor> color, object[] content, Event<string> defined) => Invoke(() =>
+        {
+            if (defined != null)
+            {
+                defined.Invoke(sender, MergeContent(content));
+                return;
+            }
+
+            var item = new LogItem();
+            item.Sender = sender;
+            item.Tag = tag;
+            if (color != null) item.Color = color.Value;
+            item.Content = MergeContent(content);
+
+            if (UseConsole) ToConsole(item);
+            if (UseFile) ToFile(item);
+        });
 
         /// <summary>记录错误。多个 Content 参数将以“ | ”分隔。</summary>
-        public virtual void Error(object sender, params object[] content)
-        {
-            Call(MergeText(true, "ERROR", content), OnError, (t) => OnError(sender, t));
-        }
+        public virtual void Error(object sender, params object[] content) => Colorful(sender, "Error", cc.DarkRed, content, OnError);
 
         /// <summary>记录警告。多个 Content 参数将以“ | ”分隔。</summary>
-        public virtual void Warning(object sender, params object[] content)
-        {
-            Call(MergeText(true, "WARNING", content), OnWarning, (t) => OnWarning(sender, t));
-        }
+        public virtual void Warning(object sender, params object[] content) => Colorful(sender, "Warning", cc.DarkYellow, content, OnWarning);
+
+        /// <summary>记录警告。多个 Content 参数将以“ | ”分隔。</summary>
+        public virtual void Info(object sender, params object[] content) => Colorful(sender, "Info", cc.DarkBlue, content, OnInfo);
 
         /// <summary>记录文本。多个 Content 参数将以“ | ”分隔。</summary>
-        public virtual void Text(object sender, params object[] content)
-        {
-            Call(MergeText(true, "TEXT", content), OnText, (t) => OnText(sender, t));
-        }
+        public virtual void Text(object sender, params object[] content) => Colorful(sender, "Text", null, content, OnText);
 
         /// <summary>记录调试。多个 Content 参数将以“ | ”分隔。</summary>
-        public virtual void Debug(object sender, params object[] content)
+        [Conditional("DEBUG")]
+        public virtual void Debug(object sender, params object[] content) => Colorful(sender, "Debug", null, content, OnDebug);
+
+        /// <summary>创建新实例。</summary>
+        public Logger() { }
+
+        internal Logger(bool useConsole, bool useFile, bool enabled)
         {
-            Call(MergeText(true, "DEBUG", content), OnDebug, (t) => OnDebug(sender, t));
+            _useconsole = useConsole;
+            _usefile = useFile;
+            _uselock = true;
+            _enabled = enabled;
         }
-
-        #region 默认实列。
-
-        private static Logger _default = new Logger();
-
-        /// <summary>默认的日志记录程序，将信息写入控制台。</summary>
-        public static Logger Default { get => _default; }
-
-        #endregion
 
         #region 输出。
 
-        private static object FileLocker = new object();
-        private static object ConsoleLocker = new object();
+        internal static object FileLocker = new object();
+        internal static object ConsoleLocker = new object();
 
-        private static string MergeText(bool withClock, string tag, params object[] content)
+        private static string MergeContent(params object[] content) => TextUtility.Join(" | ", content);
+
+        private static string FormatSender(object sender)
+        {
+            if (sender == null) return null;
+            if (sender is string) return sender as string;
+            if (sender is Type) return ((Type)sender).FullName;
+
+            var type = sender.GetType();
+            var name = type.FullName;
+            return name;
+        }
+
+        // 向控制台输出。
+        private static void ToConsole(LogItem item)
+        {
+            var hasTag = !string.IsNullOrEmpty(item.Tag);
+            var sender = FormatSender(item.Sender);
+            var colorful = item.Color != null;
+            lock (ConsoleLocker)
+            {
+                if (!colorful)
+                {
+                    System.Console.WriteLine(ToText(item));
+                    return;
+                }
+
+                System.Console.ResetColor();
+
+                System.Console.ForegroundColor = ConsoleColor.DarkGray;
+                System.Console.Write(item.Clock);
+
+                System.Console.ResetColor();
+
+                if (hasTag)
+                {
+                    System.Console.Write("  ");
+                    if (item.Color != null)
+                    {
+                        System.Console.BackgroundColor = item.Color.Value;
+                        System.Console.ForegroundColor = ConsoleColor.White;
+                    }
+                    System.Console.Write(" ");
+                    System.Console.Write(item.Tag);
+                    System.Console.Write(" ");
+                }
+
+                System.Console.ResetColor();
+
+                if (!string.IsNullOrEmpty(sender))
+                {
+                    System.Console.Write("  <");
+                    System.Console.Write(sender);
+                    System.Console.Write(">");
+                }
+
+                if (!string.IsNullOrEmpty(item.Content))
+                {
+                    System.Console.Write("  ");
+                    System.Console.Write(item.Content);
+                }
+
+                System.Console.WriteLine();
+            }
+        }
+
+        private static string ToText(LogItem item)
         {
             var sb = new StringBuilder();
-            if (withClock)
+            var sender = FormatSender(item.Sender);
+            sb.Append(item.Clock);
+            if (!string.IsNullOrEmpty(item.Tag))
             {
-                sb.Append(DateTimeUtility.NowLucid);
-                sb.Append("  ");
+                sb.Append("  [");
+                sb.Append(item.Tag);
+                sb.Append("]");
             }
-            if (!string.IsNullOrEmpty(tag))
+            if (!string.IsNullOrEmpty(sender))
             {
-                sb.Append(DateTimeUtility.NowLucid);
-                sb.Append(tag);
-                sb.Append("  ");
+                sb.Append("  <");
+                sb.Append(sender);
+                sb.Append(">");
             }
-            sb.Append(TextUtility.Join(" | ", content));
-            sb.Append("\r\n");
+            if (!string.IsNullOrEmpty(item.Content))
+            {
+                sb.Append("  ");
+                sb.Append(item.Content);
+            }
             return sb.ToString();
         }
 
-        /// <summary>向控制台输出文本。</summary>
-        public static void ToConsole(string text)
+        // 向日志文件输出文本，文件名按日期自动生成。
+        private static string ToFile(string plain)
         {
-            lock (ConsoleLocker)
-            {
-                if (string.IsNullOrEmpty(text)) Console.WriteLine();
-                else Console.WriteLine(text);
-            }
-        }
-
-        /// <summary>向日志文件输出文本，文件名按日期自动生成。输出失败时返回错误信息。</summary>
-        public static string ToFile(string text) => ToFile(text, false);
-
-        /// <summary>向日志文件输出文本，文件名按日期自动生成。输出失败时返回错误信息。</summary>
-        public static string ToFile(string text, bool withConsole)
-        {
-            if (withConsole) ToConsole(text);
+            var text2 = TextUtility.Trim(plain) + "\r\n";
             lock (FileLocker)
             {
                 var path = GetFileDir();
-                if (string.IsNullOrEmpty(path))
-                {
-                    var msg = "写入日志文件失败：无法获取日志文件路径。";
-                    if (withConsole) ToConsole(msg);
-                    return msg;
-                }
+                if (string.IsNullOrEmpty(path)) return "写入日志文件失败：无法获取日志文件路径。";
 
-                var bytes = TextUtility.ToBinary(TextUtility.Merge(text, "\r\n"));
-                if (!StorageUtility.AppendFile(path, bytes))
-                {
-                    var msg = "写入日志文件失败。";
-                    if (withConsole) ToConsole(msg);
-                    return msg;
-                }
+                var bytes = TextUtility.ToBinary(TextUtility.Merge(plain, "\r\n"));
+                if (!StorageUtility.AppendFile(path, bytes)) return "写入日志文件失败。";
             }
             return null;
+
         }
+
+        // 向日志文件输出文本，文件名按日期自动生成。
+        private static string ToFile(LogItem item) => ToFile(ToText(item));
 
         /// <summary>获取日志文件路径发生错误时返回 NULL 值。</summary>
         /// <remarks>d:\app\log\2020-02-02.log</remarks>
@@ -184,7 +278,7 @@ namespace Apewer
         public static string GetFileDir()
         {
             // 找到 App_Data 目录。
-            var appDir = KernelUtility.ApplicationPath;
+            var appDir = RuntimeUtility.ApplicationPath;
             var dataDir = Path.Combine(appDir, "app_data");
             if (StorageUtility.DirectoryExists(dataDir)) appDir = dataDir;
 
@@ -195,27 +289,78 @@ namespace Apewer
             // 文件不存在时创建新文件，无法创建时返回。
             var date = DateTime.Now.ToLucid(true, false, false, false);
             var filePath = Path.Combine(logDir, date + ".log");
-            StorageUtility.CreateFile(filePath, 0, false);
-            if (!StorageUtility.FileExists(filePath)) return null;
+            if (!StorageUtility.FileExists(filePath))
+            {
+                StorageUtility.WriteFile(filePath, TextUtility.Bom);
+                if (!StorageUtility.FileExists(filePath)) return null;
+            }
 
             // 返回 log 文件路径。
             return filePath;
         }
 
+        #endregion
+
+        #region 默认实列。
+
+        private static Logger _default = new Logger(true, false, true);
+        private static Logger _console = new Logger(true, false, true);
+        private static Logger _web = new Logger(true, false, true);
+
+#if DEBUG
+        internal static Logger _internals = new Logger(true, true, true);
+#else
+        internal static Logger _internals = new Logger(true, false, false);
+#endif
+
+        /// <summary>内部的日志记录程序。</summary>
+        public static Logger Internals { get => _internals; }
+
+        /// <summary>默认的日志记录程序。</summary>
+        public static Logger Default { get => _default; }
+
+        /// <summary>仅输出到控制台的日志记录程序。</summary>
+        public static Logger Console { get => _console; }
+
+        /// <summary>用于 Web 的日志记录程序。</summary>
+        public static Logger Web { get => _web; }
+
+#endregion
+
+#region 静态调用。
+
         /// <summary>使用 Logger.Default 写入日志，自动添加时间和日期，多个 Content 参数将以“ | ”分隔。</summary>
-        public static void Write(params object[] content)
+        public static void Write(params object[] content) => Default.Invoke(() =>
         {
             var console = Default.UseConsole;
             var file = Default.UseFile;
             if (console || file)
             {
-                var text = MergeText(true, null, content);
-                if (console) ToConsole(text);
-                if (file) ToFile(text);
-            }
-        }
+                var item = new LogItem();
+                item.Content = MergeContent(content);
 
-        #endregion
+                if (console) ToConsole(item);
+                if (file) ToFile(item);
+            }
+        });
+
+        /// <summary>使用 Logger.Default 写入日志，自动添加时间和日期，多个 Content 参数将以“ | ”分隔。</summary>
+        public static void Write<T>(params object[] content) => Default.Invoke(() =>
+        {
+            var console = Default.UseConsole;
+            var file = Default.UseFile;
+            if (console || file)
+            {
+                var item = new LogItem();
+                item.Sender = typeof(T).FullName;
+                item.Content = MergeContent(content);
+
+                if (console) ToConsole(item);
+                if (file) ToFile(item);
+            }
+        });
+
+#endregion
 
     }
 

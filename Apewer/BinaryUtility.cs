@@ -1,15 +1,13 @@
-﻿using System;
+﻿using Apewer.Internals;
+using Externals.Compression.Checksums;
+using Externals.Compression.Zip;
+using System;
 using System.Collections.Generic;
-using System.Text;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
-using System.Reflection;
 using System.Security.Cryptography;
-using Externals.Compression.Zip;
-using Externals.Compression.Checksums;
-using Apewer.Internals;
-using System.Diagnostics;
-// using System.Runtime.Remoting.Messaging;
+using System.Text;
 
 namespace Apewer
 {
@@ -19,9 +17,28 @@ namespace Apewer
     {
 
         /// <summary>空字节数组，每次获取都将创建新的引用。</summary>
-        public static byte[] EmptyBytes { get { return Constant.EmptyBytes; } }
+        public static byte[] EmptyBytes { get => new byte[0]; }
+
+        #region ASCII
+
+        /// <summary>CRLF。</summary>
+        public static byte[] CRLF { get => new byte[] { 13, 10 }; }
+
+        /// <summary>0x00 空字符。</summary>
+        public static byte[] NULL { get => new byte[] { 0x00 }; }
+
+        #endregion
 
         #region Bytes Array
+
+        /// <summary>克隆字节数组。当源为 NULL 时获取零元素字节数组。</summary>
+        public static byte[] Clone(byte[] bytes)
+        {
+            if (bytes == null || bytes.LongLength < 0L) return EmptyBytes;
+            var result = new byte[bytes.LongLength];
+            bytes.CopyTo(result, 0L);
+            return result;
+        }
 
         /// <summary>创建数组，元素值为零。</summary>
         public static byte[] ZeroArray(int length = 0)
@@ -35,61 +52,10 @@ namespace Apewer
         /// <summary>所有字节取反。</summary>
         public static byte[] Adverse(byte[] bytes)
         {
-            if (bytes == null || bytes.Length < 1) return Constant.EmptyBytes;
-            byte[] adverse = new byte[bytes.Length];
-            for (int i = 0; i < bytes.Length; i++) adverse[i] = Convert.ToByte(byte.MaxValue - bytes[i]);
+            if (bytes == null || bytes.LongLength < 1L) return EmptyBytes;
+            var adverse = new byte[bytes.LongLength];
+            for (var i = 0L; i < bytes.LongLength; i++) adverse[i] = Convert.ToByte(255 - bytes[i]);
             return adverse;
-        }
-
-        /// <summary>克隆字节数组。当源为 NULL 时，将获取零元素字节数组。</summary>
-        public static byte[] Clone(byte[] bytes)
-        {
-            if (bytes == null || bytes.LongLength < 0L) return Constant.EmptyBytes;
-            var result = new byte[bytes.LongLength];
-            bytes.CopyTo(result, 0L);
-            return result;
-        }
-
-        /// <summary>为文本数据添加 BOM 字节，若已存在则忽略。</summary>
-        public static byte[] AddTextBom(params byte[] text)
-        {
-            var bom = new byte[] { 0xEF, 0xBB, 0xBF };
-            if (text == null || text.LongLength < 1L) return bom;
-
-            if (text.LongLength >= 3L && text[0] == 0xEF && text[1] == 0xBB && text[2] == 0xBF)
-            {
-                // contains bom
-                var array = new byte[text.LongLength];
-                Array.Copy(text, 0L, array, 0L, text.LongLength);
-                return array;
-            }
-            else
-            {
-                // add bom
-                var array = new byte[text.LongLength + 3L];
-                Array.Copy(bom, 0L, array, 0L, 3L);
-                Array.Copy(text, 0L, array, 3L, text.LongLength);
-                return array;
-            }
-        }
-
-        /// <summary>去除文本数据的 BOM 字节，若不存在则忽略。</summary>
-        public static byte[] WipeTextBom(byte[] bytes)
-        {
-            if (bytes == null) return Constant.EmptyBytes;
-            var length = bytes.Length;
-            if (length >= 3)
-            {
-                if ((bytes[0] == 0xEF) && (bytes[1] == 0xBB) && (bytes[2] == 0xBF))
-                {
-                    var memory = new MemoryStream();
-                    memory.Write(bytes, 3, length - 3);
-                    var result = memory.ToArray();
-                    memory.Dispose();
-                    return result;
-                }
-            }
-            return bytes;
         }
 
         /// <summary>确定此字节数组实例的开头是否与指定的字节数组匹配。</summary>
@@ -113,25 +79,78 @@ namespace Apewer
         }
 
         /// <summary>确定此字节数组实例的结尾是否与指定的字节数组匹配。</summary>
-        public static bool EndsWith(byte[] bytes, params byte[] head)
+        public static bool EndsWith(byte[] bytes, params byte[] end)
         {
-            var data = bytes;
+            if (bytes == null) return false;
+            if (end == null) return false;
 
-            if (data == null) return false;
-            if (head == null) return false;
+            var dataLength = bytes.LongLength;
+            var endLength = end.LongLength;
+            if (dataLength < endLength) return false;
+            if (endLength < 1L) return true;
 
-            var datalength = data.LongLength;
-            var headlength = head.LongLength;
-            if (datalength < headlength) return false;
-            if (headlength < 1L) return true;
-
-            for (long i = 0; i < headlength; i++)
+            for (long i = 0; i < endLength; i++)
             {
-                var dataindex = datalength - i - 1;
-                var headindex = headlength - i - 1;
-                if (data[dataindex] != head[headindex]) return false;
+                var dataindex = dataLength - i - 1;
+                var headindex = endLength - i - 1;
+                if (bytes[dataindex] != end[headindex]) return false;
             }
             return true;
+        }
+
+        /// <summary>合并字节数组。</summary>
+        public static byte[] Merge(IEnumerable<byte[]> array)
+        {
+            if (array == null) return EmptyBytes;
+
+            var total = 0L;
+            foreach (var bytes in array)
+            {
+                if (bytes == null) continue;
+                total += bytes.LongLength;
+            }
+            var result = new byte[total];
+            var offset = 0L;
+            if (total > 0)
+            {
+                foreach (var bytes in array)
+                {
+                    if (bytes == null) continue;
+                    var length = bytes.LongLength;
+                    if (length < 1L) continue;
+                    Array.Copy(bytes, 0L, result, offset, length);
+                    offset += length;
+                }
+            }
+            return result;
+        }
+
+        /// <summary>合并字节数组。</summary>
+        public static byte[] Merge(params byte[][] array) => Merge(array as IEnumerable<byte[]>);
+
+        /// <summary>为字节数组增加字节。</summary>
+        public static byte[] Append(byte[] head, params byte[] bytes) => Merge(head, bytes);
+
+        /// <summary>为文本数据添加 BOM 字节，若已存在则忽略。</summary>
+        public static byte[] AddTextBom(params byte[] bytes)
+        {
+            var bom = new byte[] { 0xEF, 0xBB, 0xBF };
+            if (bytes == null || bytes.LongLength < 1L) return bom;
+
+            var hasBom = (bytes.Length >= 3) && (bytes[0] == 0xEF) && (bytes[1] == 0xBB) && (bytes[2] == 0xBF);
+            return hasBom ? Merge(bytes) : Merge(bom, bytes);
+        }
+
+        /// <summary>去除文本数据的 BOM 字节，若不存在则忽略。</summary>
+        public static byte[] WipeTextBom(byte[] bytes)
+        {
+            if (bytes == null) return EmptyBytes;
+            var hasBom = (bytes.Length >= 3) && (bytes[0] == 0xEF) && (bytes[1] == 0xBB) && (bytes[2] == 0xBF);
+            var offset = hasBom ? 3 : 0;
+            var length = bytes.Length - offset;
+            var wiped = new byte[length];
+            if (length > 0) Array.Copy(bytes, offset, wiped, 0, length);
+            return wiped;
         }
 
         #endregion
@@ -158,8 +177,8 @@ namespace Apewer
         /// <summary>将十六进制文本转换为字节数组。</summary>
         public static byte[] FromHex(string hex)
         {
-            if (string.IsNullOrEmpty(hex) || hex.Length < 2) return Constant.EmptyBytes;
-            if (hex.Length % 2 != 0) return Constant.EmptyBytes;
+            if (string.IsNullOrEmpty(hex) || hex.Length < 2) return EmptyBytes;
+            if (hex.Length % 2 != 0) return EmptyBytes;
 
             var lower = hex.ToLower().ToCharArray();
             var half = lower.Length / 2;
@@ -169,7 +188,7 @@ namespace Apewer
                 var offset = i * 2;
                 var h = Constant.HexCollection.IndexOf(lower[offset]);
                 var l = Constant.HexCollection.IndexOf(lower[offset + 1]);
-                if (h < 0 || l < 0) return Constant.EmptyBytes;
+                if (h < 0 || l < 0) return EmptyBytes;
                 bytes[i] = Convert.ToByte((h * 16) + l);
             }
 
@@ -199,9 +218,9 @@ namespace Apewer
         /// <summary>Base64 -> Byte[]</summary>
         public static byte[] FromBase64(string base64)
         {
-            if (string.IsNullOrEmpty(base64)) return Constant.EmptyBytes;
+            if (string.IsNullOrEmpty(base64)) return EmptyBytes;
             try { return Convert.FromBase64String(base64); }
-            catch { return Constant.EmptyBytes; }
+            catch { return EmptyBytes; }
         }
 
         /// <summary>转换字节数组为文本，默认使用 UTF-8 代码页。</summary>
@@ -215,9 +234,9 @@ namespace Apewer
         /// <summary>转换文本为字节数组，默认使用 UTF-8 代码页。</summary>
         public static byte[] FromText(string text, Encoding encoding = null)
         {
-            if (string.IsNullOrEmpty(text)) return Constant.EmptyBytes;
+            if (string.IsNullOrEmpty(text)) return EmptyBytes;
             try { return (encoding ?? Encoding.UTF8).GetBytes(text); }
-            catch { return Constant.EmptyBytes; }
+            catch { return EmptyBytes; }
         }
 
         /// <summary>检查字节数组包含 UTF-8 BOM 头。</summary>
@@ -322,68 +341,41 @@ namespace Apewer
 
         #endregion
 
-        /// <summary>为字节数组增加字节。</summary>
-        public static byte[] Append(byte[] head, params byte[] bytes)
-        {
-            var memory = new MemoryStream();
-            if (head != null && head.Length > 0) Write(memory, head);
-            if (bytes != null && bytes.Length > 0) Write(memory, bytes);
-            var whole = memory.ToArray();
-            return whole;
-        }
-
-        /// <summary>合并字节数组。</summary>
-        public static byte[] Merge(params byte[][] array)
-        {
-            var memory = new MemoryStream();
-            foreach (var bytes in array)
-            {
-                if (bytes == null || bytes.LongLength < 1L) continue;
-                Write(memory, bytes);
-            }
-            var whole = memory.ToArray();
-            return whole;
-        }
-
         #region 压缩、解压。
 
         /// <summary>对数据进行 GZip 压缩。</summary>
         public static byte[] ToGzip(byte[] plain)
         {
-            if (plain == null) return Constant.EmptyBytes;
-            if (plain.Length == 0) return Constant.EmptyBytes;
-
+            if (plain == null || plain.Length == 0) return EmptyBytes;
             byte[] result;
-            var output = new MemoryStream();
-            var zip = new GZipStream(output, CompressionMode.Compress, true);
-            zip.Write(plain, 0, plain.Length);
-            zip.Close();
-            zip.Dispose();
-            result = output.ToArray();
-            output.Close();
-            output.Dispose();
+            using (var output = new MemoryStream())
+            {
+                using (var zip = new GZipStream(output, CompressionMode.Compress, true))
+                {
+                    zip.Write(plain, 0, plain.Length);
+                }
+                result = output.ToArray();
+            }
             return result;
         }
 
         /// <summary>对数据进行 GZip 解压。</summary>
         public static byte[] FromGzip(byte[] gzip)
         {
-            if (gzip == null) return Constant.EmptyBytes;
-            if (gzip.Length == 0) return Constant.EmptyBytes;
-
+            if (gzip == null || gzip.Length == 0) return EmptyBytes;
             byte[] result;
-            var input = new MemoryStream(gzip);
-            var output = new MemoryStream();
-            input.Position = 0;
-            var zip = new GZipStream(input, CompressionMode.Decompress, true);
-            Read(zip, output, 64, null);
-            result = output.ToArray();
-            zip.Close();
-            zip.Dispose();
-            input.Close();
-            input.Dispose();
-            output.Close();
-            output.Dispose();
+            using (var input = new MemoryStream(gzip))
+            {
+                input.Position = 0;
+                using (var output = new MemoryStream())
+                {
+                    using (var zip = new GZipStream(input, CompressionMode.Decompress, true))
+                    {
+                        Read(zip, output, null, 8192);
+                        result = output.ToArray();
+                    }
+                }
+            }
             return result;
         }
 
@@ -428,7 +420,7 @@ namespace Apewer
             }
             catch (Exception ex)
             {
-                KernelUtility.Dispose(zip);
+                RuntimeUtility.Dispose(zip);
                 return ex;
             }
         }
@@ -461,7 +453,7 @@ namespace Apewer
                     {
                         if (!input.CanSeek || !input.CanRead)
                         {
-                            if (disposeFiles) KernelUtility.Dispose(input);
+                            if (disposeFiles) RuntimeUtility.Dispose(input);
                             return new NotSupportedException("获取到的输入流不支持 Seek 或 Read。");
                         }
                     }
@@ -503,7 +495,7 @@ namespace Apewer
                     }
                     zip.CloseEntry();
 
-                    if (disposeFiles) KernelUtility.Dispose(input);
+                    if (disposeFiles) RuntimeUtility.Dispose(input);
                 }
 
                 zip.IsStreamOwner = false;
@@ -515,7 +507,7 @@ namespace Apewer
             }
             catch (Exception ex)
             {
-                KernelUtility.Dispose(zip);
+                RuntimeUtility.Dispose(zip);
                 return ex;
             }
         }
@@ -531,7 +523,7 @@ namespace Apewer
             var input = null as Stream;
             var ex = ToZip(files.Keys, output, (name) =>
             {
-                KernelUtility.Dispose(input);
+                RuntimeUtility.Dispose(input);
                 if (name.IsEmpty()) return null;
 
                 var bytes = files[name];
@@ -541,10 +533,10 @@ namespace Apewer
                 Write(input, bytes);
                 return input;
             }, null, true);
-            KernelUtility.Dispose(input);
+            RuntimeUtility.Dispose(input);
 
             var result = output.ToArray();
-            KernelUtility.Dispose(result);
+            RuntimeUtility.Dispose(result);
             return result;
         }
 
@@ -579,7 +571,7 @@ namespace Apewer
                             if (output == null) continue;
                             if (!output.CanWrite)
                             {
-                                KernelUtility.Dispose(output);
+                                RuntimeUtility.Dispose(output);
                                 continue;
                             }
 
@@ -593,12 +585,12 @@ namespace Apewer
                                 output.Write(buffer, 0, count);
                             }
 
-                            if (disposeOutput) KernelUtility.Dispose(output, true);
+                            if (disposeOutput) RuntimeUtility.Dispose(output, true);
                         }
                         catch (Exception ex)
                         {
-                            if (disposeOutput) KernelUtility.Dispose(output, true);
-                            KernelUtility.Dispose(zip);
+                            if (disposeOutput) RuntimeUtility.Dispose(output, true);
+                            RuntimeUtility.Dispose(zip);
                             return ex;
                         }
                     }
@@ -611,7 +603,7 @@ namespace Apewer
                         }
                         catch (Exception ex)
                         {
-                            KernelUtility.Dispose(zip);
+                            RuntimeUtility.Dispose(zip);
                             return ex;
                         }
                     }
@@ -622,7 +614,7 @@ namespace Apewer
             }
             catch (Exception ex)
             {
-                KernelUtility.Dispose(zip);
+                RuntimeUtility.Dispose(zip);
                 return ex;
             }
         }
@@ -713,103 +705,158 @@ namespace Apewer
             }
         }
 
-        /// <summary></summary>
-        private static long Read(Stream source, Stream destination, int capacit, Action<Int64> progress)
+        /// <summary>读取源流中的数据，并将数据写入目标流，获取写入的总字节数。</summary>
+        /// <param name="source">要读取的源流。</param>
+        /// <param name="destination">要写入的目标流。</param>
+        /// <param name="progress">已写入的字节数，返回 TRUE 继续读取，返回 FALSE 中断读取。</param>
+        /// <param name="buffer">缓冲区大小，最小值为 1。</param>
+        /// <returns>已写入的字节数。</returns>
+        public static long Read(Stream source, Stream destination, Func<long, bool> progress = null, int buffer = 4096)
         {
-            if (source == null) return 0;
-            if (destination == null) return 0;
-            if (!source.CanRead) return 0;
-            if (!destination.CanWrite) return 0;
+            if (source == null || !source.CanRead) return 0;
+            if (destination == null || !destination.CanWrite) return 0;
 
-            long result = 0;
-            var failed = false;
-            var callback = progress != null;
+            var limit = buffer < 1 ? 1 : buffer;
+            var total = 0L;
+            var count = 0;
+            var callback = progress == null ? false : true;
             while (true)
             {
-                var count = 0;
-                var buffer = new byte[capacit];
-                try { count = source.Read(buffer, 0, buffer.Length); } catch { failed = true; }
-                if (failed) break;
-                if (callback) progress(result);
-                if (count == 0) break;
-                try { destination.Write(buffer, 0, count); } catch { failed = true; }
-                if (failed) break;
-                result += count;
+                count = 0;
+                var temp = new byte[limit];
+                try
+                {
+                    count = source.Read(temp, 0, limit);
+                    if (count < 1) break;
+                }
+                catch { break; }
+                try
+                {
+                    destination.Write(temp, 0, count);
+                }
+                catch { break; }
+                total += count;
+                if (callback)
+                {
+                    var @continue = progress(total);
+                    if (!@continue) break;
+                }
             }
-            return result;
-        }
-
-        /// <summary>读取源流中的数据，并将数据写入目标流，获取写入的字节数。</summary>
-        /// <param name="source">源流。</param>
-        /// <param name="destination">目标流。</param>
-        /// <param name="progress">进度回调。</param>
-        public static long Read(Stream source, Stream destination, Action<Int64> progress = null)
-        {
-            return Read(source, destination, Constant.DefaultBufferCapacity, progress);
+            return total;
         }
 
         /// <summary>读取源流中的数据，并将数据写入目标流，获取写入的总字节数。</summary>
-        /// <param name="sources">源流。</param>
-        /// <param name="destination">目标流。</param>
-        public static long Read(IEnumerable<Stream> sources, Stream destination)
+        /// <param name="source">要读取的源流。</param>
+        /// <param name="destination">要写入的目标流。</param>
+        /// <param name="progress">已写入的字节数，返回 TRUE 继续读取，返回 FALSE 中断读取。</param>
+        /// <param name="buffer">缓冲区大小，最小值为 1。</param>
+        /// <returns>已写入的字节数。</returns>
+        public static long Read(Stream source, Stream destination, Action<long> progress, int buffer = 1024)
         {
-            var count = 0L;
-            if (sources != null)
+            return Read(source, destination, (x) => { progress?.Invoke(x); return true; }, buffer);
+        }
+
+        /// <summary>读取源流中的数据。</summary>
+        /// <param name="source">源流。</param>
+        /// <param name="buffer">缓冲区大小，最小值为 1。</param>
+        /// <param name="dispose">读取结束后释放源流。</param>
+        public static byte[] Read(Stream source, int buffer = 1024, bool dispose = false)
+        {
+            var result = null as byte[];
+            using (var memory = new MemoryStream())
             {
-                foreach (var source in sources)
-                {
-                    count += Read(source, destination, Constant.DefaultBufferCapacity, null);
-                }
+                Read(source, memory, null, buffer);
+                result = memory.ToArray();
             }
-            return count;
+            if (dispose) Dispose(source);
+            return result;
         }
 
         /// <summary>读取源流中的数据。</summary>
         /// <param name="source">源流。</param>
         /// <param name="dispose">读取结束后释放源流。</param>
-        public static byte[] Read(Stream source, bool dispose = false)
-        {
-            var memory = new MemoryStream();
-            Read(source, memory, Constant.DefaultBufferCapacity, null);
-            var result = memory.ToArray();
-            Dispose(memory);
-            if (dispose) Dispose(source);
-            return result;
-        }
+        public static byte[] Read(Stream source, bool dispose) => Read(source, 1024, dispose);
 
-        /// <summary>向目标流写入数据。</summary>
-        ///  <param name="destination">目标流。</param>
-        ///  <param name="bytes">要写入的数据。</param>
-        public static long Write(Stream destination, params byte[] bytes)
+        /// <summary>读取源流中的数据，并将数据写入目标流，获取写入的总字节数。</summary>
+        /// <param name="source">要读取的源流。</param>
+        /// <param name="destination">要写入的目标流。</param>
+        /// <param name="writed">已写入的字节数，返回 TRUE 继续读取，返回 FALSE 中断读取。</param>
+        /// <param name="buffer">缓冲区大小，最小值为 1。</param>
+        /// <returns>已写入的字节数。</returns>
+        public static long Read(IEnumerable<Stream> sources, Stream destination, Func<long, bool> writed = null, int buffer = 1024)
         {
-            if (bytes == null) return 0L;
-            if (bytes.LongLength < 1L) return 0L;
-            if (destination == null) return 0L;
-
-            var count = 0L;
-            try
+            var total = 0L;
+            if (sources != null)
             {
-                if (!destination.CanWrite) return 0L;
-                for (var i = 0L; i < bytes.LongLength; i++)
+                if (writed == null)
                 {
-                    destination.WriteByte(bytes[i]);
-                    count += 1L;
+                    foreach (var source in sources) total += Read(source, destination, null, buffer);
+                }
+                else
+                {
+                    foreach (var source in sources)
+                    {
+                        Read(source, destination, (x) =>
+                        {
+                            total += x;
+                            return writed(total);
+                        }, buffer);
+                    }
                 }
             }
-            catch { }
-
-            return count;
+            return total;
         }
+
+        /// <summary>读取源流中的数据，并将数据写入目标流，获取写入的总字节数。</summary>
+        /// <param name="source">要读取的源流。</param>
+        /// <param name="destination">要写入的目标流。</param>
+        /// <param name="writed">已写入的字节数，返回 TRUE 继续读取，返回 FALSE 中断读取。</param>
+        /// <param name="buffer">缓冲区大小，最小值为 1。</param>
+        /// <returns>已写入的字节数。</returns>
+        public static long Read(IEnumerable<Stream> sources, Stream destination, Action<long> writed, int buffer = 1024)
+        {
+            return Read(sources, destination, (x) => { writed?.Invoke(x); return true; }, buffer);
+        }
+
+        /// <summary>向目标流写入数据，最多可写入 2147483648 字节。</summary>
+        public static int Write(Stream destination, byte[] bytes, Action<int> writed, int buffer = 1048576)
+        {
+            if (destination == null || !destination.CanWrite) return 0;
+            if (bytes == null || bytes.Length < 1 || bytes.LongLength > int.MaxValue) return 0;
+
+            var limit = buffer < 1 ? 1 : buffer;
+            var total = 0;
+            try
+            {
+                var length = bytes.Length;
+                while (total < length)
+                {
+                    var block = length - total;
+                    if (block > limit) block = limit;
+                    destination.Write(bytes, total, block);
+                    total += block;
+                    writed?.Invoke(total);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Internals.Exception($"{nameof(BinaryUtility)}.{nameof(Write)}", ex);
+            }
+            return total;
+        }
+
+        /// <summary>向目标流写入数据，最多可写入 2147483647 字节（> 20 GB）。</summary>
+        public static int Write(Stream destination, params byte[] bytes) => Write(destination, bytes, null);
 
         #endregion
 
         #region AES
 
-        private static RijndaelManaged Aes256Provider(byte[] argKey)
+        private static RijndaelManaged Aes256Provider(byte[] key)
         {
-            var key = argKey ?? Constant.EmptyBytes; // AesFill(argKey);
+            var k = key ?? EmptyBytes; // AesFill(key);
             var p = new RijndaelManaged();
-            p.Key = key;
+            p.Key = k;
             p.Mode = CipherMode.ECB;
             p.Padding = PaddingMode.PKCS7;
             return p;
@@ -818,8 +865,8 @@ namespace Apewer
         /// <summary>对数据进行 AES 加密。</summary>
         public static byte[] Aes256Encrypt(byte[] bytes, byte[] key = null)
         {
-            if (bytes == null) return Constant.EmptyBytes;
-            if (bytes.Length == 0) return Constant.EmptyBytes;
+            if (bytes == null) return EmptyBytes;
+            if (bytes.Length == 0) return EmptyBytes;
             var rm = Aes256Provider(key);
             var result = new byte[0];
             var ct = rm.CreateEncryptor();
@@ -834,8 +881,8 @@ namespace Apewer
         /// <summary>对数据进行 AES 解密。</summary>
         public static byte[] Aes256Decrypt(byte[] cipher, byte[] key = null)
         {
-            if (cipher == null) return Constant.EmptyBytes;
-            if (cipher.Length == 0) return Constant.EmptyBytes;
+            if (cipher == null) return EmptyBytes;
+            if (cipher.Length == 0) return EmptyBytes;
             var rm = Aes256Provider(key);
             var result = new byte[0];
             var ct = rm.CreateDecryptor();
@@ -852,54 +899,57 @@ namespace Apewer
 
         #region Hash
 
-        private static byte[] ComputeHash(HashAlgorithm csp, byte[] bytes)
+        private static byte[] ComputeHash<T>(byte[] bytes) where T : HashAlgorithm, new()
         {
             if (bytes != null)
             {
                 try
                 {
-                    var result = csp.ComputeHash(bytes);
-                    csp.Clear();
+                    var algorithm = new T();
+                    var result = algorithm.ComputeHash(bytes);
+                    algorithm.Clear();
 #if !NET20
-                    csp.Dispose();
+                    algorithm.Dispose();
 #endif
                     return result;
                 }
                 catch { }
             }
-            return Constant.EmptyBytes;
+            return EmptyBytes;
         }
 
-        private static byte[] ComputeHash(HashAlgorithm csp, Stream stream, bool dispose, Action<Int64> progress)
+        private static byte[] ComputeHash<T>(Stream stream, bool dispose, Action<long> progress) where T : HashAlgorithm, new()
         {
             if (progress == null)
             {
                 if (stream != null)
                 {
-                    var result = Constant.EmptyBytes;
+                    var result = EmptyBytes;
                     try
                     {
-                        result = csp.ComputeHash(stream);
-                        csp.Clear();
+                        var algorithm = new T();
+                        result = algorithm.ComputeHash(stream);
+                        algorithm.Clear();
 #if !NET20
-                        csp.Dispose();
+                        algorithm.Dispose();
 #endif
                     }
                     catch { }
                     if (dispose) stream.Dispose();
                     return result;
                 }
-                return Constant.EmptyBytes;
+                return EmptyBytes;
             }
             else
             {
-                if (stream == null) return Constant.EmptyBytes;
+                if (stream == null) return EmptyBytes;
 
                 // 初始化。
                 var validcallback = progress != null;
                 var capacity = Constant.DefaultBufferCapacity;
                 var buffer = new byte[capacity];
-                csp.Initialize();
+                var algorithm = new T();
+                algorithm.Initialize();
 
                 // 读取。
                 var failed = false;
@@ -913,79 +963,65 @@ namespace Apewer
                     {
                         if (read < 1)
                         {
-                            csp.TransformFinalBlock(new byte[0], 0, 0);
+                            algorithm.TransformFinalBlock(new byte[0], 0, 0);
                         }
                         else
                         {
-                            csp.TransformFinalBlock(buffer, 0, Convert.ToInt32(read));
+                            algorithm.TransformFinalBlock(buffer, 0, Convert.ToInt32(read));
                         }
                         break;
                     }
                     else
                     {
-                        csp.TransformBlock(buffer, 0, Convert.ToInt32(read), buffer, 0);
+                        algorithm.TransformBlock(buffer, 0, Convert.ToInt32(read), buffer, 0);
                     }
                 }
 
                 if (failed)
                 {
-                    csp.Clear();
+                    algorithm.Clear();
 #if !NET20
-                    csp.Dispose();
+                    algorithm.Dispose();
 #endif
-                    return Constant.EmptyBytes;
+                    if (dispose) stream.Dispose();
+                    return EmptyBytes;
                 }
                 else
                 {
-                    var result = csp.Hash;
-                    csp.Clear();
+                    var result = algorithm.Hash;
+                    algorithm.Clear();
 #if !NET20
-                    csp.Dispose();
+                    algorithm.Dispose();
 #endif
+                    if (dispose) stream.Dispose();
                     return result;
                 }
             }
         }
 
         /// <summary>获取 MD5 值。</summary>
-        public static byte[] MD5(params byte[] bytes)
-        {
-            return ComputeHash(new MD5CryptoServiceProvider(), bytes);
-        }
+        public static byte[] MD5(params byte[] bytes) => ComputeHash<MD5CryptoServiceProvider>(bytes);
 
         /// <summary>获取 MD5 值。</summary>
-        public static byte[] MD5(Stream stream, Action<Int64> progress = null)
-        {
-            return ComputeHash(new MD5CryptoServiceProvider(), stream, false, progress);
-        }
+        public static byte[] MD5(Stream stream, Action<long> progress = null) => ComputeHash<MD5CryptoServiceProvider>(stream, false, progress);
 
         /// <summary>获取 SHA1 值。</summary>
-        public static byte[] SHA1(params byte[] bytes)
-        {
-            return ComputeHash(new SHA1CryptoServiceProvider(), bytes);
-        }
+        public static byte[] SHA1(params byte[] bytes) => ComputeHash<SHA1CryptoServiceProvider>(bytes);
 
         /// <summary>获取 SHA1 值。</summary>
-        public static byte[] SHA1(Stream stream, Action<Int64> progress = null)
-        {
-            return ComputeHash(new SHA1CryptoServiceProvider(), stream, false, progress);
-        }
-
-#if !NET20
+        public static byte[] SHA1(Stream stream, Action<long> progress = null) => ComputeHash<SHA1CryptoServiceProvider>(stream, false, progress);
 
         /// <summary>获取 SHA256 值。</summary>
-        public static byte[] SHA256(params byte[] bytes)
-        {
-            return ComputeHash(new SHA256CryptoServiceProvider(), bytes);
-        }
+        public static byte[] SHA256(params byte[] bytes) => ComputeHash<SHA256CryptoServiceProvider>(bytes);
 
         /// <summary>获取 SHA256 值。</summary>
-        public static byte[] SHA256(Stream stream, Action<Int64> progress = null)
-        {
-            return ComputeHash(new SHA256CryptoServiceProvider(), stream, false, progress);
-        }
+        public static byte[] SHA256(Stream stream, Action<long> progress = null) => ComputeHash<SHA256CryptoServiceProvider>(stream, false, progress);
 
-#endif
+        /// <summary>获取 SHA512 值。</summary>
+        public static byte[] SHA512(params byte[] bytes) => ComputeHash<SHA512CryptoServiceProvider>(bytes);
+
+        /// <summary>获取 SHA512 值。</summary>
+        public static byte[] SHA512(Stream stream, Action<long> progress = null) => ComputeHash<SHA512CryptoServiceProvider>(stream, false, progress);
 
         #endregion
 

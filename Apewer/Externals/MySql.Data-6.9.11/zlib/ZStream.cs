@@ -180,8 +180,8 @@ namespace zlib
 
 			if (dstate.pending_buf.Length <= dstate.pending_out || next_out.Length <= next_out_index || dstate.pending_buf.Length < (dstate.pending_out + len) || next_out.Length < (next_out_index + len))
 			{
-				System.Console.Out.WriteLine(dstate.pending_buf.Length + ", " + dstate.pending_out + ", " + next_out.Length + ", " + next_out_index + ", " + len);
-				System.Console.Out.WriteLine("avail_out=" + avail_out);
+				Apewer.Logger.Internals.Debug(this, dstate.pending_buf.Length + ", " + dstate.pending_out + ", " + next_out.Length + ", " + next_out_index + ", " + len);
+				Apewer.Logger.Internals.Debug(this, "avail_out=" + avail_out);
 			}
 
 			Array.Copy(dstate.pending_buf, dstate.pending_out, next_out, next_out_index, len);

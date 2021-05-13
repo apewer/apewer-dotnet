@@ -214,7 +214,7 @@ namespace Apewer.Source
                 if (TextVerifier.IsBlank(ta.Name)) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 的表名称无效。"));
             }
 
-            ta.Independent = ClassUtility.ContainsAttribute<IndependentAttribute>(type, true);
+            ta.Independent = RuntimeUtility.ContainsAttribute<IndependentAttribute>(type, true);
 
             // 锁定属性。
             ta.Lock();
@@ -400,8 +400,8 @@ namespace Apewer.Source
         /// <exception cref="ArgumentNullException"></exception>
         public List<IDataParameter> CreateDataParameters(Record entity, CreateDataParameterCallback callback, params string[] excluded)
         {
-            if (entity == null) throw new ArgumentNullException("argEntity");
-            if (callback == null) throw new ArgumentNullException("argCallback");
+            if (entity == null) throw new ArgumentNullException(nameof(entity));
+            if (callback == null) throw new ArgumentNullException(nameof(excluded));
 
             entity.FixProperties();
 
@@ -441,7 +441,7 @@ namespace Apewer.Source
             var properties = type.GetProperties();
             foreach (var property in properties)
             {
-                if (ClassUtility.ContainsAttribute<ColumnAttribute>(property, false))
+                if (RuntimeUtility.ContainsAttribute<ColumnAttribute>(property, false))
                 {
                     list.Add(property.Name);
                 }

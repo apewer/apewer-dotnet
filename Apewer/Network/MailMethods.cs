@@ -27,11 +27,11 @@ namespace Apewer.Network
 
                 record.Status = "Ok";
             }
-            catch (Exception argException)
+            catch (Exception ex)
             {
                 record.Status = "Exception";
-                record.Exception = argException;
-                record.Error = argException.ToString();
+                record.Exception = ex;
+                record.Error = ex.ToString();
             }
             if (smtp != null)
             {

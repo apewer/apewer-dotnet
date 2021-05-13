@@ -24,7 +24,7 @@ namespace Apewer.Internals
                 var assembly = Assembly.GetExecutingAssembly();
                 var source = assembly.GetManifestResourceStream(argName);
                 var destination = StreamHelper.Read(source);
-                KernelUtility.Dispose(source);
+                RuntimeUtility.Dispose(source);
             }
             finally { }
             return result;

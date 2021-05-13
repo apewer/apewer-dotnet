@@ -24,7 +24,7 @@ namespace Apewer.Surface
 
         #region this
 
-        private void VarInit(string argCaption)
+        private void VarInit(string caption)
         {
             this.Controls.Add(_border);
             _border.Controls.Add(_caption);
@@ -37,7 +37,7 @@ namespace Apewer.Surface
 
             _caption.Dock = DockStyle.Fill;
             _caption.TextAlign = ContentAlignment.MiddleCenter;
-            _caption.Caption = string.IsNullOrEmpty(argCaption) ? "" : argCaption;
+            _caption.Caption = string.IsNullOrEmpty(caption) ? "" : caption;
 
             UpdateColor();
             EventInit();
@@ -54,10 +54,10 @@ namespace Apewer.Surface
         /// <summary>
         /// 
         /// </summary>
-        /// <param name="argCaption"></param>
-        public BlockButton(string argCaption)
+        /// <param name="caption"></param>
+        public BlockButton(string caption)
         {
-            VarInit(argCaption);
+            VarInit(caption);
         }
 
         #endregion

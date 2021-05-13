@@ -6,6 +6,7 @@ using System.Collections;
 using System.Collections.Generic;
 #if !NET20
 using System.Dynamic;
+using System.IO;
 #endif
 using System.Reflection;
 using System.Text;
@@ -1349,7 +1350,7 @@ namespace Apewer
             else if (entity is IDictionary) { return Parse(entity as IDictionary, (bool)lower); }
             else if (entity is IList) { return Parse(entity as IList, (bool)lower); }
 
-            var independent = ClassUtility.ContainsAttribute<IndependentAttribute>(type);
+            var independent = RuntimeUtility.ContainsAttribute<IndependentAttribute>(type);
 
             var properties = type.GetProperties();
             if (properties.LongLength > 0L)
@@ -1944,53 +1945,129 @@ namespace Apewer
             }
         }
 
-        /// <summary>设置属性名称为小写。</summary>
-        public static Json ToLower(Json json)
+        /// <summary>重命名属性名称。</summary>
+        public static Json Rename(Json json, Func<string, string> renamer)
         {
             if (json == null) return null;
             switch (json.TokenType)
             {
                 case JTokenType.Array:
                     var items = json.GetItems();
-                    foreach (var i in items) ToLower(i);
+                    foreach (var i in items) Rename(i, renamer);
                     break;
                 case JTokenType.Object:
                     var properties = json.GetProperties();
                     foreach (var i in properties)
                     {
-                        ToLower(i);
+                        Rename(i, renamer);
 
                         var name = i._jproperty.Name;
                         var value = i._jproperty.Value;
 
                         if (!string.IsNullOrEmpty(name))
                         {
-                            var lower = name.ToLower();
-                            if (name != lower)
+                            var newName = renamer(name);
+                            if (name != newName)
                             {
                                 i.Remove();
-                                json._jobject.Add(lower, value);
+                                json._jobject.Add(newName, value);
                             }
                         }
-                        ToLower(new Json(value));
+                        Rename(new Json(value), renamer);
                     }
                     break;
             }
             return json;
         }
 
+        /// <summary>设置属性名称为小写。</summary>
+        public static Json ToLower(Json json) => Rename(json, (old) => old.ToLower());
+
+        /// <summary>设置属性名称为驼峰形式。</summary>
+        public static Json ToCamel(Json json) => Rename(json, (old) => TextUtility.ToCamel(old));
+
         private static bool CanSerialize(Type type, bool inherit = false)
         {
             if (type == null) return false;
 
-            var nsas = type.GetCustomAttributes(typeof(NonSerializedAttribute), inherit);
-            if (nsas != null && nsas.Length > 0) return false;
-
             var sas = type.GetCustomAttributes(typeof(SerializableAttribute), inherit);
-            if (sas == null || sas.Length < 1) return false;
+            if (sas != null && sas.Length > 0) return true;
 
-            return true;
+            var tas = type.GetCustomAttributes(typeof(Source.TableAttribute), inherit);
+            if (tas != null && tas.Length > 0) return true;
+
+            return false;
         }
+
+        /// <summary>序列化指定对象为 JSON 字符串。</summary>
+        /// <param name="@object">将要序列化的对象。</param>
+        /// <param name="onError">发生错误时的返回值。</param>
+        /// <param name="indented">使子对象缩进。</param>
+        public static string SerializeObject(object @object, bool indented = false, string onError = null)
+        {
+            try
+            {
+                return JsonConvert.SerializeObject(@object, indented ? Formatting.Indented : Formatting.None);
+            }
+            catch { return onError; }
+        }
+
+        /// <summary>反序列化 JSON 字符串为指定的类型。</summary>
+        /// <typeparam name="T">要反序列化的类型。</typeparam>
+        /// <param name="json">将要反序列化的 JSON 字符串。</param>
+        /// <param name="onError">发生错误时的返回值。</param>
+        public static T DeserializeObject<T>(string json, T onError = default(T))
+        {
+            try
+            {
+                return JsonConvert.DeserializeObject<T>(json);
+            }
+            catch { return onError; }
+        }
+
+        /// <summary>反序列化 JSON 字符串为指定的匿名类型。</summary>
+        /// <typeparam name="T">要反序列化的类型</typeparam>
+        /// <param name="json">将要反序列化的 JSON 字符串。</param>
+        /// <param name="anonymousObject">匿名对象。</param>
+        /// <param name="onError">发生错误时的返回值。</param>
+        /// <returns>匿名对象。</returns>
+        public static T DeserializeAnonymous<T>(string json, T anonymousObject, T onError = default(T))
+        {
+            try
+            {
+                return JsonConvert.DeserializeAnonymousType(json, anonymousObject);
+            }
+            catch { return onError; }
+        }
+
+#if !NET20
+
+        /// <summary>反序列化 JSON 字符串为指定的类型列表。</summary>
+        /// <typeparam name="T">要反序列化的类型。</typeparam>
+        /// <param name="json">将要反序列化的 JSON 字符串。</param>
+        /// <param name="returnNullOnError">发生错误时返回 NULL 值，设置为 FALSE 时返回空 List&lt;<typeparamref name="T"/>&gt; 对象。</param>
+        /// <returns></returns>
+        public static List<T> DeserializeList<T>(string json, bool returnNullOnError = false) where T : class
+        {
+            try
+            {
+                var serializer = new JsonSerializer();
+                var @object = null as object;
+                using (var sr = new StringReader(json))
+                {
+                    using (var jtr = new JsonTextReader(sr))
+                    {
+                        @object = serializer.Deserialize(jtr, typeof(List<T>));
+                    }
+                }
+                var list = @object as List<T>;
+                if (list == null) list = new List<T>();
+                return list;
+            }
+            catch { return returnNullOnError ? null : new List<T>(); }
+        }
+
+#endif
 
         #endregion
 

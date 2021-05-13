@@ -22,17 +22,17 @@ namespace Apewer.Surface
             DrawMode = DrawMode.OwnerDrawVariable;
             SelectionMode = SelectionMode.One;
 
-            MeasureItem += event_measureitem;
-            DrawItem += event_drawitem;
+            MeasureItem += Event_MeasureItem;
+            DrawItem += Event_DrawItem;
         }
 
         /// <summary></summary>
-        private void event_drawitem(object sender, DrawItemEventArgs e)
+        private void Event_DrawItem(object sender, DrawItemEventArgs e)
         {
             if (_color.Count > 0)
             {
                 RectangleF vrf = new RectangleF(8, e.Bounds.Top + 4, e.Bounds.Width - 16, 16);
-                Brush vb = new SolidBrush(getcolor(e.Index));
+                Brush vb = new SolidBrush(GetColor(e.Index));
                 string vs = Items[e.Index].ToString();
                 e.DrawBackground();
                 e.DrawFocusRectangle();
@@ -41,64 +41,43 @@ namespace Apewer.Surface
         }
 
         /// <summary></summary>
-        private void event_measureitem(object sender, MeasureItemEventArgs e)
+        private void Event_MeasureItem(object sender, MeasureItemEventArgs e)
         {
             e.ItemHeight = 25;
         }
 
         /// <summary></summary>
-        private Color getcolor(int argIndex)
+        private Color GetColor(int index)
         {
-            if (argIndex >= _color.Count) return ForeColor;
-            return _color[argIndex];
+            if (index >= _color.Count) return ForeColor;
+            return _color[index];
         }
 
         /// <summary></summary>
-        public void append(string argText)
-        {
-            write(argText, ForeColor);
-        }
+        public void Append(string text) => Write(text, ForeColor);
 
         /// <summary></summary>
-        public void write(string argText)
-        {
-            write(argText, ForeColor);
-        }
+        public void Write(string text) => Write(text, ForeColor);
 
         /// <summary></summary>
-        public void black(string argText)
-        {
-            write(argText, FormsUtility.Black);
-        }
+        public void Black(string text) => Write(text, FormsUtility.Black);
 
         /// <summary></summary>
-        public void green(string argText)
-        {
-            write(argText, FormsUtility.Green);
-        }
+        public void Green(string text) => Write(text, FormsUtility.Green);
 
         /// <summary></summary>
-        public void red(string argText)
-        {
-            write(argText, FormsUtility.Red);
-        }
+        public void Red(string text) => Write(text, FormsUtility.Red);
 
         /// <summary></summary>
-        public void gray(string argText)
-        {
-            write(argText, FormsUtility.GraceLocked);
-        }
+        public void Gray(string text) => Write(text, FormsUtility.GraceLocked);
 
         /// <summary></summary>
-        public void error(string argText)
-        {
-            red(argText);
-        }
+        public void Error(string text) => Red(text);
 
         /// <summary></summary>
-        public void write(string argText, Color argColor)
+        public void Write(string text, Color color)
         {
-            var vtext = string.IsNullOrEmpty(argText) ? "" : argText.Trim();
+            var t = string.IsNullOrEmpty(text) ? "" : text.Trim();
             while (_color.Count < Items.Count)
             {
                 _color.Add(ForeColor);
@@ -107,12 +86,12 @@ namespace Apewer.Surface
             {
                 _color.RemoveAt(_color.Count - 1);
             }
-            _color.Add((argColor == null) ? FormsUtility.Black : argColor);
-            Items.Add(vtext);
+            _color.Add((color == null) ? FormsUtility.Black : color);
+            Items.Add(t);
         }
 
         /// <summary></summary>
-        public void selectlast()
+        public void SelectLast()
         {
             if (Items.Count > 0) SelectedIndex = Items.Count - 1;
         }

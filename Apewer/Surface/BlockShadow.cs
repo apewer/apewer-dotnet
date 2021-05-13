@@ -50,9 +50,9 @@ namespace Apewer.Surface
             _parent.ResizeEnd += Event_Form_Resizeend;
         }
 
-        public BlockShadow(BlockForm argGraceForm)
+        public BlockShadow(BlockForm graceForm)
         {
-            _parent = argGraceForm;
+            _parent = graceForm;
             Constructor();
         }
 
@@ -108,41 +108,41 @@ namespace Apewer.Surface
 
         #region shadow
 
-        private Bitmap ShadowImage(int argWidth, int argHeight, bool argFocus = true)
+        private Bitmap ShadowImage(int width, int height, bool focus = true)
         {
-            return ShadowImage_1(argWidth, argHeight, argFocus);
+            return ShadowImage_1(width, height, focus);
         }
 
-        private Bitmap ShadowImage_2(int argWidth, int argHeight, bool argFocus = true)
+        private Bitmap ShadowImage_2(int width, int height, bool focus = true)
         {
-            var vbitmap = new Bitmap(argWidth, argHeight, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-            var vg = Graphics.FromImage(vbitmap);
-            vg.Clear(Color.FromArgb(0, 0, 0, 0));
-            vg.SmoothingMode = SmoothingMode.HighQuality;
-            vg.CompositingMode = CompositingMode.SourceCopy;
+            var bitmap = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            var g = Graphics.FromImage(bitmap);
+            g.Clear(Color.FromArgb(0, 0, 0, 0));
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.CompositingMode = CompositingMode.SourceCopy;
 
-            int vwidth = _parent.Width + 200;
-            int vheight = _parent.Height + 200;
-            if ((vwidth > Screen.PrimaryScreen.Bounds.Width) || (vheight > Screen.PrimaryScreen.Bounds.Height))
+            int w = _parent.Width + 200;
+            int h = _parent.Height + 200;
+            if ((w > Screen.PrimaryScreen.Bounds.Width) || (h > Screen.PrimaryScreen.Bounds.Height))
             {
                 //using (var vp = new Pen(bordercolor)) vg.DrawRectangle(vp, 100, 100, Width - 200, Height - 200);
-                vg.Dispose();
-                return vbitmap;
+                g.Dispose();
+                return bitmap;
             }
 
             for (int i = 0; i < 100; i++)
             {
-                var vrect = new Rectangle(i, i, vwidth - (i * 2), vheight - (i * 2));
-                var vpath = FormsUtility.CreatePath(vrect, 99 - i);
-                var valpha = GetAlpha(99 - i);
-                var vpen = new Pen(Color.FromArgb(valpha, 0, 0, 0));
+                var rect = new Rectangle(i, i, w - (i * 2), h - (i * 2));
+                var path = FormsUtility.CreatePath(rect, 99 - i);
+                var alpha = GetAlpha(99 - i);
+                var pen = new Pen(Color.FromArgb(alpha, 0, 0, 0));
                 // var vbrush = new SolidBrush(Color.FromArgb(valpha, 0, 0, 0));
-                vg.DrawRectangle(vpen, vrect);
+                g.DrawRectangle(pen, rect);
                 //vg.DrawPath(vpen, vpath);
                 //vg.FillPath(vbrush, vpath);
                 //vbrush.Dispose();
-                vpen.Dispose();
-                vpath.Dispose();
+                pen.Dispose();
+                path.Dispose();
             }
 
             //for (int i = 0; i < 100; i++)
@@ -167,54 +167,54 @@ namespace Apewer.Surface
             //    vg.FillRectangle(vbrush, new Rectangle(100, 100, vwidth - 200, vheight - 200));
             //}
 
-            vg.Dispose();
-            return vbitmap;
+            g.Dispose();
+            return bitmap;
         }
 
-        private Bitmap ShadowImage_1(int argWidth, int argHeight, bool argFocus = true)
+        private Bitmap ShadowImage_1(int width, int height, bool focus = true)
         {
-            var vbitmap = new Bitmap(argWidth, argHeight, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-            var vg = Graphics.FromImage(vbitmap);
-            vg.Clear(Color.FromArgb(0, 0, 0, 0));
+            var bitmap = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            var g = Graphics.FromImage(bitmap);
+            g.Clear(Color.FromArgb(0, 0, 0, 0));
 
-            int vwidth = _parent.Width + 200;
-            int vheight = _parent.Height + 200;
-            if ((vwidth > Screen.PrimaryScreen.Bounds.Width) || (vheight > Screen.PrimaryScreen.Bounds.Height))
+            int w = _parent.Width + 200;
+            int h = _parent.Height + 200;
+            if ((w > Screen.PrimaryScreen.Bounds.Width) || (h > Screen.PrimaryScreen.Bounds.Height))
             {
                 //using (var vp = new Pen(bordercolor)) vg.DrawRectangle(vp, 100, 100, Width - 200, Height - 200);
-                vg.Dispose();
-                return vbitmap;
+                g.Dispose();
+                return bitmap;
             }
 
             // 边角距离补偿
-            int vcorneroffset = 2;
+            int cornerOffset = 2;
 
             // 上
             for (int y = 0; y <= 99; y++)
             {
-                double vl = 100 - y;
-                using (var vp = new Pen(Color.FromArgb(GetAlpha(vl), 0, 0, 0))) vg.DrawLine(vp, 100, y, argWidth - 101, y);
+                double length = 100 - y;
+                using (var pen = new Pen(Color.FromArgb(GetAlpha(length), 0, 0, 0))) g.DrawLine(pen, 100, y, width - 101, y);
             }
 
             // 下
-            for (int y = argHeight - 100; y <= argHeight - 2; y++)
+            for (int y = height - 100; y <= height - 2; y++)
             {
-                double vl = y - (argHeight - 101);
-                using (var vp = new Pen(Color.FromArgb(GetAlpha(vl), 0, 0, 0))) vg.DrawLine(vp, 100, y, argWidth - 101, y);
+                double length = y - (height - 101);
+                using (var pen = new Pen(Color.FromArgb(GetAlpha(length), 0, 0, 0))) g.DrawLine(pen, 100, y, width - 101, y);
             }
 
             // 左
             for (int x = 0; x <= 99; x++)
             {
-                double vl = 100 - x;
-                using (var vp = new Pen(Color.FromArgb(GetAlpha(vl), 0, 0, 0))) vg.DrawLine(vp, x, 100, x, argHeight - 101);
+                double length = 100 - x;
+                using (var pen = new Pen(Color.FromArgb(GetAlpha(length), 0, 0, 0))) g.DrawLine(pen, x, 100, x, height - 101);
             }
 
             // 右
-            for (int x = argWidth - 100; x <= argWidth - 2; x++)
+            for (int x = width - 100; x <= width - 2; x++)
             {
-                double vl = x - (argWidth - 101);
-                using (var vp = new Pen(Color.FromArgb(GetAlpha(vl), 0, 0, 0))) vg.DrawLine(vp, x, 100, x, argHeight - 101);
+                double length = x - (width - 101);
+                using (var pen = new Pen(Color.FromArgb(GetAlpha(length), 0, 0, 0))) g.DrawLine(pen, x, 100, x, height - 101);
             }
 
             // 左上
@@ -223,76 +223,74 @@ namespace Apewer.Surface
                 for (int y = 0; y <= 99; y++)
                 {
                     double vx = 100 - x; double vy = 100 - y;
-                    double vl = Math.Sqrt((vx * vx) + (vy * vy)) + vcorneroffset;
-                    vbitmap.SetPixel(x, y, Color.FromArgb(GetAlpha(vl), 0, 0, 0));
+                    double vl = Math.Sqrt((vx * vx) + (vy * vy)) + cornerOffset;
+                    bitmap.SetPixel(x, y, Color.FromArgb(GetAlpha(vl), 0, 0, 0));
                 }
             }
 
             // 右上
-            for (int x = argWidth - 100; x <= argWidth - 1; x++)
+            for (int x = width - 100; x <= width - 1; x++)
             {
                 for (int y = 0; y <= 99; y++)
                 {
-                    double vx = 100 - (argWidth - x); double vy = 100 - y;
-                    double vl = Math.Sqrt((vx * vx) + (vy * vy)) + vcorneroffset;
-                    vbitmap.SetPixel(x, y, Color.FromArgb(GetAlpha(vl), 0, 0, 0));
+                    double vx = 100 - (width - x); double vy = 100 - y;
+                    double vl = Math.Sqrt((vx * vx) + (vy * vy)) + cornerOffset;
+                    bitmap.SetPixel(x, y, Color.FromArgb(GetAlpha(vl), 0, 0, 0));
                 }
             }
 
             // 左下
             for (int x = 0; x <= 99; x++)
             {
-                for (int y = argHeight - 100; y <= argHeight - 1; y++)
+                for (int y = height - 100; y <= height - 1; y++)
                 {
-                    double vx = 100 - x; double vy = 100 - (argHeight - y);
-                    double vl = Math.Sqrt((vx * vx) + (vy * vy)) + vcorneroffset;
-                    vbitmap.SetPixel(x, y, Color.FromArgb(GetAlpha(vl), 0, 0, 0));
+                    double vx = 100 - x; double vy = 100 - (height - y);
+                    double vl = Math.Sqrt((vx * vx) + (vy * vy)) + cornerOffset;
+                    bitmap.SetPixel(x, y, Color.FromArgb(GetAlpha(vl), 0, 0, 0));
                 }
             }
 
             // 右下
-            for (int x = argWidth - 100; x <= argWidth - 1; x++)
+            for (int x = width - 100; x <= width - 1; x++)
             {
-                for (int y = argHeight - 100; y <= argHeight - 1; y++)
+                for (int y = height - 100; y <= height - 1; y++)
                 {
-                    double vx = 100 - (argWidth - x); double vy = 100 - (argHeight - y);
-                    double vl = Math.Sqrt((vx * vx) + (vy * vy)) + vcorneroffset;
-                    vbitmap.SetPixel(x, y, Color.FromArgb(GetAlpha(vl), 0, 0, 0));
+                    double vx = 100 - (width - x); double vy = 100 - (height - y);
+                    double vl = Math.Sqrt((vx * vx) + (vy * vy)) + cornerOffset;
+                    bitmap.SetPixel(x, y, Color.FromArgb(GetAlpha(vl), 0, 0, 0));
                 }
             }
 
-            vg.Dispose();
-            return vbitmap;
+            g.Dispose();
+            return bitmap;
         }
 
-        private static int GetAlpha(double argLength, bool argFocus = true)
+        private static int GetAlpha(double length, bool focus = true)
         {
             // 返回值。
-            double valpha = 0;
+            double alpha = 0;
 
             // 参数。
-            double vl = argLength;
-            if (vl < 0) vl = 0;
-            if (vl > 100) vl = 100;
+            if (length < 0) length = 0;
+            if (length > 100) length = 100;
 
             // 常数。
-            double alphamax = 0; // 0 <= x <=255
+            double alphaMax = 0; // 0 <= x <=255
 
             // 过程变量。
-            double x = 0, y = 0, xmax = 0, ymax = 0, lmax = 0, tanmax = 0, ratio = 0; ;
+            double x = 0, y = 0, xMax = 0, yMax = 0, lMax = 0, tanMax = 0, ratio = 0; ;
 
             // 选择方法。
-            int vmethod = 1; // flat from 4
+            int method = 1; // flat from 4
 
-            switch (vmethod)
+            switch (method)
             {
 
                 case 0: // 穷举
                     ratio = 0.5;
-                    int vlint = (int)argLength;
+                    int vlint = (int)length;
                     switch (vlint)
                     {
-                        #region switch block
                         case 0: return 40;
                         case 1: return 39;
                         case 2: return 38;
@@ -394,68 +392,67 @@ namespace Apewer.Surface
                         case 98: return 0;
                         case 99: return 0;
                         case 100: return 0;
-                            #endregion
                     }
                     break;
 
                 case 1: // 正比例
                     ratio = 0.2;
-                    valpha = (100 - vl) * ratio;
+                    alpha = (100 - length) * ratio;
                     break;
 
                 case 2: // 正切函数
-                    alphamax = 55;
-                    tanmax = 0.45; // 0 < x < 0.5
-                    valpha = (Math.Tan(Math.PI * tanmax * ((100 - vl) / 100)) / Math.Tan(Math.PI * tanmax)) * alphamax;
+                    alphaMax = 55;
+                    tanMax = 0.45; // 0 < x < 0.5
+                    alpha = (Math.Tan(Math.PI * tanMax * ((100 - length) / 100)) / Math.Tan(Math.PI * tanMax)) * alphaMax;
                     break;
 
                 case 3: // 正弦函数
-                    lmax = 40;
-                    if (vl <= lmax)
+                    lMax = 40;
+                    if (length <= lMax)
                     {
-                        y = (lmax - vl) * (lmax - vl);
-                        alphamax = 30;
-                        xmax = Math.PI / 2;
-                        x = ((lmax - vl) / lmax) * xmax;
+                        y = (lMax - length) * (lMax - length);
+                        alphaMax = 30;
+                        xMax = Math.PI / 2;
+                        x = ((lMax - length) / lMax) * xMax;
                         if (x < 0) x = 0;
                         if (x > Math.PI / 2) x = Math.PI / 2;
-                        valpha = (Math.Sin(Math.PI * 1.5 + x) + 1) * alphamax;
+                        alpha = (Math.Sin(Math.PI * 1.5 + x) + 1) * alphaMax;
                     }
-                    else valpha = 0;
+                    else alpha = 0;
                     break;
 
                 case 4: // 平方函数
-                    lmax = 100;
-                    if (vl <= lmax)
+                    lMax = 100;
+                    if (length <= lMax)
                     {
-                        alphamax = 40;
-                        y = (lmax - vl) * (lmax - vl);
-                        valpha = (y / (lmax * lmax)) * alphamax;
+                        alphaMax = 40;
+                        y = (lMax - length) * (lMax - length);
+                        alpha = (y / (lMax * lMax)) * alphaMax;
                     }
-                    else valpha = 0;
+                    else alpha = 0;
                     break;
 
                 case 5: // 幂函数
-                    lmax = 40;
-                    if (vl <= lmax)
+                    lMax = 40;
+                    if (length <= lMax)
                     {
-                        alphamax = 1;
+                        alphaMax = 1;
                         ratio = 1.1;
-                        x = lmax - vl;
+                        x = lMax - length;
                         y = Math.Pow(ratio, x);
-                        ymax = Math.Pow(ratio, lmax);
-                        valpha = (y / ymax) * alphamax;
+                        yMax = Math.Pow(ratio, lMax);
+                        alpha = (y / yMax) * alphaMax;
                     }
-                    else valpha = 0;
+                    else alpha = 0;
                     break;
 
                 case 6:
-                    if (vl <= 40) valpha = 40 - vl;
-                    else valpha = 0;
+                    if (length <= 40) alpha = 40 - length;
+                    else alpha = 0;
                     break;
             }
-            if (valpha < 0) valpha = 0; if (valpha > 255) valpha = 255;
-            return (int)valpha;
+            if (alpha < 0) alpha = 0; if (alpha > 255) alpha = 255;
+            return (int)alpha;
         }
 
         #endregion

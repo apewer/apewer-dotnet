@@ -1,6 +1,7 @@
 ﻿using Apewer;
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Text;
 
 namespace Apewer.Models
@@ -8,7 +9,7 @@ namespace Apewer.Models
 
     /// <summary></summary>
     [Serializable]
-    public class StringPairs : List<KeyValuePair<string, string>>
+    public class StringPairs : List<KeyValuePair<string, string>>, IToJson
     {
 
         /// <summary>添加项。返回错误信息。</summary>
@@ -131,6 +132,39 @@ namespace Apewer.Models
                 }
             }
             return false;
+        }
+
+        /// <summary></summary>
+        public Json ToJson() => ToJson(false);
+
+        /// <summary></summary>
+        public Json ToJson(bool lowerKey)
+        {
+            var array = Json.NewArray();
+            foreach (var pair in this)
+            {
+                var item = Json.NewObject();
+                item[lowerKey ? "key" : "Key"] = pair.Key ?? "";
+                item[lowerKey ? "value" : "Value"] = pair.Value ?? "";
+                array.AddItem(item);
+            }
+            return array;
+        }
+
+        /// <summary>从指定对象解析，生成 StringPairs 对象实例为副本。</summary>
+        public static StringPairs From(NameValueCollection collection)
+        {
+            var sp = new StringPairs();
+            if (collection != null)
+            {
+                sp.Capacity = collection.Count;
+                foreach (var key in collection.AllKeys)
+                {
+                    sp.Add(key, collection[key]);
+                }
+                sp.Capacity = sp.Count;
+            }
+            return sp;
         }
 
     }

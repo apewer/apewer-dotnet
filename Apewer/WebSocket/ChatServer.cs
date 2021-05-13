@@ -118,7 +118,7 @@ namespace Apewer.WebSocket
         void RaiseConsole(params string[] text)
         {
             var merged = TextUtility.Merge(text);
-            if (!TextUtility.IsBlank(merged)) Console.WriteLine(merged);
+            if (!TextUtility.IsBlank(merged)) Logger.Web.Text(this, merged);
         }
 
         private void PrivateStart()
@@ -235,7 +235,7 @@ namespace Apewer.WebSocket
                         var a = connection.Address;
                         var p = connection.Port.ToString();
                         var e = exception.ToString();
-                        Console.WriteLine(TextUtility.Merge("对 ", a, ":" + p, " 发送消息失败：\n", e));
+                        Logger.Web.Error(this, TextUtility.Merge($"对 {a}:{p} 发送消息失败。"), exception.Message);
                     }
                     else
                     {
@@ -331,9 +331,9 @@ namespace Apewer.WebSocket
         Json PackJoined(Connection socket, int room = 0)
         {
             var json = Json.NewObject();
-            json.SetProperty("utcstamp", DateTimeUtility.NowUtcStamp);
-            json.SetProperty("nowstamp", DateTimeUtility.NowStamp);
-            json.SetProperty("nowlucid", DateTimeUtility.NowLucid);
+            json.SetProperty("utcstamp", ClockUtility.UtcStamp);
+            json.SetProperty("nowstamp", ClockUtility.NowStamp);
+            json.SetProperty("nowlucid", ClockUtility.LucidNow);
             json.SetProperty("address", socket.Address);
             json.SetProperty("port", socket.Port);
             json.SetProperty("room", room);
@@ -344,9 +344,9 @@ namespace Apewer.WebSocket
         Json PackLeft(Connection socket, int room = 0)
         {
             var json = Json.NewObject();
-            json.SetProperty("utcstamp", DateTimeUtility.NowUtcStamp);
-            json.SetProperty("nowstamp", DateTimeUtility.NowStamp);
-            json.SetProperty("nowlucid", DateTimeUtility.NowLucid);
+            json.SetProperty("utcstamp", ClockUtility.UtcStamp);
+            json.SetProperty("nowstamp", ClockUtility.NowStamp);
+            json.SetProperty("nowlucid", ClockUtility.LucidNow);
             json.SetProperty("address", socket.Address);
             json.SetProperty("port", socket.Port);
             json.SetProperty("room", room);
@@ -357,9 +357,9 @@ namespace Apewer.WebSocket
         Json PackMessage(Connection socket, int room = 0, string text = null, Json addition = null)
         {
             var json = Json.NewObject();
-            json.SetProperty("utcstamp", DateTimeUtility.NowUtcStamp);
-            json.SetProperty("nowstamp", DateTimeUtility.NowStamp);
-            json.SetProperty("nowlucid", DateTimeUtility.NowLucid);
+            json.SetProperty("utcstamp", ClockUtility.UtcStamp);
+            json.SetProperty("nowstamp", ClockUtility.NowStamp);
+            json.SetProperty("nowlucid", ClockUtility.LucidNow);
             json.SetProperty("address", socket.Address);
             json.SetProperty("port", socket.Port);
             json.SetProperty("room", room);

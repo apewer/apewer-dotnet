@@ -124,7 +124,7 @@ namespace Apewer.Internals
                         if (!CanRead(memory, valuelength)) break;
                         var buffer = new byte[valuelength];
                         memory.Read(buffer, 0, valuelength);
-                        value = ByteHelper.Clone(buffer);
+                        value = BinaryUtility.Clone(buffer);
                     }
 
                     if (_dict.ContainsKey(key)) continue;
@@ -196,7 +196,7 @@ namespace Apewer.Internals
             if (key == null) return false;
             lock (argValue)
             {
-                if (argValue != null) value = ByteHelper.Clone(argValue);
+                if (argValue != null) value = BinaryUtility.Clone(argValue);
             }
             if (_valueinbound != null)
             {

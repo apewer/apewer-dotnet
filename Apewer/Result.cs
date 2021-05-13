@@ -188,7 +188,7 @@ namespace Apewer
         public Result(T entity) { Construct(entity, null, null); }
 
         /// <summary>创建带有实体和消息的结果。</summary>
-        public Result(T argEntity, params string[] message) { Construct(argEntity, null, TextGenerator.Merge(message)); }
+        public Result(T entity, params string[] message) { Construct(entity, null, TextGenerator.Merge(message)); }
 
         /// <summary>创建带有错误消息的结果。</summary>
         public static Result<T> Error(params string[] message)

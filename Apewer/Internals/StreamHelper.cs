@@ -35,7 +35,7 @@ namespace Apewer.Internals
             }
         }
 
-        public static long Read(Stream source, Stream destination, int argBuffer = Constant.DefaultBufferCapacity, Action<Int64> progress = null)
+        public static long Read(Stream source, Stream destination, int argBuffer = Constant.DefaultBufferCapacity, Action<long> progress = null)
         {
             if (source == null) return 0;
             if (destination == null) return 0;
@@ -62,7 +62,7 @@ namespace Apewer.Internals
             return result;
         }
 
-        public static byte[] Read(Stream argSource, int argBuffer = Constant.DefaultBufferCapacity, Action<Int64> argCallback = null)
+        public static byte[] Read(Stream argSource, int argBuffer = Constant.DefaultBufferCapacity, Action<long> argCallback = null)
         {
             var memory = new MemoryStream();
             Read(argSource, memory, argBuffer, argCallback);
@@ -71,7 +71,7 @@ namespace Apewer.Internals
             return result;
         }
 
-        public static long Read(IEnumerable<Stream> argSource, Stream argDestination, bool argDispose = false, int argBuffer = Constant.DefaultBufferCapacity, Action<Int64> argCallback = null)
+        public static long Read(IEnumerable<Stream> argSource, Stream argDestination, bool argDispose = false, int argBuffer = Constant.DefaultBufferCapacity, Action<long> argCallback = null)
         {
             var result = 0L;
             if (argSource != null)

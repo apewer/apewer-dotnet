@@ -4,6 +4,15 @@ using Apewer.Network;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Net;
+
+#if NETFX
+using System.Web;
+#endif
+
+#if NETCORE
+using Microsoft.AspNetCore.Http;
+#endif
 
 namespace Apewer.Web
 {
@@ -14,14 +23,6 @@ namespace Apewer.Web
     {
 
         private Json _data = null;
-
-#if NETFX
-        internal System.Web.HttpContext Context { get; set; }
-#endif
-
-#if NETCORE
-        internal Microsoft.AspNetCore.Http.HttpContext Context { get; set; }
-#endif
 
         /// <summary>客户端 IP 地址。</summary>
         public string IP { get; set; }
