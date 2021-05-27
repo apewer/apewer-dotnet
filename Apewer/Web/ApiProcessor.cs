@@ -647,7 +647,8 @@ namespace Apewer.Web
             // 用户数据。
             json.SetProperty("data", response.Data);
 
-            var text = json.ToString(ApiOptions.JsonIndent);
+            var indented = ApiOptions.JsonIndent || response.Indented;
+            var text = json.ToString(indented);
             return text;
         }
 

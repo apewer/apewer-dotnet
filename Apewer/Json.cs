@@ -1430,26 +1430,18 @@ namespace Apewer
             {
                 return json._jvalue.Value.ToString();
             }
+
             return json._jtoken.ToString(indented ? Formatting.Indented : Formatting.None);
         }
 
         /// <summary>从 Json 到 String 的隐式转换，默认不缩进。</summary>
-        public static implicit operator string(Json json)
-        {
-            return Export(json, false);
-        }
+        public static implicit operator string(Json json) => Export(json, false);
 
         /// <summary>生成字符串，默认不缩进。若类型为 String，则导出 String 值。</summary>
-        public override string ToString()
-        {
-            return Export(this, false);
-        }
+        public override string ToString() => Export(this, false);
 
         /// <summary>生成字符串，可指定缩进。若类型为 String，则导出 String 值，忽略缩进。</summary>
-        public string ToString(bool indented)
-        {
-            return Export(this, indented);
-        }
+        public string ToString(bool indented) => Export(this, indented);
 
         #endregion
 

@@ -17,6 +17,7 @@ namespace Apewer.Source
     {
 
         /// <summary>尝试解析 Access 文件的密码。</summary>
+        /// <remarks>当操作系统启用随机化内存分配时，此方法可能会产生异常。</remarks>
         public static string[] ParsePassword(string path) => AccessHelper.GetPassword(path);
 
     }

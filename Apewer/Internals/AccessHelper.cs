@@ -44,11 +44,15 @@ namespace Apewer.Internals
         {
             file.Position = 0L;
             file.Seek(0L, SeekOrigin.Begin);
-            var password = func(file);
+            try
+            {
+                var password = func(file);
 
-            if (string.IsNullOrEmpty(password)) return;
-            if (list.Contains(password)) return;
-            list.Add(password);
+                if (string.IsNullOrEmpty(password)) return;
+                if (list.Contains(password)) return;
+                list.Add(password);
+            }
+            catch { }
         }
 
         #region 方式 1

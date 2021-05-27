@@ -20,7 +20,7 @@
 		<Description></Description>
 		<RootNamespace>Apewer</RootNamespace>
 		<Product>Apewer Libraries</Product>
-		<Version>6.3.0</Version>
+		<Version>6.3.1</Version>
 	</PropertyGroup>
 
 	<!-- NuGet -->

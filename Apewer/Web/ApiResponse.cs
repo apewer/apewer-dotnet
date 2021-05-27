@@ -44,6 +44,9 @@ namespace Apewer.Web
         /// <remarks>在 .NET Framework 中，此设置可能无效。</remarks>
         public int Expires { get; set; }
 
+        /// <summary>当响应 Json 时，强制缩进排版。</summary>
+        public bool Indented { get; set; } = false;
+
         /// <summary>自定义数据。</summary>
         public Json Data
         {
