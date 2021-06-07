@@ -750,32 +750,43 @@ namespace Apewer
 
         #region Assembly
 
-        /// <summary>获取当前进程程序集的资源。</summary>
-        public static byte[] GetAssemblyResource(string name)
-        {
-            var assembly = Assembly.GetExecutingAssembly();
-            return GetAssemblyResource(assembly, name);
-        }
-
-        /// <summary>获取指定程序集的资源。</summary>
-        public static byte[] GetAssemblyResource(Assembly assembly, string name)
-        {
-            var result = Constant.EmptyBytes;
-            if (assembly == null) return null;
-            try
-            {
-                var source = assembly.GetManifestResourceStream(name);
-                result = StreamHelper.Read(source);
-                Dispose(source);
-            }
-            finally { }
-            return result;
-        }
-
-        /// <summary>获取已加载的程序集。</summary>
-        public static Assembly[] GetLoadedAssemblies()
+        /// <summary>列出当前域中的程序集。</summary>
+        public static Assembly[] ListLoadedAssemblies()
         {
             return AppDomain.CurrentDomain.GetAssemblies();
+        }
+
+        /// <summary>从指定的程序集加载资源。</summary>
+        /// <param name="name">资源的名称。</param>
+        /// <param name="assembly">程序集，为 NULL 值时指向 CallingAssembly。</param>
+        /// <returns>该资源的流，发生错误时返回 NULL 值。</returns>
+        /// <remarks>此方法不引发异常。</remarks>
+        public static Stream OpenResource(string name, Assembly assembly = null)
+        {
+            var stream = null as Stream;
+            try
+            {
+                var asm = assembly ?? Assembly.GetCallingAssembly();
+                stream = asm.GetManifestResourceStream(name);
+            }
+            catch { }
+            return null;
+        }
+
+        /// <summary>从程序集获取资源，读取到内存流。发生错误时返回 NULL 值，不引发异常。</summary>
+        /// <param name="name">资源的名称。</param>
+        /// <param name="assembly">程序集，为 NULL 值时指向 CallingAssembly。</param>
+        /// <returns>该资源的流，发生错误时返回 NULL 值。</returns>
+        /// <remarks>此方法不引发异常。</remarks>
+        public static MemoryStream GetResource(string name, Assembly assembly = null)
+        {
+            var res = OpenResource(name, assembly);
+            if (res == null) return null;
+
+            var memory = new MemoryStream();
+            BinaryUtility.Read(res, memory);
+            res.Dispose();
+            return memory;
         }
 
         #endregion

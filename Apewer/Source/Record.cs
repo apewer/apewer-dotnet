@@ -11,6 +11,9 @@ namespace Apewer.Source
     public class Record : IRecord
     {
 
+        private const int DefaultLength = 191;
+        private const int KeyLength = 128;
+
         [NonSerialized]
         private string _created = "";
 
@@ -26,13 +29,13 @@ namespace Apewer.Source
         [NonSerialized]
         private string _key = GenerateKey();
 
-        /// <summary>记录的创建时间，NVarChar 255 类型，值为执行 INSERT INTO 语句时的时间。</summary>
-        [Column("_created", ColumnType.NVarChar255)]
-        public virtual string Created { get { return _created; } set { _created = TextModifier.Compact(value, 255); } }
+        /// <summary>记录的创建时间，值为执行 INSERT INTO 语句时的时间。</summary>
+        [Column("_created", ColumnType.NVarChar, DefaultLength)]
+        public virtual string Created { get { return _created; } set { _created = TextModifier.Compact(value, DefaultLength); } }
 
-        /// <summary>记录的更新时间，NVarChar 255 类型，每次对此记录执行 UPDATE 时应更新此值为当前系统时间。</summary>
-        [Column("_updated", ColumnType.NVarChar255)]
-        public virtual string Updated { get { return _updated; } set { _updated = TextModifier.Compact(value, 255); } }
+        /// <summary>记录的更新时间，类型，每次对此记录执行 UPDATE 时应更新此值为当前系统时间。</summary>
+        [Column("_updated", ColumnType.NVarChar, DefaultLength)]
+        public virtual string Updated { get { return _updated; } set { _updated = TextModifier.Compact(value, DefaultLength); } }
 
         /// <summary>记录的标记，Int64 类型，区分记录的状态。</summary>
         [Column("_flag", ColumnType.Integer)]
@@ -42,9 +45,9 @@ namespace Apewer.Source
         [Column("_remark", ColumnType.NText)]
         public virtual string Remark { get { return _remark; } set { _remark = TextModifier.Compact(value); } }
 
-        /// <summary>记录唯一键，NVarChar 128 类型，一般使用 GUID 的字符串形式。</summary>
-        [Column("_key", ColumnType.NVarChar, 128)]
-        public virtual string Key { get { return _key; } set { _key = TextModifier.Compact(value, 128); } }
+        /// <summary>记录唯一键，一般使用 GUID 的字符串形式。</summary>
+        [Column("_key", ColumnType.NVarChar, KeyLength)]
+        public virtual string Key { get { return _key; } set { _key = TextModifier.Compact(value, KeyLength); } }
 
         /// <summary>重置主键。</summary>
         internal static void ResetKey(Record record)

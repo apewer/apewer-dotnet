@@ -452,15 +452,15 @@ namespace Apewer.Web
             var ps = new List<string>();
             foreach (var kvp in cookies)
             {
-                var k = kvp.Key;
-                var v = kvp.Value;
+                var k = kvp.Key ?? "";
+                var v = kvp.Value ?? "";
                 if (k.IsEmpty()) continue;
-                ps.Add(TextUtility.Merge(k, "="), v);
+                ps.Add(TextUtility.Merge(k, "=", v));
             }
 
             if (ps.Count < 1) return null;
 
-            var value = TextUtility.Merge("; ", ps);
+            var value = TextUtility.Join("; ", ps);
             return AddHeader("Set-Cookie", value);
         }
 

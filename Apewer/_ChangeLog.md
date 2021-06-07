@@ -1,6 +1,12 @@
 ﻿
 ### 最新提交
 
+### 6.3.2
+- RuntimeUtility：调整了 Assembly 的方法名称；
+- Surface：迁移获取字形的方法到 FormsUtility，不再提供 FontInstance 类；
+- Source：调整 ColumnAttribute 和 Record 的默认字段长度从 255 到 191；
+- Web：修正无法设置 Cookie 的问题。
+
 ### 6.3.1
 - Source：修正了多次获取 Access 密码会报错的问题；
 - Web：对 ApiResponse 中增加 Indented，支持对单个 API 的响应强制缩进排版。

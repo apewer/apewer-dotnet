@@ -10,7 +10,7 @@ namespace Apewer.Surface
 {
 
     /// <summary></summary>
-    public class FontInstance
+    internal class FontInstance
     {
 
         private FontFamily _fontfamily = null;

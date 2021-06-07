@@ -46,6 +46,18 @@ namespace Apewer
         }
 
         /// <summary>从 NTP 服务器获取 UTC 时间。</summary>
+        /// <remarks>
+        /// Worldwide: pool.ntp.org<br/>
+        /// Asia: asia.pool.ntp.org<br/>
+        /// Europe: europe.pool.ntp.org<br/>
+        /// North: America north-america.pool.ntp.org<br/>
+        /// Oceania: oceania.pool.ntp.org<br/>
+        /// South America: south-america.pool.ntp.org<br/>
+        /// Windows: time.windows.com<br/>
+        /// Windows: time.nist.gov<br/>
+        /// China: us.ntp.org.cn<br/>
+        /// China: edu.ntp.org.cn<br/>
+        /// </remarks>
         public static DateTime GetUtcFromNtp(string server = "pool.ntp.org", int port = 123, int timeout = 1000)
         {
             try
@@ -57,7 +69,9 @@ namespace Apewer
                     return GetUtcFromNtp(endpoint, timeout);
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+            }
             return ClockUtility.Zero;
         }
 
@@ -89,7 +103,9 @@ namespace Apewer
                 var utc = (new DateTime(1900, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)).AddMilliseconds(milliseconds);
                 return utc;
             }
-            catch { }
+            catch (Exception ex)
+            {
+            }
             return ClockUtility.Zero;
         }
 

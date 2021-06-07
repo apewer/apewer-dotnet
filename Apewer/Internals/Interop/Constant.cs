@@ -72,6 +72,8 @@ namespace Apewer.Internals.Interop
         /// <summary></summary>
         public const int GWL_EXSTYLE = -20;
 
+        public const uint GGI_MARK_NONEXISTING_GLYPHS = 0x01;
+
         /// <summary></summary>
         public const int INVALID_HANDLE_VALUE = -1;
 

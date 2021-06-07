@@ -7,7 +7,7 @@ using System.Text;
 namespace Apewer.Source
 {
 
-    /// <summary>数据库中的列，类型默认为 NVarChar(255)，错误类型将修正为 NText。</summary>
+    /// <summary>数据库中的列，类型默认为 NVarChar(191)，错误类型将修正为 NText。</summary>
     [Serializable]
     [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
     public sealed class ColumnAttribute : Attribute
@@ -25,14 +25,14 @@ namespace Apewer.Source
 
         /// <summary>使用自动的列名称。当类型为 VarChar 或 NVarChar 时必须指定长度。</summary>
         /// <exception cref="System.ArgumentException"></exception>
-        public ColumnAttribute(ColumnType type = ColumnType.NVarChar255, int length = 0)
+        public ColumnAttribute(ColumnType type = ColumnType.NVarChar, int length = 191)
         {
             New(null, type, length, true);
         }
 
         /// <summary>使用指定的列名称。当类型为 VarChar 或 NVarChar 时必须指定长度。</summary>
         /// <exception cref="System.ArgumentException"></exception>
-        public ColumnAttribute(string field, ColumnType type = ColumnType.NVarChar255, int length = 0)
+        public ColumnAttribute(string field, ColumnType type = ColumnType.NVarChar, int length = 191)
         {
             New(field, type, length, false);
         }
@@ -113,6 +113,7 @@ namespace Apewer.Source
                     _length = length;
                     break;
             }
+            Lock();
         }
 
         /// <summary>锁定属性，阻止修改。</summary>
