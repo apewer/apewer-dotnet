@@ -172,43 +172,42 @@ namespace Apewer
         }
 
         /// <summary>获取指定目录的子目录，可指定递归子目录。</summary>
-        public static List<string> GetSubDirectories(string directory, bool recursive = false, bool recurPrecedence = true) => GetSubDirectories(directory, recursive ? -1 : 0, recurPrecedence);
+        public static List<string> GetSubDirectories(string dirPath, bool recursive = false, bool recurPrecedence = true) => GetSubDirectories(dirPath, recursive ? -1 : 0, recurPrecedence);
 
         /// <summary>获取指定目录下子目录的路径。</summary>
-        /// <param name="directory">顶级目录。</param>
+        /// <param name="dirPath">顶级目录。</param>
         /// <param name="recurDepth">子目录递归深度，指定为 0 时不递归，指定为 -1 时无限递归。</param>
         /// <param name="recurPrecedence">优先排列递归项。</param>
-        public static List<string> GetSubDirectories(string directory, int recurDepth, bool recurPrecedence = true)
+        public static List<string> GetSubDirectories(string dirPath, int recurDepth, bool recurPrecedence = true)
         {
             var list = new List<string>();
-            if (string.IsNullOrEmpty(directory)) return list;
+            if (string.IsNullOrEmpty(dirPath)) return list;
 
             var directories = new string[0];
-
             try
             {
-                directories = Directory.GetDirectories(directory);
+                directories = Directory.GetDirectories(dirPath);
             }
             catch { }
 
-            foreach (var d in directories)
+            foreach (var dir in directories)
             {
                 var recurlist = new List<string>();
                 if (recurDepth != 0)
                 {
                     var depth = (recurDepth > 0) ? recurDepth - 1 : recurDepth;
-                    var subrecur = GetSubDirectories(d, depth, recurPrecedence);
+                    var subrecur = GetSubDirectories(dir, depth, recurPrecedence);
                     recurlist.AddRange(subrecur);
                 }
 
                 if (recurPrecedence)
                 {
                     list.AddRange(recurlist);
-                    list.Add(d);
+                    list.Add(dir);
                 }
                 else
                 {
-                    list.Add(d);
+                    list.Add(dir);
                     list.AddRange(recurlist);
                 }
             }
@@ -217,33 +216,33 @@ namespace Apewer
         }
 
         /// <summary>获取指定目录的子文件，可指定递归子目录。</summary>
-        public static List<string> GetSubFiles(string path, bool recursive = false, bool recurPrecedence = true) => GetSubFiles(path, recursive ? -1 : 0, recurPrecedence);
+        public static List<string> GetSubFiles(string dirPath, bool recursive = false, bool recurPrecedence = true) => GetSubFiles(dirPath, recursive ? -1 : 0, recurPrecedence);
 
         /// <summary>获取指定目录下子文件的路径。</summary>
-        /// <param name="directory">顶级目录。</param>
+        /// <param name="dirPath">顶级目录。</param>
         /// <param name="recurDepth">子目录递归深度，指定为 0 时不递归，指定为 -1 时无限递归。</param>
         /// <param name="recurPrecedence">优先排列递归项。</param>
-        public static List<string> GetSubFiles(string directory, int recurDepth, bool recurPrecedence = true)
+        public static List<string> GetSubFiles(string dirPath, int recurDepth, bool recurPrecedence = true)
         {
             var list = new List<string>();
-            if (string.IsNullOrEmpty(directory)) return list;
+            if (string.IsNullOrEmpty(dirPath)) return list;
 
             var dirs = new List<string>();
             if (recurDepth == 0)
             {
-                dirs.Add(directory);
+                dirs.Add(dirPath);
             }
             else
             {
-                var recurdicrotylist = GetSubDirectories(directory, recurDepth, recurPrecedence);
+                var recurdicrotylist = GetSubDirectories(dirPath, recurDepth, recurPrecedence);
                 if (recurPrecedence)
                 {
                     dirs.AddRange(recurdicrotylist);
-                    dirs.Add(directory);
+                    dirs.Add(dirPath);
                 }
                 else
                 {
-                    dirs.Add(directory);
+                    dirs.Add(dirPath);
                     dirs.AddRange(recurdicrotylist);
                 }
             }
@@ -459,16 +458,61 @@ namespace Apewer
         }
 
         /// <summary>读取文件，获取文件内容。当文件为 UTF-8 文本文件时，可去除 BOM 头。</summary>
+        /// <remarks>注：<br />字节数组最大为 2GB；<br />此方法不抛出异常，读取失时返回空字节数组。</remarks>
         public static byte[] ReadFile(string path, bool wipeBom = false)
         {
+            const int Buffer = 1048576;
+
             if (!FileExists(path)) return Constant.EmptyBytes;
             lock (Locker)
             {
                 try
                 {
-                    var bytes = File.ReadAllBytes(path);
-                    if (wipeBom) bytes = BinaryUtility.WipeTextBom(bytes);
-                    return bytes;
+                var result = new byte[0];
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    if (!stream.CanRead) return Constant.EmptyBytes;
+                    stream.Position = 0;
+
+                    var length = stream.Length;
+                    if (length < 1) return Constant.EmptyBytes;
+                    if (length > int.MaxValue) return Constant.EmptyBytes;
+
+                    var offset = 0L;
+                    if (wipeBom && length >= 3)
+                    {
+                        var head = new byte[3];
+                        stream.Read(head, 0, 3);
+                        if (BinaryUtility.ContainsBOM(head))
+                        {
+                            var capacity = length - 3;
+                            result = new byte[capacity];
+                        }
+                        else
+                        {
+                            result = new byte[length];
+                            result[0] = head[0];
+                            result[1] = head[1];
+                            result[2] = head[2];
+                            offset = 3;
+                        }
+                    }
+                    else
+                    {
+                        result = new byte[length];
+                    }
+
+                    var block = new byte[Buffer];
+                    while (true)
+                    {
+                        var read = stream.Read(block, 0, Buffer);
+                        if (read < 1) break;
+
+                        Array.Copy(block, 0, result, offset, read);
+                        offset += read;
+                    }
+                }
+                return result;
                 }
                 catch { }
             }

@@ -140,7 +140,7 @@ namespace Newtonsoft.Json.Serialization
             return property;
         }
 
-#if NETFX
+#if NETFX || NETSTANDARD2_0
         private bool TryGetValue(string key, out JsonProperty item)
 #else
         private new bool TryGetValue(string key, out JsonProperty item)

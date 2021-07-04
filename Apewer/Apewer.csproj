@@ -9,7 +9,7 @@
 		<LangVersion>latest</LangVersion>
 		<NoWarn>CS0108,CS0162,CS0414,CS0612,CS0618,CS0649,CS1589,CS1570,CS1572,CS1573,CS3019,CS3021</NoWarn>
 		<OutputType>Library</OutputType>
-		<TargetFrameworks>netcoreapp3.1;netstandard2.1;net461;net40;net20</TargetFrameworks>
+		<TargetFrameworks>netcoreapp3.1;netstandard2.1;netstandard2.0;net461;net40;net20</TargetFrameworks>
 	</PropertyGroup>
 
 	<!-- 程序集信息 -->
@@ -20,7 +20,7 @@
 		<Description></Description>
 		<RootNamespace>Apewer</RootNamespace>
 		<Product>Apewer Libraries</Product>
-		<Version>6.3.2</Version>
+		<Version>6.3.3</Version>
 	</PropertyGroup>
 
 	<!-- NuGet -->
@@ -40,6 +40,12 @@
 	<!-- .NET Standard 2.1 -->
 	<PropertyGroup Condition="'$(TargetFramework)'=='netstandard2.1'">
 		<AssemblyTitle>$(AssemblyName) - .NET Standard 2.1</AssemblyTitle>
+		<DefineConstants>NETSTD;HAVE_ASYNC;HAVE_BIG_INTEGER;$(DefineConstants);$(AdditionalConstants)</DefineConstants>
+	</PropertyGroup>
+
+	<!-- .NET Standard 2.0 -->
+	<PropertyGroup Condition="'$(TargetFramework)'=='netstandard2.0'">
+		<AssemblyTitle>$(AssemblyName) - .NET Standard 2.0</AssemblyTitle>
 		<DefineConstants>NETSTD;HAVE_ASYNC;HAVE_BIG_INTEGER;$(DefineConstants);$(AdditionalConstants)</DefineConstants>
 	</PropertyGroup>
 

@@ -69,9 +69,7 @@ namespace Apewer
                     return GetUtcFromNtp(endpoint, timeout);
                 }
             }
-            catch (Exception ex)
-            {
-            }
+            catch { }
             return ClockUtility.Zero;
         }
 
@@ -103,9 +101,7 @@ namespace Apewer
                 var utc = (new DateTime(1900, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)).AddMilliseconds(milliseconds);
                 return utc;
             }
-            catch (Exception ex)
-            {
-            }
+            catch { }
             return ClockUtility.Zero;
         }
 
@@ -122,10 +118,9 @@ namespace Apewer
 
         #region ARP
 
-#if NET40 || NET461
-
         /// <summary>发送 ARP 请求，获取目标 IP 地址对应设备的 MAC 地址，MAC 格式为 01-23-45-67-89-AB。</summary>
         /// <param name="ip">目标 IP 地址。</param>
+        /// <remarks>注：<br />仅 Windows 可用。</remarks>
         /// <returns>MAC 地址。</returns>
         public static string SendARP(string ip)
         {
@@ -145,8 +140,6 @@ namespace Apewer
             }
             return "";
         }
-
-#endif
 
         #endregion
 

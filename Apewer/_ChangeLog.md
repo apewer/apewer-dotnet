@@ -1,6 +1,12 @@
 ﻿
 ### 最新提交
 
+### 6.3.3
+- 全局：恢复 .NET Standard 2.0 的输出，用于支持 .NET Framework 4.6.1；
+- StorageUtility：优化了 ReadFile 的内存占用；
+- Web：优化 ApiProgram 的初始化，减少并发时的问题；
+- Web：Static 控制器支持列出子项。
+
 ### 6.3.2
 - RuntimeUtility：调整了 Assembly 的方法名称；
 - Surface：迁移获取字形的方法到 FormsUtility，不再提供 FontInstance 类；

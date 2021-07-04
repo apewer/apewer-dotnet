@@ -18,6 +18,11 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
+using static Apewer.Internals.Interop.Constant;
+using static Apewer.Internals.Interop.AdvApi32;
+using static Apewer.Internals.Interop.Kernel32;
+using static Apewer.Internals.Interop.User32;
+
 namespace Apewer
 {
 
@@ -47,6 +52,36 @@ namespace Apewer
 
         /// <summary>当前操作系统是 Linux。</summary>
         public static bool IsLinux { get => CheckOsType() == 3; }
+
+#if NETFX
+
+        /// <summary>获取内存容量。</summary>
+        public static long RamTotal
+        {
+            get
+            {
+                try
+                {
+                    var mos = new ManagementObjectSearcher();
+                    mos.Query = new SelectQuery("win32_physicalmemory", "", new string[] { "capacity" });
+                    var moc = mos.Get();
+                    var total = 0L;
+                    foreach (var mbo in moc)
+                    {
+                        var value = mbo.Properties["capacity"].Value;
+                        if (value != null)
+                        {
+                            total += long.Parse(value.ToString());
+                        }
+                    }
+                    return total;
+                }
+                catch { }
+                return 0;
+            }
+        }
+
+#endif
 
         #endregion
 
@@ -323,40 +358,30 @@ namespace Apewer
 
         #endregion
 
-        #region 硬件。
+        #region 硬件 & 电源。
 
         private static void ExitWindows(int flag)
         {
-            bool ok;
             TokenPrivilege tp;
-            IntPtr hproc = Kernel32.GetCurrentProcess();
+            IntPtr hproc = GetCurrentProcess();
             IntPtr htok = IntPtr.Zero;
-            ok = AdvApi32.OpenProcessToken(hproc, Constant.TOKEN_ADJUST_PRIVILEGES | Constant.TOKEN_QUERY, ref htok);
+            OpenProcessToken(hproc, TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, ref htok);
             tp.Count = 1;
             tp.Luid = 0;
-            tp.Attr = Constant.SE_PRIVILEGE_ENABLED;
-            ok = AdvApi32.LookupPrivilegeValueA(null, Constant.SE_SHUTDOWN_NAME, ref tp.Luid);
-            ok = AdvApi32.AdjustTokenPrivileges(htok, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
-            ok = User32.ExitWindowsEx(flag, 0);
+            tp.Attr = SE_PRIVILEGE_ENABLED;
+            LookupPrivilegeValue(null, SE_SHUTDOWN_NAME, ref tp.Luid);
+            AdjustTokenPrivileges(htok, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+            ExitWindowsEx(flag, 0);
         }
 
-        /// <summary>强制关机。</summary>
-        public static void Shutdown()
-        {
-            ExitWindows(Constant.EWX_FORCE | Constant.EWX_POWEROFF);
-        }
+        /// <summary>关机。</summary>
+        public static void Shutdown() => ExitWindows(EWX_FORCE | EWX_POWEROFF);
 
-        /// <summary>强制重启。</summary>
-        public static void Reboot()
-        {
-            ExitWindows(Constant.EWX_FORCE | Constant.EWX_REBOOT);
-        }
+        /// <summary>重启。</summary>
+        public static void Reboot() => ExitWindows(EWX_FORCE | EWX_REBOOT);
 
-        /// <summary>强制注销。</summary>
-        public static void LogOff()
-        {
-            ExitWindows(Constant.EWX_FORCE | Constant.EWX_LOGOFF);
-        }
+        /// <summary>注销。</summary>
+        public static void LogOff() => ExitWindows(EWX_FORCE | EWX_LOGOFF);
 
 #if NETFX
 
@@ -561,12 +586,22 @@ namespace Apewer
             User32.mouse_Callback(MouseCallbackFlag.RightUp, x, y, 0, UIntPtr.Zero);
         }
 
+        private static IntPtr GetHINSTANCE(Module m)
+        {
+            if ((object)m == null)
+            {
+                throw new ArgumentNullException("m");
+            }
+            return (IntPtr)(-1);
+        }
+
         /// <summary>钩住鼠标。当前线程必须具有消息循环。</summary>
         private static int HookMouse(Func<MouseEvent, bool> func)
         {
             if (func == null) return 0;
             var proc = new HookProc(LowLevelMouseProc);
-            var hInstance = Marshal.GetHINSTANCE(Assembly.GetExecutingAssembly().GetModules()[0]);
+            // var hInstance = Marshal.GetHINSTANCE(Assembly.GetExecutingAssembly().GetModules()[0]);
+            var hInstance = GetHINSTANCE(Assembly.GetExecutingAssembly().GetModules()[0]);
             var hook = 0;
             hook = User32.SetWindowsHookEx(Constant.WH_MOUSE_LL, (int nCode, IntPtr wParam, IntPtr lParam) =>
             {

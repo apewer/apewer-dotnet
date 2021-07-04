@@ -131,6 +131,14 @@ namespace Apewer.Internals.Interop
         [DllImport("user32.dll")]
         public static extern void keybd_Callback(byte bVk, byte bScan, uint dwFlags, uint dwExtraInfo);
 
+        /// <summary>发送键盘事件。</summary>
+        /// <param name="bVk" >按键的虚拟键值</param>
+        /// <param name= "bScan" >扫描码，一般不用设置，用 0 代替。</param>
+        /// <param name= "dwFlags" >选项标志：0 按下，2 释放。</param>
+        /// <param name= "dwExtraInfo">扩展信息，默认为 0。</param>
+        [DllImport("user32.dll")]
+        public static extern void keybd_event(byte bVk, byte bScan, int dwFlags, int dwExtraInfo);
+
         /// <summary></summary>
         /// <param name="type"></param>
         /// <returns></returns>

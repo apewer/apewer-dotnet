@@ -23,7 +23,7 @@ namespace Apewer.Web
 #if NETFX || NETCORE
 
         /// <summary>在当前线程运行标准应用程序消息循环。</summary>
-        public static void RunMessageLoop() => Application.Run();
+        protected static void RunMessageLoop() => Application.Run();
 
 #endif
 
@@ -106,7 +106,6 @@ namespace Apewer.Web
     public partial class ApiProgram : IHttpHandler, IHttpModule
     {
 
-        private bool _initialized = false;
         private Action _before = null;
 
         /// <summary>仅运行在 IIS 中时会对此类型创建实例。</summary>
@@ -116,7 +115,25 @@ namespace Apewer.Web
             _before = before;
         }
 
-    #region IHttpHandler
+        #region Initialize
+
+        private static object InitLocker = new object();
+        private bool _initialized = false;
+
+        private void Initialize(Action action)
+        {
+            if (_initialized) return;
+            lock (InitLocker)
+            {
+                if (_initialized) return;
+                action?.Invoke();
+                _initialized = true;
+            }
+        }
+
+        #endregion
+
+        #region IHttpHandler
 
         /// <summary></summary>
         public bool IsReusable { get { return false; } }
@@ -138,18 +155,13 @@ namespace Apewer.Web
             //    return;
             //}
 
-            if (!_initialized)
-            {
-                _initialized = true;
-                var before = _before;
-                before?.Invoke();
-            }
+            Initialize(_before);
             ApiInvoker.IIS(context);
         }
 
-    #endregion
+        #endregion
 
-    #region IHttpModule
+        #region IHttpModule
 
         /// <summary></summary>
         public void Dispose() { }
@@ -166,7 +178,7 @@ namespace Apewer.Web
             };
         }
 
-    #endregion
+        #endregion
 
     }
 

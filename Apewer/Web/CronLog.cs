@@ -44,7 +44,7 @@ namespace Apewer.Web
         }
 
         /// <summary>向控制台写入文本的 Log 处理程序。</summary>
-        public static void Console(string text) => Logger.Console.Text(nameof (CronLog), text);
+        public static void Console(string text) => Logger.Web.Text("Cron", text);
 
     }
 

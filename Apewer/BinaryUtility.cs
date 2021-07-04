@@ -153,6 +153,9 @@ namespace Apewer
             return wiped;
         }
 
+        /// <summary>生成新的 GUID 数据。</summary>
+        public static byte[] NewGuid() => Guid.NewGuid().ToByteArray();
+
         #endregion
 
         #region Text

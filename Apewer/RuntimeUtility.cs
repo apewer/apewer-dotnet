@@ -707,40 +707,35 @@ namespace Apewer
             if (milliseconds > 0) Thread.Sleep(milliseconds);
         }
 
-        /// <summary>在后台线程中执行，指定 Try 将忽略异常。</summary>
+        private static void Invoke(Action action, bool @try = false)
+        {
+            if (action == null) return;
+            if (@try)
+            {
+                try { action.Invoke(); } catch { }
+            }
+            else { action.Invoke(); }
+        }
+
+        /// <summary>在后台线程中执行，指定 Try 将忽略 Action 抛出的异常。</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static Thread InBackground(Action action, bool @try = false)
         {
             if (action == null) return null;
-            Thread thread;
-            if (@try)
+            var thread = new Thread(delegate (object v)
             {
-                thread = new Thread(delegate (object v)
-                {
-                    try
-                    {
-                        ((Action)v)();
-                    }
-                    catch { }
-                });
-            }
-            else
-            {
-                thread = new Thread(delegate (object v)
-                {
-                    ((Action)v)();
-                });
-            }
+                Invoke(() => ((Action)v)(), @try);
+            });
             thread.IsBackground = true;
             thread.Start(action);
             return thread;
         }
 
-        /// <summary>启动线程。</summary>
-        public static Thread StartThread(Action action, bool background = true)
+        /// <summary>启动线程，指定 Try 将忽略 Action 抛出的异常。</summary>
+        public static Thread StartThread(Action action, bool background = true, bool @try = false)
         {
             if (action == null) return null;
-            var thread = new Thread(new ThreadStart(action));
+            var thread = new Thread(new ThreadStart(() => Invoke(action, @try)));
             thread.IsBackground = background;
             thread.Start();
             return thread;

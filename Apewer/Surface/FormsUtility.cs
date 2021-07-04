@@ -6,6 +6,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Security;
 using System.Reflection;
+using System.Diagnostics;
 
 #if NETFX || NETCORE
 using System.Drawing.Drawing2D;
@@ -13,6 +14,8 @@ using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.Windows.Forms;
 #endif
+
+using static Apewer.Internals.Interop.SHCore;
 
 namespace Apewer.Surface
 {
@@ -25,15 +28,40 @@ namespace Apewer.Surface
         /// <summary>线程锁。</summary>
         public static object ThreadLocker = new object();
 
+        /// <summary>已使用系统 DPI 设置。</summary>
+        public static bool UsedSystemDPI { get; private set; }
+
+        internal static Nullable<float> DpiScale { get; set; }
+
 #if NETFX || NETCORE
 
         /// <summary>窗体启动初始化。</summary>
         [STAThread]
-        public static void StartInitialization()
+        public static void StartInitialization(bool useSystemDPI = false)
         {
             Control.CheckForIllegalCrossThreadCalls = false;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            // Application.SetCompatibleTextRenderingDefault(true);
+
+            if (useSystemDPI) UseSystemDPI();
+        }
+
+        /// <summary>使用系统的 DPI 设置。</summary>
+        public static void UseSystemDPI()
+        {
+            if (UsedSystemDPI) return;
+            UsedSystemDPI = true;
+
+#if NETCORE
+            Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+#else
+            SetProcessDpiAwareness(PROCESS_DPI_AWARENESS.Process_System_DPI_Aware);
+            Marshal.GetLastWin32Error();
+            PROCESS_DPI_AWARENESS awareness;
+            GetProcessDpiAwareness(Process.GetCurrentProcess().Handle, out awareness);
+            Marshal.GetLastWin32Error();
+#endif
         }
 
         /// <summary>禁用跨线程调用检查。</summary>
@@ -373,6 +401,16 @@ namespace Apewer.Surface
         }
 
 #endif
+
+        #endregion
+
+        #region Aero
+
+        /// <summary>获取 DWM 的 Composition 启用状态。</summary>
+        public static bool DwmIsCompositionEnabled
+        {
+            get => DwmApi.DwmIsCompositionEnabled();
+        }
 
         #endregion
 

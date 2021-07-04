@@ -14,9 +14,9 @@ namespace Apewer
     {
 
         /// <summary></summary>
-        public ObjectSet(bool autotrim)
+        public ObjectSet(bool autoTrim)
         {
-            AutoTrim = autotrim;
+            AutoTrim = autoTrim;
         }
 
         /// <summary></summary>
@@ -62,9 +62,9 @@ namespace Apewer
         }
 
         /// <summary>构造函数。</summary>
-        public ObjectSet(bool autotrim)
+        public ObjectSet(bool autoTrim)
         {
-            _autotrim = autotrim;
+            _autotrim = autoTrim;
             _origin = new Dictionary<string, T>();
         }
 
