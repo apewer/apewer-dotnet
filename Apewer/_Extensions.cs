@@ -492,10 +492,10 @@ public static class Extensions
     #region Source
 
     /// <summary>为记录的 Key 属性设置新值。</summary>
-    public static void ResetKey(this Record @this) => Record.ResetKey(@this);
+    public static void ResetKey(this IRecord @this) => Record.ResetKey(@this);
 
     /// <summary>修补基本属性。</summary>
-    public static void FixProperties(this Record @this) => Record.FixProperties(@this);
+    public static void FixProperties(this IRecord @this) => Record.FixProperties(@this);
 
     /// <summary></summary>
     public static DateTime DateTime(this IQuery @this, int row, string column) => Query.DateTime(@this, row, column);

@@ -22,7 +22,7 @@ namespace Apewer.Source
     public class MySql : IDatabase, IOrm, IDisposable
     {
 
-#region fields & properties
+        #region fields & properties
 
         private const string EmptyString = TextUtility.EmptyString;
 
@@ -70,9 +70,9 @@ namespace Apewer.Source
             Pass = pass;
         }
 
-#endregion
+        #endregion
 
-#region 日志。
+        #region 日志。
 
         /// <summary>获取或设置日志记录。</summary>
         public Logger Logger { get; set; }
@@ -83,9 +83,9 @@ namespace Apewer.Source
             if (logger != null) logger.Error(this, "MySQL", action, ex.GetType().FullName, ex.Message, addtion);
         }
 
-#endregion
+        #endregion
 
-#region methods
+        #region methods
 
         private string CombineString()
         {
@@ -244,9 +244,9 @@ namespace Apewer.Source
         /// <summary></summary>
         public IExecute Execute(string sql) => Execute(sql, null as IEnumerable<IDataParameter>);
 
-#endregion
+        #endregion
 
-#region ORM
+        #region ORM
 
         private List<string> FirstColumn(string sql)
         {
@@ -409,13 +409,13 @@ namespace Apewer.Source
         public string Initialize(Type model) => Initialize(model, out string sql);
 
         /// <summary></summary>
-        public string Initialize<T>() where T : Record => Initialize(typeof(T));
+        public string Initialize<T>() where T : IRecord => Initialize(typeof(T));
 
         /// <summary></summary>
         public string Initialize(Record model) => (model == null) ? "参数无效。" : Initialize(model.GetType());
 
         /// <summary>插入记录。成功时候返回空字符串，发生异常时返回异常信息。</summary>
-        public string Insert(Record record)
+        public string Insert(IRecord record)
         {
             if (record == null) return "参数无效。";
             record.FixProperties();
@@ -435,7 +435,7 @@ namespace Apewer.Source
         /// <para>更新记录，实体中的 Created 和 Key 属性不被更新。成功时返回空字符串，发生异常时返回异常信息。</para>
         /// <para>无法更新拥有 Independent 特性的模型。</para>
         /// </summary>
-        public string Update(Record record)
+        public string Update(IRecord record)
         {
             if (record == null) return "参数无效。";
             record.FixProperties();
@@ -455,62 +455,24 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        public Result<List<T>> Query<T>(string sql) where T : Record
-        {
-            if (sql.IsEmpty()) return new Result<List<T>>(new ArgumentException());
-            try
-            {
-                // 解析模型，抛出 Exception。
-                TableStructure.ParseModel(typeof(T));
+        public Result<List<IRecord>> Query(Type model, string sql) => OrmHelper.Query(this, model, sql);
 
-                var query = Query(sql) as Query;
-                var list = query.Fill<T>();
-                query.Dispose();
-                return new Result<List<T>>(list);
-            }
-            catch (Exception exception)
-            {
-                return new Result<List<T>>(exception);
-            }
-        }
-
-        /// <summary>获取记录。</summary>
-        public Result<T> Get<T>(string key, long flag = 0) where T : Record
-        {
-            var k = TextUtility.SafeKey(key);
-            if (k.IsEmpty()) new Result<T>(new Exception("参数无效。"));
-            try
-            {
-                var structure = TableStructure.ParseModel(typeof(T));
-                var sqlflag = (flag == 0) ? TextUtility.EmptyString : TextUtility.Merge(" `_flag`=", flag.ToString(), " and");
-                var sqlkey = TextUtility.Merge(" `_key`='", k, "'");
-                var sql = TextUtility.Merge("select * from `", structure.Table, "` where ", sqlflag, sqlkey, " limit 1;");
-                var result = Query<T>(sql);
-                var list = result.Entity;
-                if (list != null && list.Count > 0) return new Result<T>(list[0]);
-                return new Result<T>(null, "无结果。");
-            }
-            catch (Exception exception)
-            {
-                return new Result<T>(exception);
-            }
-        }
+        /// <summary></summary>
+        public Result<List<T>> Query<T>(string sql) where T : IRecord => OrmHelper.Query<T>(this, sql);
 
         /// <summary>获取所有记录。Flag 为 0 时将忽略 Flag 条件。</summary>
-        public Result<List<T>> Query<T>(long flag = 0) where T : Record
+        public Result<List<IRecord>> Query(Type model, long flag = 0) => OrmHelper.Query(this, model, (tn) =>
         {
-            try
-            {
-                var structure = TableStructure.ParseModel(typeof(T));
-                var sqlflag = (flag == 0) ? TextUtility.EmptyString : TextUtility.Merge(" where `_flag`=", flag.ToString());
-                var sql = TextUtility.Merge("select * from `", structure.Table, "`", sqlflag, "; ");
-                return Query<T>(sql);
-            }
-            catch (Exception exception)
-            {
-                return new Result<List<T>>(exception);
-            }
-        }
+            if (flag == 0) return $"select * from `{tn}`; ";
+            return $"select * from `{tn}` where `_flag`={flag}; ";
+        });
+
+        /// <summary>获取所有记录。Flag 为 0 时将忽略 Flag 条件。</summary>
+        public Result<List<T>> Query<T>(long flag = 0) where T : IRecord => OrmHelper.Query<T>(this, (tn) =>
+        {
+            if (flag == 0) return $"select * from `{tn}`; ";
+            return $"select * from `{tn}` where `_flag`={flag}; ";
+        });
 
         /// <summary>获取记录。</summary>
         /// <param name="skip">要跳过的记录数，可用最小值为 0。</param>
@@ -531,33 +493,29 @@ namespace Apewer.Source
             }
         }
 
-        /// <summary>>获取指定类型的主键，按 Flag 属性筛选。</summary>
-        public Result<List<string>> Keys(Type model, long flag = 0)
+        /// <summary>获取记录。</summary>
+        public Result<IRecord> Get(Type model, string key, long flag = 0) => OrmHelper.Get(this, model, key, (tn, sk) =>
         {
-            if (model != null)
-            {
-                try
-                {
-                    var type = model;
-                    var tn = TableStructure.ParseModel(type).Table;
-                    var where = (flag == 0) ? TextUtility.EmptyString : TextUtility.Merge(" where `_flag`=", flag.ToString());
-                    var sql = $"select `_key` from `{tn}`{where}; ";
-                    using (var query = Query(sql) as Query)
-                    {
-                        var list = query.ReadColumn((r) => TextUtility.Trim(query.Text(r, 0)));
-                        return new Result<List<string>>(list);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    return new Result<List<string>>(ex);
-                }
-            }
-            return new Result<List<string>>(new Exception("参数无效。"));
-        }
+            if (flag == 0) return $"select * from `{tn}` where `_key`='{sk}' limit 1;";
+            return $"select * from `{tn}` where `_key`='{sk}' and `_flag`={flag} limit 1;";
+        });
+
+        /// <summary>获取记录。</summary>
+        public Result<T> Get<T>(string key, long flag = 0) where T : IRecord => OrmHelper.Get<T>(this, key, (tn, sk) =>
+        {
+            if (flag == 0) return $"select * from `{tn}` where `_key`='{sk}' limit 1;";
+            return $"select * from `{tn}` where `_key`='{sk}' and `_flag`={flag} limit 1;";
+        });
 
         /// <summary>>获取指定类型的主键，按 Flag 属性筛选。</summary>
-        public Result<List<string>> Keys<T>(long flag = 0) where T : Record => Keys(typeof(T), flag);
+        public Result<List<string>> Keys(Type model, long flag = 0) => OrmHelper.Keys(this, model, (tn) =>
+        {
+            if (flag == 0) return $"select `_key` from `{tn}`;";
+            return $"select `_key` from `{tn}` where `_flag`={flag};";
+        });
+
+        /// <summary>>获取指定类型的主键，按 Flag 属性筛选。</summary>
+        public Result<List<string>> Keys<T>(long flag = 0) where T : IRecord => Keys(typeof(T), flag);
 
         /// <summary>对表添加列，返回错误信息。</summary>
         /// <typeparam name="T">记录类型。</typeparam>
@@ -611,9 +569,9 @@ namespace Apewer.Source
             return error;
         }
 
-#endregion
+        #endregion
 
-#region static
+        #region static
 
         /// <summary>对文本转义，符合 SQL 安全性。可根据字段类型限制 UTF-8 字节数，默认为 0 时不限制字节数。</summary>
         public static string Escape(string text, int bytes = 0)
@@ -972,7 +930,7 @@ namespace Apewer.Source
             return result;
         }
 
-#endregion
+        #endregion
 
     }
 

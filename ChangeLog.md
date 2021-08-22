@@ -1,6 +1,9 @@
 ﻿
 ### 最新提交
 
+### 6.3.6
+- Source：增加 OrmHelper，并统一了 ORM 方法的实现。
+
 ### 6.3.5
 - Source：FixProperties 不再修改 Flag。
 

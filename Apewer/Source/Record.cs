@@ -50,7 +50,7 @@ namespace Apewer.Source
         public virtual string Key { get { return _key; } set { _key = TextModifier.Compact(value, KeyLength); } }
 
         /// <summary>重置主键。</summary>
-        internal static void ResetKey(Record record)
+        internal static void ResetKey(IRecord record)
         {
             if (record == null) return;
             record.Key = GenerateKey();
@@ -59,7 +59,7 @@ namespace Apewer.Source
         /// <summary>生成新主键。</summary>
         public static string GenerateKey() => Guid.NewGuid().ToString().ToLower().Replace("-", "");
 
-        internal static void FixProperties(Record record)
+        internal static void FixProperties(IRecord record)
         {
             if (record == null) return;
 

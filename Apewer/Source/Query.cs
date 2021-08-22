@@ -395,10 +395,14 @@ namespace Apewer.Source
 
         /// <summary></summary>
         /// <exception cref="Exception"></exception>
-        public List<T> Fill<T>() where T : Record
+        public List<T> Fill<T>() where T : IRecord => Fill(typeof(T)) as List<T>;
+
+        /// <summary></summary>
+        /// <exception cref="Exception"></exception>
+        public List<IRecord> Fill(Type model)
         {
-            var list = new List<T>();
-            var type = typeof(T);
+            var type = model;
+            var list = new List<IRecord>();
             for (int r = 0; r < Rows; r++)
             {
                 list.Capacity = Rows;
@@ -486,7 +490,9 @@ namespace Apewer.Source
                         catch { }
                     }
                 }
-                list.Add((T)entity);
+
+                var iRecord = entity as IRecord;
+                if (iRecord != null) list.Add(iRecord);
             }
             return list;
         }

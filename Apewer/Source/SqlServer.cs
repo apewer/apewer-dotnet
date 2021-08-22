@@ -384,6 +384,9 @@ namespace Apewer.Source
         }
 
         /// <summary>创建表，当表不存在时创建表，当现存表中缺少模型中属性对应的列时增加列。成功时返回空字符串，发生异常时返回异常信息。</summary>
+        public string Initialize<T>() where T : IRecord => Initialize(typeof(T));
+
+        /// <summary>创建表，当表不存在时创建表，当现存表中缺少模型中属性对应的列时增加列。成功时返回空字符串，发生异常时返回异常信息。</summary>
         public string Initialize(Record model) => model == null ? "参数无效。" : Initialize(model);
 
         /// <summary>创建表，当表不存在时创建表，当现存表中缺少模型中属性对应的列时增加列。成功时返回空字符串，发生异常时返回异常信息。</summary>
@@ -472,7 +475,7 @@ namespace Apewer.Source
         }
 
         /// <summary>插入记录。成功时候返回空字符串，发生异常时返回异常信息。</summary>
-        public string Insert(Record record)
+        public string Insert(IRecord record)
         {
             if (record == null) return "参数无效。";
             var type = record.GetType();
@@ -496,7 +499,7 @@ namespace Apewer.Source
         /// <para>更新记录，实体中的 Created 和 Key 属性不被更新。成功时返回空字符串，发生异常时返回异常信息。</para>
         /// <para>无法更新拥有 Independent 特性的模型。</para>
         /// </summary>
-        public string Update(Record record)
+        public string Update(IRecord record)
         {
             if (record == null) return "参数无效。";
             var type = record.GetType();
@@ -520,97 +523,49 @@ namespace Apewer.Source
             return execute.Error;
         }
 
-        /// <summary>获取具有指定 Key 的记录。</summary>
-        public Result<T> Get<T>(string key, long flag = 0) where T : Record
-        {
-            var k = TextUtility.SafeKey(key);
-            if (TextUtility.IsBlank(k) == false)
-            {
-                try
-                {
-                    var type = typeof(T);
-                    var ts = TableStructure.ParseModel(type);
-                    var f = (flag == 0) ? TextUtility.EmptyString : TextUtility.Merge(" _flag=", flag.ToString(), " and");
-                    var query = (Query)Query(TextUtility.Merge("select top 1 * from [", ts.Table, "] where", f, " _key='", k, "'; "));
-                    var list = query.Fill<T>();
-                    query.Dispose();
-                    if (list.Count > 0) return new Result<T>(list[0]);
-                }
-                catch (Exception ex)
-                {
-                    return new Result<T>(ex);
-                }
-            }
-            return new Result<T>(new Exception("参数无效。"));
-        }
-
-        /// <summary>获取记录。</summary>
-        public Result<List<T>> Query<T>(long flag = 0) where T : Record
-        {
-            try
-            {
-                var type = typeof(T);
-                var ts = TableStructure.ParseModel(type);
-                var f = (flag == 0) ? TextUtility.EmptyString : TextUtility.Merge(" where _flag=", flag.ToString());
-                var query = (Query)Query(TextUtility.Merge("select * from [", ts.Table, "]", f, "; "));
-                var list = query.Fill<T>();
-                query.Dispose();
-                return new Result<List<T>>(list);
-            }
-            catch (Exception ex)
-            {
-                return new Result<List<T>>(ex);
-            }
-        }
+        /// <summary>获取按指定语句查询到的所有记录。</summary>
+        public Result<List<IRecord>> Query(Type model, string sql) => OrmHelper.Query(this, model, sql);
 
         /// <summary>获取按指定语句查询到的所有记录。</summary>
-        public Result<List<T>> Query<T>(string sql) where T : Record
+        public Result<List<T>> Query<T>(string sql) where T : IRecord => OrmHelper.Query<T>(this, sql);
+
+        /// <summary>获取记录。</summary>
+        public Result<List<IRecord>> Query(Type model, long flag = 0) => OrmHelper.Query(this, model, (tn) =>
         {
-            var query = (Query)Query(sql);
-            if (query.Exception == null)
-            {
-                var list = query.Fill<T>();
-                query.Dispose();
-                return new Result<List<T>>(list);
-            }
-            else
-            {
-                var result = new Result<List<T>>(query.Exception);
-                query.Dispose();
-                return result;
-            }
-        }
+            if (flag == 0) return $"select * from [{tn}]; ";
+            return $"select * from [{tn}] where _flag={flag}; ";
+        });
+
+        /// <summary>获取记录。</summary>
+        public Result<List<T>> Query<T>(long flag = 0) where T : IRecord => OrmHelper.Query<T>(this, (tn) =>
+        {
+            if (flag == 0) return $"select * from [{tn}]; ";
+            return $"select * from [{tn}] where _flag={flag}; ";
+        });
+
+        /// <summary>获取具有指定 Key 的记录。</summary>
+        public Result<IRecord> Get(Type model, string key, long flag = 0) => OrmHelper.Get(this, model, key, (tn, sk) =>
+        {
+            if (flag == 0) return $"select top 1 * from [{tn}] _key='{sk}'; ";
+            return $"select top 1 * from [{tn}] where _key='{sk}' and _key='{sk}'; ";
+        });
+
+        /// <summary>获取具有指定 Key 的记录。</summary>
+        public Result<T> Get<T>(string key, long flag = 0) where T : IRecord => OrmHelper.Get<T>(this, key, (tn, sk) =>
+        {
+            if (flag == 0) return $"select top 1 * from [{tn}] _key='{sk}'; ";
+            return $"select top 1 * from [{tn}] where _key='{sk}' and _key='{sk}'; ";
+        });
 
         /// <summary>查询有效的 Key 值。</summary>
-        public Result<List<string>> Keys(Type model, long flag = 0)
+        public Result<List<string>> Keys(Type model, long flag = 0) => OrmHelper.Keys(this, model, (tn) =>
         {
-            if (model != null)
-            {
-                try
-                {
-                    var type = model;
-                    var list = new List<string>();
-                    var ts = TableStructure.ParseModel(type);
-                    var f = (flag == 0) ? TextUtility.EmptyString : TextUtility.Merge(" where _flag=", flag.ToString());
-                    var query = (Query)Query(TextUtility.Merge("select _key from [", ts.Table, "]", f, "; "));
-                    for (var r = 0; r < query.Rows; r++)
-                    {
-                        var cell = TextUtility.Trim(query.Text(r));
-                        if (cell.Length > 0) list.Add(cell);
-                    }
-                    query.Dispose();
-                    return new Result<List<string>>(list);
-                }
-                catch (Exception ex)
-                {
-                    return new Result<List<string>>(ex);
-                }
-            }
-            return new Result<List<string>>(new Exception("参数无效。"));
-        }
+            if (flag == 0) return $"select _key from [{tn}]; ";
+            return $"select _key from [{tn}] where _flag={flag}; ";
+        });
 
         /// <summary>查询有效的 Key 值。</summary>
-        public Result<List<string>> Keys<T>(long flag = 0) where T : Record => Keys(typeof(T), flag);
+        public Result<List<string>> Keys<T>(long flag = 0) where T : IRecord => Keys(typeof(T), flag);
 
         #endregion
 

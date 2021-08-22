@@ -316,7 +316,7 @@ namespace Apewer.Source
             return lower;
         }
 
-        private static IDataParameter GenerateDataParameter(Record entity, ColumnAttribute attribute, CreateDataParameterCallback callback)
+        private static IDataParameter GenerateDataParameter(IRecord entity, ColumnAttribute attribute, CreateDataParameterCallback callback)
         {
             var property = attribute.Property;
             if (property == null) return null;
@@ -371,7 +371,7 @@ namespace Apewer.Source
 
         /// <summary>生成 IDataParameter 列表，用于 Insert 或 Update。</summary>
         /// <exception cref="ArgumentNullException"></exception>
-        public List<IDataParameter> CreateDataParameters(Record entity, CreateDataParameterCallback callback, params string[] excluded)
+        public List<IDataParameter> CreateDataParameters(IRecord entity, CreateDataParameterCallback callback, params string[] excluded)
         {
             if (entity == null) throw new ArgumentNullException(nameof(entity));
             if (callback == null) throw new ArgumentNullException(nameof(excluded));

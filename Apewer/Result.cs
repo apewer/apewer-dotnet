@@ -138,64 +138,62 @@ namespace Apewer
     public class Result<T> : IDisposable
     {
 
-        private static readonly T Default = default(T);
-
-        private T _entity = default(T);
-        private Exception _exception = null;
-        private int _code = 0;
-        private string _message = Constant.EmptyString;
-
         /// <summary>对象。</summary>
-        public T Entity { get { return _entity; } }
+        public T Entity { get; internal set; }
 
         /// <summary>异常。</summary>
-        public Exception Exception { get { return _exception; } }
+        public Exception Exception { get; internal set; }
 
         /// <summary>代码。</summary>
-        public int Code { get { return _code; } }
+        public int Code { get; internal set; }
 
         /// <summary>消息，此属性永不为 Null 值，当存在 Exception 时将被 Exception.Message 强制覆盖。</summary>
-        public string Message { get { return _message; } }
+        public string Message { get; internal set; }
 
         /// <summary>含有实体对象。</summary>
-        public bool HasEntity { get { return _entity != null; } }
+        public bool HasEntity { get { return Entity != null; } }
 
         /// <summary>执行与释放或重置非托管资源关联的应用程序定义的任务。</summary>
         public void Dispose()
         {
-            var entity = _entity as IDisposable;
+            var entity = Entity as IDisposable;
             if (entity != null) entity.Dispose();
         }
 
         private void Construct(T entity, Exception exception, string message)
         {
-            _entity = entity;
-            _exception = exception;
-            _message = message ?? Constant.EmptyString;
-            if (_exception != null && TextVerifier.IsBlank(_message))
+            Entity = entity;
+            Exception = exception;
+            if (string.IsNullOrEmpty(message))
             {
-                _message = _exception.Message;
+                if (exception != null)
+                {
+                    var error = Exception.Message;
+                    if (string.IsNullOrEmpty(error)) error = "存在带有无效消息的异常。";
+                    Message = error;
+                }
             }
+            else Message = message;
         }
 
         /// <summary>创建空结果，不含有实体、消息和异常。</summary>
         public Result() { }
 
         /// <summary>创建带有异常的结果。</summary>
-        public Result(Exception exception) { Construct(Default, exception, null); }
+        public Result(Exception exception) => Construct(default(T), exception, null);
 
         /// <summary>创建带有实体的结果。</summary>
-        public Result(T entity) { Construct(entity, null, null); }
+        public Result(T entity) => Construct(entity, null, null);
 
         /// <summary>创建带有实体和消息的结果。</summary>
-        public Result(T entity, params string[] message) { Construct(entity, null, TextGenerator.Merge(message)); }
+        public Result(T entity, params string[] message) => Construct(entity, null, TextGenerator.Merge(message));
 
         /// <summary>创建带有错误消息的结果。</summary>
         public static Result<T> Error(params string[] message)
         {
             var instance = new Result<T>();
             var merged = TextGenerator.Merge(message);
-            instance.Construct(Default, null, merged.IsEmpty() ? "存在无效消息。" : merged);
+            instance.Construct(default(T), null, merged.IsEmpty() ? "存在无效消息。" : merged);
             return instance;
         }
 
@@ -203,7 +201,7 @@ namespace Apewer
         public static Result<T> Error(Exception exception)
         {
             var instance = new Result<T>();
-            instance.Construct(Default, exception, (exception == null ? "存在 NULL 异常。" : null));
+            instance.Construct(default(T), exception, (exception == null ? "存在 NULL 异常。" : null));
             return instance;
         }
 
