@@ -63,7 +63,7 @@ namespace Apewer.Source
         {
             if (record == null) return;
 
-            if (record.Flag == 0) record.Flag = 1;
+            // if (record.Flag == 0) record.Flag = 1;
             if (string.IsNullOrEmpty(record.Key)) record.Key = TextUtility.NewGuid();
 
             var now = ClockUtility.LucidNow;

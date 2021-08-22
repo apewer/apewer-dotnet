@@ -1,6 +1,9 @@
 ﻿
 ### 最新提交
 
+### 6.3.5
+- Source：FixProperties 不再修改 Flag。
+
 ### 6.3.4
 - Logger：支持指定文件路径；
 - Models：StringPairs 支持通过构造函数设置初始容量；
