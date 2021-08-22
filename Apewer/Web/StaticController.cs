@@ -113,11 +113,12 @@ namespace Apewer.Web
                 var html = ReadWithSSI(path);
                 var bytes = html.ToBinary();
                 Response.Binary(bytes, type);
-                return;
             }
-
-            var stream = StorageUtility.OpenFile(path, true);
-            Response.Binary(stream, type);
+            else
+            {
+                var bytes = StorageUtility.OpenFile(path, true);
+                Response.Binary(bytes, type);
+            }
         }
 
         void ExecuteDirectory(string path)
@@ -306,6 +307,27 @@ namespace Apewer.Web
                 var lower = extension.ToLower();
                 switch (lower)
                 {
+                    case "css": return "text/css; charset=utf-8";
+                    case "htm": return "text/html; charset=utf-8";
+                    case "html": return "text/html; charset=utf-8";
+                    case "js": return "application/javascript; charset=utf-8";
+                    // case "json": return "application/json";
+                    case "json": return "text/json; charset=utf-8";
+                    case "shtml": return "text/html; charset=utf-8";
+                }
+                switch (lower)
+                {
+                    // case "m3u8": return "application/vnd.apple.mpegurl";
+                    case "m3u8": return "text/vnd.apple.mpegurl";
+                    case "txt": return "text/plain";
+                    case "xml": return "text/xml";
+                    case "htc": return "text/x-component";
+                    case "jad": return "text/vnd.sun.j2me.app-descriptor";
+                    case "mml": return "text/mathml";
+                    case "wml": return "text/vnd.wap.wml";
+                }
+                switch (lower)
+                {
                     case "3gp": return "video/3gpp";
                     case "3gpp": return "video/3gpp";
                     case "7z": return "application/x-7z-compressed";
@@ -318,7 +340,6 @@ namespace Apewer.Web
                     case "bmp": return "image/x-ms-bmp";
                     case "cco": return "application/x-cocoa";
                     case "crt": return "application/x-x509-ca-cert";
-                    case "css": return "text/css";
                     case "deb": return "application/octet-stream";
                     case "der": return "application/x-x509-ca-cert";
                     case "dll": return "application/octet-stream";
@@ -332,32 +353,22 @@ namespace Apewer.Web
                     case "flv": return "video/x-flv";
                     case "gif": return "image/gif";
                     case "hqx": return "application/mac-binhex40";
-                    case "htc": return "text/x-component";
-                    case "htm": return "text/html";
-                    case "html": return "text/html";
                     case "ico": return "image/x-icon";
                     case "img": return "application/octet-stream";
                     case "iso": return "application/octet-stream";
-                    case "jad": return "text/vnd.sun.j2me.app-descriptor";
                     case "jar": return "application/java-archive";
                     case "jardiff": return "application/x-java-archive-diff";
                     case "jng": return "image/x-jng";
                     case "jnlp": return "application/x-java-jnlp-file";
                     case "jpeg": return "image/jpeg";
                     case "jpg": return "image/jpeg";
-                    case "js": return "application/javascript";
-                    // case "json": return "application/json";
-                    case "json": return "text/json";
                     case "kar": return "audio/midi";
                     case "kml": return "application/vnd.google-earth.kml+xml";
                     case "kmz": return "application/vnd.google-earth.kmz";
-                    // case "m3u8": return "application/vnd.apple.mpegurl";
-                    case "m3u8": return "text/vnd.apple.mpegurl";
                     case "m4a": return "audio/x-m4a";
                     case "m4v": return "video/x-m4v";
                     case "mid": return "audio/midi";
                     case "midi": return "audio/midi";
-                    case "mml": return "text/mathml";
                     case "mng": return "video/x-mng";
                     case "mov": return "video/quicktime";
                     case "mp3": return "audio/mpeg";
@@ -389,7 +400,6 @@ namespace Apewer.Web
                     case "rtf": return "application/rtf";
                     case "run": return "application/x-makeself";
                     case "sea": return "application/x-sea";
-                    case "shtml": return "text/html";
                     case "sit": return "application/x-stuffit";
                     case "svg": return "image/svg+xml";
                     case "svgz": return "image/svg+xml";
@@ -399,12 +409,10 @@ namespace Apewer.Web
                     case "tiff": return "image/tiff";
                     case "tk": return "application/x-tcl";
                     case "ts": return "video/mp2t";
-                    case "txt": return "text/plain";
                     case "war": return "application/java-archive";
                     case "wbmp": return "image/vnd.wap.wbmp";
                     case "webm": return "video/webm";
                     case "webp": return "image/webp";
-                    case "wml": return "text/vnd.wap.wml";
                     case "wmlc": return "application/vnd.wap.wmlc";
                     case "wmv": return "video/x-ms-wmv";
                     case "woff": return "font/woff";
@@ -412,7 +420,6 @@ namespace Apewer.Web
                     case "xhtml": return "application/xhtml+xml";
                     case "xls": return "application/vnd.ms-excel";
                     case "xlsx": return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-                    case "xml": return "text/xml";
                     case "xpi": return "application/x-xpinstall";
                     case "xspf": return "application/xspf+xml";
                     case "zip": return "application/zip";

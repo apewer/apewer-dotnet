@@ -1,6 +1,6 @@
 ﻿#if NET40 || NET461
 
-/* 2021.02.20 */
+/* 2021.08.03 */
 
 using Apewer;
 using Apewer.Source;
@@ -17,7 +17,7 @@ namespace Apewer.Source
 
     /// <summary>用于快速连接 Microsoft SQL Server 数据库的辅助。</summary>
     [Serializable]
-    public class SqlServer : IDatabase, IDisposable
+    public class SqlServer : IDatabase, IOrm, IDisposable
     {
 
         #region 变量定义。
@@ -322,7 +322,7 @@ namespace Apewer.Source
         }
 
         /// <summary>查询数据库中的所有表名。</summary>
-        public List<string> QueryAllTableNames()
+        public List<string> TableNames()
         {
             var list = new List<string>();
             if (Connect())
@@ -341,7 +341,7 @@ namespace Apewer.Source
         }
 
         /// <summary>查询数据库实例中的所有数据库名。</summary>
-        public List<string> QueryAllStoreNames()
+        public List<string> StoreNames()
         {
             var list = new List<string>();
             if (Connect())
@@ -364,7 +364,7 @@ namespace Apewer.Source
         }
 
         /// <summary>查询表中的所有列名。</summary>
-        public List<string> QueryAllColumnNames(string tableName)
+        public List<string> ColumnNames(string tableName)
         {
             var list = new List<string>();
             if (Connect())
@@ -384,16 +384,10 @@ namespace Apewer.Source
         }
 
         /// <summary>创建表，当表不存在时创建表，当现存表中缺少模型中属性对应的列时增加列。成功时返回空字符串，发生异常时返回异常信息。</summary>
-        public string CreateTable(Record model)
-        {
-            if (model == null) return "参数无效。";
-            var type = model.GetType();
-            var error = CreateTable(type);
-            return error;
-        }
+        public string Initialize(Record model) => model == null ? "参数无效。" : Initialize(model);
 
         /// <summary>创建表，当表不存在时创建表，当现存表中缺少模型中属性对应的列时增加列。成功时返回空字符串，发生异常时返回异常信息。</summary>
-        public string CreateTable(Type model)
+        public string Initialize(Type model)
         {
             var structure = null as TableStructure;
             try { structure = TableStructure.ParseModel(model); }
@@ -404,7 +398,7 @@ namespace Apewer.Source
 
             // 检查现存表。
             var exists = false;
-            var tables = QueryAllTableNames();
+            var tables = TableNames();
             if (tables.Count > 0)
             {
                 var lower = structure.Table.ToLower();
@@ -422,7 +416,7 @@ namespace Apewer.Source
             if (exists)
             {
                 // 获取已存在的列名。
-                var columns = QueryAllColumnNames(structure.Table);
+                var columns = ColumnNames(structure.Table);
                 if (columns.Count > 0)
                 {
                     var lower = new List<string>();
@@ -478,18 +472,18 @@ namespace Apewer.Source
         }
 
         /// <summary>插入记录。成功时候返回空字符串，发生异常时返回异常信息。</summary>
-        public string Insert(Record entity)
+        public string Insert(Record record)
         {
-            if (entity == null) return "参数无效。";
-            var type = entity.GetType();
+            if (record == null) return "参数无效。";
+            var type = record.GetType();
 
-            entity.FixProperties();
+            record.FixProperties();
 
             var structure = null as TableStructure;
-            try { structure = TableStructure.ParseModel(entity); }
+            try { structure = TableStructure.ParseModel(record); }
             catch (Exception exception) { return exception.Message; }
 
-            var parameters = structure.CreateDataParameters(entity, CreateDataParameter);
+            var parameters = structure.CreateDataParameters(record, CreateDataParameter);
 
             var sql = GenerateInsertStatement(structure.Table, parameters);
 
@@ -502,24 +496,24 @@ namespace Apewer.Source
         /// <para>更新记录，实体中的 Created 和 Key 属性不被更新。成功时返回空字符串，发生异常时返回异常信息。</para>
         /// <para>无法更新拥有 Independent 特性的模型。</para>
         /// </summary>
-        public string Update(Record entity)
+        public string Update(Record record)
         {
-            if (entity == null) return "参数无效。";
-            var type = entity.GetType();
+            if (record == null) return "参数无效。";
+            var type = record.GetType();
 
-            entity.FixProperties();
-            entity.Updated = ClockUtility.LucidNow;
+            record.FixProperties();
+            record.Updated = ClockUtility.LucidNow;
 
             var structure = null as TableStructure;
-            try { structure = TableStructure.ParseModel(entity); }
+            try { structure = TableStructure.ParseModel(record); }
             catch (Exception exception) { return exception.Message; }
 
             // 检查 Independent 特性。
             if (structure.Independent) return "无法更新拥有 Independent 特性的模型。";
 
-            var parameters = structure.CreateDataParameters(entity, CreateDataParameter, "_created", "_key");
+            var parameters = structure.CreateDataParameters(record, CreateDataParameter, "_created", "_key");
 
-            var sql = GenerateUpdateStatement(structure.Table, entity.Key, parameters);
+            var sql = GenerateUpdateStatement(structure.Table, record.Key, parameters);
 
             var execute = Execute(sql, parameters);
             if (execute.Success) return TextUtility.EmptyString;
@@ -527,7 +521,7 @@ namespace Apewer.Source
         }
 
         /// <summary>获取具有指定 Key 的记录。</summary>
-        public Result<T> QueryRecord<T>(string key, long flag = 0) where T : Record
+        public Result<T> Get<T>(string key, long flag = 0) where T : Record
         {
             var k = TextUtility.SafeKey(key);
             if (TextUtility.IsBlank(k) == false)
@@ -551,7 +545,7 @@ namespace Apewer.Source
         }
 
         /// <summary>获取记录。</summary>
-        public Result<List<T>> QueryRecords<T>(long flag = 0) where T : Record
+        public Result<List<T>> Query<T>(long flag = 0) where T : Record
         {
             try
             {
@@ -588,7 +582,7 @@ namespace Apewer.Source
         }
 
         /// <summary>查询有效的 Key 值。</summary>
-        public Result<List<string>> QueryKeys(Type model, long flag = 0)
+        public Result<List<string>> Keys(Type model, long flag = 0)
         {
             if (model != null)
             {
@@ -616,29 +610,7 @@ namespace Apewer.Source
         }
 
         /// <summary>查询有效的 Key 值。</summary>
-        public Result<List<string>> QueryKeys<T>(long flag = 0) where T : Record
-        {
-            try
-            {
-                var type = typeof(T);
-
-                var ts = TableStructure.ParseModel(type);
-                var f = (flag == 0) ? TextUtility.EmptyString : TextUtility.Merge(" where _flag=", flag.ToString());
-                var query = (Query)Query(TextUtility.Merge("select _key from [", ts.Table, "]", f, "; "));
-                var list = new List<string>();
-                for (var r = 0; r < query.Rows; r++)
-                {
-                    var cell = TextUtility.Trim(query.Text(r));
-                    if (cell.Length > 0) list.Add(cell);
-                }
-                query.Dispose();
-                return new Result<List<string>>(list);
-            }
-            catch (Exception ex)
-            {
-                return new Result<List<string>>(ex);
-            }
-        }
+        public Result<List<string>> Keys<T>(long flag = 0) where T : Record => Keys(typeof(T), flag);
 
         #endregion
 
@@ -826,10 +798,7 @@ namespace Apewer.Source
         }
 
         /// <summary>指定的连接凭据是否符合连接要求，默认指定 master 数据库。</summary>
-        public static bool Proven(string address, string user, string pass)
-        {
-            return Proven(address, "master", user, pass);
-        }
+        public static bool Proven(string address, string user, string pass) => Proven(address, "master", user, pass);
 
         /// <summary>指定的连接凭据是否符合连接要求。</summary>
         public static bool Proven(string address, string store, string user, string pass)
@@ -934,7 +903,7 @@ namespace Apewer.Source
         /// <summary>生成 INSERT INTO 语句。表名必须有效，无有效参数时将获取空结果。</summary>
         /// <exception cref="System.ArgumentException"></exception>
         /// <exception cref="System.ArgumentNullException"></exception>
-        public static string GenerateInsertStatement(string table, IEnumerable<IDataParameter> parameters)
+        private static string GenerateInsertStatement(string table, IEnumerable<IDataParameter> parameters)
         {
             if (table == null) throw new ArgumentNullException(nameof(table));
             var tableName = TextUtility.AntiInject(table, 255);
@@ -949,7 +918,7 @@ namespace Apewer.Source
         /// <summary>生成 UPDATE 语句，键字段名为“_key”。表名必须有效，键值必须有效，无有效参数时将获取空结果。</summary>
         /// <exception cref="System.ArgumentException"></exception>
         /// <exception cref="System.ArgumentNullException"></exception>
-        public static string GenerateUpdateStatement(string table, string key, IEnumerable<IDataParameter> parameters)
+        private static string GenerateUpdateStatement(string table, string key, IEnumerable<IDataParameter> parameters)
         {
             if (table == null) throw new ArgumentNullException(nameof(table));
             var t = TextUtility.AntiInject(table, 255);

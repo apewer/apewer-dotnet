@@ -140,18 +140,13 @@ namespace Apewer.Web
         // 检查执行的前提条件。
         string PreCheck()
         {
-            // Context
+            // 检查条件。
             if (!HaveContext) return "Context 无效。";
-
-            // Entries
             if (Entries == null) return "Entries 无效。";
-
-            // Method
             Method = GetMethod();
             if (Method == HttpMethod.NULL) return "Methods 无效。";
 
-            // AccessControl
-            // 在此之后可以输出
+            // 响应标头。
             if (ApiOptions.WithAccessControl)
             {
                 AddHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -161,6 +156,12 @@ namespace Apewer.Web
                 var maxage = ApiOptions.AccessControlMaxAge;
                 if (maxage > 0) AddHeader("Access-Control-Max-Age", maxage.ToString());
             }
+            if (ApiOptions.AllowContentTypeOptions || ApiOptions.Default != null)
+            {
+                AddHeader("X-Content-Type-Options", "nosniff");
+            }
+
+            // 在此之后可以输出
 
             // URL
             Url = GetURL();
@@ -418,6 +419,11 @@ namespace Apewer.Web
                 {
                     SetCacheControl(apiResponse.Expires);
                     Output(apiResponse.BinaryStream, type);
+                }
+                else if (!string.IsNullOrEmpty(apiResponse.BinaryPath))
+                {
+                    SetCacheControl(apiResponse.Expires);
+                    Output(StorageUtility.ReadFile(apiResponse.BinaryPath), type);
                 }
                 return null;
             }

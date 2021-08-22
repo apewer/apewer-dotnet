@@ -547,6 +547,7 @@ namespace Apewer.Web
             response.Type = ApiFormat.Binary;
             response.BinaryStream = null;
             response.BinaryBytes = content;
+            response.BinaryPath = null;
             response.BinaryType = type ?? "application/octet-stream";
         }
 
@@ -557,6 +558,18 @@ namespace Apewer.Web
             response.Type = ApiFormat.Binary;
             response.BinaryStream = content;
             response.BinaryBytes = null;
+            response.BinaryPath = null;
+            response.BinaryType = type ?? "application/octet-stream";
+        }
+
+        /// <summary>输出二进制。</summary>
+        public static void SetBinary(ApiResponse response, string path, string type = "application/octet-stream")
+        {
+            if (response == null) return;
+            response.Type = ApiFormat.Binary;
+            response.BinaryStream = null;
+            response.BinaryBytes = null;
+            response.BinaryPath = path;
             response.BinaryType = type ?? "application/octet-stream";
         }
 

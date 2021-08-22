@@ -1,21 +1,28 @@
-﻿#if NET40 || NET461
+﻿#if (!EXTRA && (NET40 || NET461)) || (EXTRA && (NETSTD || NETCORE))
 
-/* 2021.02.20 */
+/* 2021.08.03 */
 
-using Externals.MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Text;
 
+#if !EXTRA
+using Externals.MySql.Data.MySqlClient;
+#endif
+
+#if EXTRA
+using MySql.Data.MySqlClient;
+#endif
+
 namespace Apewer.Source
 {
 
     /// <summary></summary>
-    public class MySql : IDatabase, IDisposable
+    public class MySql : IDatabase, IOrm, IDisposable
     {
 
-        #region fields & properties
+#region fields & properties
 
         private const string EmptyString = TextUtility.EmptyString;
 
@@ -63,9 +70,9 @@ namespace Apewer.Source
             Pass = pass;
         }
 
-        #endregion
+#endregion
 
-        #region 日志。
+#region 日志。
 
         /// <summary>获取或设置日志记录。</summary>
         public Logger Logger { get; set; }
@@ -76,9 +83,9 @@ namespace Apewer.Source
             if (logger != null) logger.Error(this, "MySQL", action, ex.GetType().FullName, ex.Message, addtion);
         }
 
-        #endregion
+#endregion
 
-        #region methods
+#region methods
 
         private string CombineString()
         {
@@ -237,34 +244,34 @@ namespace Apewer.Source
         /// <summary></summary>
         public IExecute Execute(string sql) => Execute(sql, null as IEnumerable<IDataParameter>);
 
-        #endregion
+#endregion
 
-        #region linq
+#region ORM
 
-        private List<string> QueryFirstColumn(string sql)
+        private List<string> FirstColumn(string sql)
         {
             using (var query = Query(sql) as Query) return query.ReadColumn();
         }
 
         /// <summary></summary>
-        public List<string> QueryAllTableNames()
+        public List<string> TableNames()
         {
             var sql = TextUtility.Merge("select table_name from information_schema.tables where table_schema='", _store, "' and table_type='base table';");
-            return QueryFirstColumn(sql);
+            return FirstColumn(sql);
         }
 
         /// <summary></summary>
-        public List<string> QueryAllViewNames()
+        public List<string> ViewNames()
         {
             var sql = TextUtility.Merge("select table_name from information_schema.tables where table_schema='", _store, "' and table_type='view';");
-            return QueryFirstColumn(sql);
+            return FirstColumn(sql);
         }
 
         /// <summary></summary>
-        public List<string> QueryAllColumnNames(string table)
+        public List<string> ColumnNames(string table)
         {
             var sql = TextUtility.Merge("select column_name from information_schema.columns where table_schema='", _store, "' and table_name='", TextUtility.AntiInject(table), "';");
-            return QueryFirstColumn(sql);
+            return FirstColumn(sql);
         }
 
         /// <summary>获取用于创建表的语句。</summary>
@@ -272,7 +279,7 @@ namespace Apewer.Source
         {
             // 检查现存表。
             var exists = false;
-            var tables = QueryAllTableNames();
+            var tables = TableNames();
             if (tables.Count > 0)
             {
                 var lower = structure.Table.ToLower();
@@ -289,7 +296,7 @@ namespace Apewer.Source
 
             if (exists)
             {
-                var columns = QueryAllColumnNames(structure.Table);
+                var columns = ColumnNames(structure.Table);
                 if (columns.Count > 0)
                 {
                     var lower = new List<string>(columns.Count);
@@ -366,7 +373,7 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        private string CreateTable(Type model, out string sql)
+        private string Initialize(Type model, out string sql)
         {
             if (model == null)
             {
@@ -399,36 +406,25 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        public string CreateTable(Type model)
-        {
-            return CreateTable(model, out string sql);
-        }
+        public string Initialize(Type model) => Initialize(model, out string sql);
 
         /// <summary></summary>
-        public string CreateTable<T>() where T : Record
-        {
-            return CreateTable(typeof(T));
-        }
+        public string Initialize<T>() where T : Record => Initialize(typeof(T));
 
         /// <summary></summary>
-        public string CreateTable(Record model)
-        {
-            if (model == null) return "参数无效。";
-            return CreateTable(model.GetType());
-        }
+        public string Initialize(Record model) => (model == null) ? "参数无效。" : Initialize(model.GetType());
 
         /// <summary>插入记录。成功时候返回空字符串，发生异常时返回异常信息。</summary>
-        public string Insert(Record entity, bool resetKey = false)
+        public string Insert(Record record)
         {
-            if (entity == null) return "参数无效。";
-            entity.FixProperties();
-            if (resetKey) entity.ResetKey();
+            if (record == null) return "参数无效。";
+            record.FixProperties();
 
             var structure = null as TableStructure;
-            try { structure = TableStructure.ParseModel(entity); }
+            try { structure = TableStructure.ParseModel(record); }
             catch (Exception exception) { return exception.Message; }
 
-            var parameters = structure.CreateDataParameters(entity, CreateDataParameter);
+            var parameters = structure.CreateDataParameters(record, CreateDataParameter);
             var sql = GenerateInsertStatement(structure.Table, parameters);
             var execute = Execute(sql, parameters);
             if (execute.Success) return TextUtility.EmptyString;
@@ -439,28 +435,27 @@ namespace Apewer.Source
         /// <para>更新记录，实体中的 Created 和 Key 属性不被更新。成功时返回空字符串，发生异常时返回异常信息。</para>
         /// <para>无法更新拥有 Independent 特性的模型。</para>
         /// </summary>
-        public string Update(Record entity)
+        public string Update(Record record)
         {
-            if (entity == null) return "参数无效。";
-            entity.FixProperties();
-            entity.Updated = ClockUtility.LucidNow;
+            if (record == null) return "参数无效。";
+            record.FixProperties();
 
             var structure = null as TableStructure;
-            try { structure = TableStructure.ParseModel(entity); }
+            try { structure = TableStructure.ParseModel(record); }
             catch (Exception exception) { return exception.Message; }
 
             // 检查 Independent 特性。
             if (structure.Independent) return "无法更新拥有 Independent 特性的模型。";
 
-            var parameters = structure.CreateDataParameters(entity, CreateDataParameter, "_created", "_key");
-            var sql = GenerateUpdateStatement(structure, entity.Key, parameters);
+            var parameters = structure.CreateDataParameters(record, CreateDataParameter, "_created", "_key");
+            var sql = GenerateUpdateStatement(structure, record.Key, parameters);
             var execute = Execute(sql, parameters);
             if (execute.Success) return TextUtility.EmptyString;
             return execute.Error;
         }
 
         /// <summary></summary>
-        public Result<List<T>> QueryRecords<T>(string sql) where T : Record
+        public Result<List<T>> Query<T>(string sql) where T : Record
         {
             if (sql.IsEmpty()) return new Result<List<T>>(new ArgumentException());
             try
@@ -480,7 +475,7 @@ namespace Apewer.Source
         }
 
         /// <summary>获取记录。</summary>
-        public Result<T> QueryRecord<T>(string key, long flag = 0) where T : Record
+        public Result<T> Get<T>(string key, long flag = 0) where T : Record
         {
             var k = TextUtility.SafeKey(key);
             if (k.IsEmpty()) new Result<T>(new Exception("参数无效。"));
@@ -490,7 +485,7 @@ namespace Apewer.Source
                 var sqlflag = (flag == 0) ? TextUtility.EmptyString : TextUtility.Merge(" `_flag`=", flag.ToString(), " and");
                 var sqlkey = TextUtility.Merge(" `_key`='", k, "'");
                 var sql = TextUtility.Merge("select * from `", structure.Table, "` where ", sqlflag, sqlkey, " limit 1;");
-                var result = QueryRecords<T>(sql);
+                var result = Query<T>(sql);
                 var list = result.Entity;
                 if (list != null && list.Count > 0) return new Result<T>(list[0]);
                 return new Result<T>(null, "无结果。");
@@ -502,14 +497,14 @@ namespace Apewer.Source
         }
 
         /// <summary>获取所有记录。Flag 为 0 时将忽略 Flag 条件。</summary>
-        public Result<List<T>> QueryRecords<T>(long flag = 0) where T : Record
+        public Result<List<T>> Query<T>(long flag = 0) where T : Record
         {
             try
             {
                 var structure = TableStructure.ParseModel(typeof(T));
                 var sqlflag = (flag == 0) ? TextUtility.EmptyString : TextUtility.Merge(" where `_flag`=", flag.ToString());
                 var sql = TextUtility.Merge("select * from `", structure.Table, "`", sqlflag, "; ");
-                return QueryRecords<T>(sql);
+                return Query<T>(sql);
             }
             catch (Exception exception)
             {
@@ -520,7 +515,7 @@ namespace Apewer.Source
         /// <summary>获取记录。</summary>
         /// <param name="skip">要跳过的记录数，可用最小值为 0。</param>
         /// <param name="count">要获取的记录数，可用最小值为 1。</param>
-        public Result<List<T>> QueryRecords<T>(int skip, int count) where T : Record
+        public Result<List<T>> Query<T>(int skip, int count) where T : Record
         {
             try
             {
@@ -528,7 +523,7 @@ namespace Apewer.Source
                 if (count < 1) return new Result<List<T>>(new ArgumentOutOfRangeException(nameof(count)));
                 var tableName = TableStructure.ParseTable(typeof(T)).Name;
                 var sql = $"select * from `{tableName}` where _flag = 1 limit {skip}, {count}; ";
-                return QueryRecords<T>(sql);
+                return Query<T>(sql);
             }
             catch (Exception exception)
             {
@@ -536,17 +531,17 @@ namespace Apewer.Source
             }
         }
 
-        /// <summary>查询有效的 Key 值。</summary>
-        public Result<List<string>> QueryKeys(Type model, long flag = 0)
+        /// <summary>>获取指定类型的主键，按 Flag 属性筛选。</summary>
+        public Result<List<string>> Keys(Type model, long flag = 0)
         {
             if (model != null)
             {
                 try
                 {
                     var type = model;
-                    var ts = TableStructure.ParseModel(type);
-                    var sqlflag = (flag == 0) ? TextUtility.EmptyString : TextUtility.Merge(" where `_flag`=", flag.ToString());
-                    var sql = TextUtility.Merge("select `_key` from `", ts.Table, "`", sqlflag, "; ");
+                    var tn = TableStructure.ParseModel(type).Table;
+                    var where = (flag == 0) ? TextUtility.EmptyString : TextUtility.Merge(" where `_flag`=", flag.ToString());
+                    var sql = $"select `_key` from `{tn}`{where}; ";
                     using (var query = Query(sql) as Query)
                     {
                         var list = query.ReadColumn((r) => TextUtility.Trim(query.Text(r, 0)));
@@ -561,27 +556,8 @@ namespace Apewer.Source
             return new Result<List<string>>(new Exception("参数无效。"));
         }
 
-        /// <summary>查询有效的 Key 值。</summary>
-        public Result<List<string>> QueryKeys<T>(long flag = 0) where T : Record
-        {
-            try
-            {
-                var type = typeof(T);
-
-                var ts = TableStructure.ParseModel(type);
-                var sqlflag = (flag == 0) ? TextUtility.EmptyString : TextUtility.Merge(" where _flag=", flag.ToString());
-                var sql = TextUtility.Merge("select `_key` from `", ts.Table, "`", sqlflag, "; ");
-                using (var query = Query(sql) as Query)
-                {
-                    var list = query.ReadColumn((r) => TextUtility.Trim(query.Text(r, 0)));
-                    return new Result<List<string>>(list);
-                }
-            }
-            catch (Exception ex)
-            {
-                return new Result<List<string>>(ex);
-            }
-        }
+        /// <summary>>获取指定类型的主键，按 Flag 属性筛选。</summary>
+        public Result<List<string>> Keys<T>(long flag = 0) where T : Record => Keys(typeof(T), flag);
 
         /// <summary>对表添加列，返回错误信息。</summary>
         /// <typeparam name="T">记录类型。</typeparam>
@@ -635,9 +611,9 @@ namespace Apewer.Source
             return error;
         }
 
-        #endregion
+#endregion
 
-        #region static
+#region static
 
         /// <summary>对文本转义，符合 SQL 安全性。可根据字段类型限制 UTF-8 字节数，默认为 0 时不限制字节数。</summary>
         public static string Escape(string text, int bytes = 0)
@@ -996,7 +972,7 @@ namespace Apewer.Source
             return result;
         }
 
-        #endregion
+#endregion
 
     }
 

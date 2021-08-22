@@ -9,31 +9,35 @@ namespace Apewer.Web
     public static class ApiOptions
     {
 
-        /// <summary>允许 Invoker 解析 favicon.ico 请求。</summary>
+        /// <summary>允许解析 favicon.ico 请求。</summary>
         /// <remarks>默认值：不允许，响应空。</remarks>
         public static bool AllowFavIcon { get; set; } = false;
 
-        /// <summary>允许 Invoker 解析 robots.txt 请求。</summary>
+        /// <summary>允许解析 robots.txt 请求。</summary>
         /// <remarks>默认值：不允许，拒绝搜索引擎收录根目录。</remarks>
         public static bool AllowRobots { get; set; } = false;
 
-        /// <summary>允许 Invoker 枚举输出 Applications 或 Functions。</summary>
+        /// <summary>允许响应标头中包含 X-Content-Type-Options: nosiff。</summary>
+        /// <remarks>默认值：不包含。当设置默认控制器时自动启用此属性。</remarks>
+        public static bool AllowContentTypeOptions { get; set; } = false;
+
+        /// <summary>允许枚举输出 Applications 或 Functions。</summary>
         /// <remarks>默认值：不允许，不输出列表。</remarks>
         public static bool AllowEnumerate { get; set; } = false;
 
-        /// <summary>允许 Invoker 输出 Exception 对象的属性。</summary>
+        /// <summary>允许输出 Exception 对象的属性。</summary>
         /// <remarks>默认值：不允许输出。</remarks>
         public static bool AllowException { get; set; } = false;
 
-        /// <summary>允许 Invoker 输出的 Json 对象缩进。</summary>
+        /// <summary>允许输出的 Json 对象缩进。</summary>
         /// <remarks>默认值：不缩进。</remarks>
         public static bool JsonIndent { get; set; } = false;
 
-        /// <summary>允许 Invoker 输出 Application 列表时包含模块名称。</summary>
+        /// <summary>允许输出 Application 列表时包含模块名称。</summary>
         /// <remarks>默认值：不包含。</remarks>
         public static bool WithModuleName { get; set; } = false;
 
-        /// <summary>允许 Invoker 输出 Application 列表时包含类型名称。</summary>
+        /// <summary>允许输出 Application 列表时包含类型名称。</summary>
         /// <remarks>默认值：不包含。</remarks>
         public static bool WithTypeName { get; set; } = false;
 

@@ -14,8 +14,6 @@ namespace Apewer.Source
     public sealed class TableStructure
     {
 
-        private bool _locked = false;
-
         private string _tablename = Constant.EmptyString;
         private bool _independent = false;
 
@@ -26,38 +24,22 @@ namespace Apewer.Source
         /// <summary>不依赖 Record 公共属性。</summary>
         public bool Independent
         {
-            get { return _independent; }
-            private set { _independent = value; }
+            get => _independent;
+            private set => _independent = value;
         }
 
         /// <summary>表名称。</summary>
         public string Table
         {
-            get { return _tablename; }
-            private set { _tablename = value ?? ""; }
+            get => _tablename;
+            private set => _tablename = value ?? "";
         }
 
         /// <summary>列信息。</summary>
         public Dictionary<string, ColumnAttribute> Columns
         {
-            get
-            {
-                if (_locked)
-                {
-                    var copy = new Dictionary<string, ColumnAttribute>(_columns.Count);
-                    foreach (var c in _columns) copy.Add(c.Key, c.Value);
-                    return copy;
-                }
-                return _columns;
-            }
-            private set { _columns = value; }
-        }
-
-        /// <summary>锁定属性，阻止修改。</summary>
-        public void Lock()
-        {
-            _locked = true;
-            foreach (var c in _columns) c.Value.Lock();
+            get => _columns;
+            private set => _columns = value;
         }
 
         #region cache
@@ -157,9 +139,6 @@ namespace Apewer.Source
             ts.Independent = ta.Independent;
             ts.Columns = columns;
 
-            // 锁定属性。
-            ts.Lock();
-
             // 加入缓存。
             if (useCache)
             {
@@ -215,9 +194,6 @@ namespace Apewer.Source
             }
 
             ta.Independent = RuntimeUtility.ContainsAttribute<IndependentAttribute>(type, true);
-
-            // 锁定属性。
-            ta.Lock();
 
             // 加入缓存。
             if (useCache)
@@ -290,9 +266,6 @@ namespace Apewer.Source
             }
 
             ca.Property = property;
-
-            // 锁定属性。
-            ca.Lock();
 
             return ca;
         }

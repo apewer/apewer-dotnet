@@ -167,7 +167,7 @@ namespace Apewer
         internal static object ConsoleLocker = new object();
 
         /// <summary>获取用于保存日志文件的路径。</summary>
-        public static Func<string> FilePathGetter { get; set; }
+        public static Func<Logger, string> FilePathGetter { get; set; }
 
         private static string MergeContent(params object[] content) => TextUtility.Join(" | ", content);
 
@@ -283,7 +283,7 @@ namespace Apewer
         public static string GetFilePath(Logger logger = null)
         {
             var getter = FilePathGetter;
-            if (getter != null) try { return getter.Invoke(); } catch { }
+            if (getter != null) try { return getter.Invoke(logger); } catch { }
 
             // 找到 App_Data 目录。
             var appDir = RuntimeUtility.ApplicationPath;

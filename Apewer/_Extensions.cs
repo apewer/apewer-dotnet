@@ -549,6 +549,9 @@ public static class Extensions
     /// <summary>输出二进制。</summary>
     public static void Binary(this ApiResponse @this, Stream content, string type = "application/octet-stream") => WebUtility.SetBinary(@this, content, type);
 
+    /// <summary>输出二进制。</summary>
+    public static void Binary(this ApiResponse @this, string path, string type = "application/octet-stream") => WebUtility.SetBinary(@this, path, type);
+
     /// <summary>输出文件。</summary>
     public static void File(this ApiResponse @this, Stream stream, string name, string type = "application/octet-stream") => WebUtility.SetFile(@this, stream, name, type);
 

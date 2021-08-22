@@ -64,11 +64,11 @@ namespace Apewer.Source
             if (record == null) return;
 
             if (record.Flag == 0) record.Flag = 1;
-            if (TextUtility.IsBlank(record.Key)) record.Key = TextUtility.NewGuid();
+            if (string.IsNullOrEmpty(record.Key)) record.Key = TextUtility.NewGuid();
 
             var now = ClockUtility.LucidNow;
-            if (TextUtility.IsBlank(record.Created)) record.Created = now;
-            if (TextUtility.IsBlank(record.Updated)) record.Updated = now;
+            if (string.IsNullOrEmpty(record.Created)) record.Created = now;
+            if (string.IsNullOrEmpty(record.Updated)) record.Updated = now;
         }
 
         /// <summary>枚举带有 Table 特性的 <typeparamref name="T"/> 派生类型。</summary>

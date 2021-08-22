@@ -12,6 +12,12 @@ namespace Apewer.Models
     public class StringPairs : List<KeyValuePair<string, string>>, IToJson
     {
 
+        /// <summary></summary>
+        public StringPairs() : base() { }
+
+        /// <summary></summary>
+        public StringPairs(int capacity) : base(capacity) { }
+
         /// <summary>添加项。返回错误信息。</summary>
         public string Add(string key, string value)
         {

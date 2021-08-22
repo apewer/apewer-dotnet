@@ -1,6 +1,16 @@
 ﻿
 ### 最新提交
 
+### 6.3.4
+- Logger：支持指定文件路径；
+- Models：StringPairs 支持通过构造函数设置初始容量；
+- Source：去除 Attribute 的 Lock 方法，不再锁定属性；
+- Source：增加 ORM 接口，统一方法；
+- Web：增加 HTTP 头，应对 Edge 浏览器的检查；
+- Web：新增 Response.Binary 重载，支持指定文件路径；
+- Web：ApiOptions 支持设置 X-Content-Type-Options；
+- Web：Staitc 控制器对部分纯文本文件的 Content-Type 加入“utf-8”。
+
 ### 6.3.3
 - 全局：恢复 .NET Standard 2.0 的输出，用于支持 .NET Framework 4.6.1；
 - StorageUtility：优化了 ReadFile 的内存占用；

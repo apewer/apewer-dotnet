@@ -24,22 +24,22 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        public static IExecute InvalidExecuteConnection { get { return CreateExecuteError("连接无效。"); } }
+        public static IExecute InvalidExecuteConnection => CreateExecuteError("连接无效。");
 
         /// <summary></summary>
-        public static IExecute InvalidExecuteStatement { get { return CreateExecuteError("语句无效。"); } }
+        public static IExecute InvalidExecuteStatement => CreateExecuteError("语句无效。");
 
         /// <summary></summary>
-        public static IExecute InvalidExecuteParameters { get { return CreateExecuteError("参数无效。"); } }
+        public static IExecute InvalidExecuteParameters => CreateExecuteError("参数无效。");
 
         /// <summary></summary>
-        public static IQuery InvalidQueryConnection { get { return CreateQueryError("连接无效。"); } }
+        public static IQuery InvalidQueryConnection => CreateQueryError("连接无效。");
 
         /// <summary></summary>
-        public static IQuery InvalidQueryStatement { get { return CreateQueryError("语句无效。"); } }
+        public static IQuery InvalidQueryStatement => CreateQueryError("语句无效。");
 
         /// <summary></summary>
-        public static IQuery InvalidQueryParameters { get { return CreateQueryError("参数无效。"); } }
+        public static IQuery InvalidQueryParameters => CreateQueryError("参数无效。");
 
     }
 

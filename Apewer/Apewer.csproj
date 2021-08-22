@@ -2,39 +2,19 @@
 
 	<!--<Import Sdk="Microsoft.NET.Sdk" Project="Sdk.props" />-->
 
-	<!-- 生成 -->
+	<Import Project="_Common.props" />
+
 	<PropertyGroup>
-		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-		<DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
-		<LangVersion>latest</LangVersion>
-		<NoWarn>CS0108,CS0162,CS0414,CS0612,CS0618,CS0649,CS1589,CS1570,CS1572,CS1573,CS3019,CS3021</NoWarn>
 		<OutputType>Library</OutputType>
 		<TargetFrameworks>netcoreapp3.1;netstandard2.1;netstandard2.0;net461;net40;net20</TargetFrameworks>
 	</PropertyGroup>
 
-	<!-- 程序集信息 -->
 	<PropertyGroup>
-		<Authors>Elivo</Authors>
-		<Company>Apewer Lab</Company>
-		<Copyright>Copyright Apewer Lab. All rights reserved.</Copyright>
-		<Description></Description>
-		<RootNamespace>Apewer</RootNamespace>
-		<Product>Apewer Libraries</Product>
-		<Version>6.3.3</Version>
-	</PropertyGroup>
-
-	<!-- NuGet -->
-	<PropertyGroup Condition="'$(Configuration)'=='Release'">
 		<AssemblyName>Apewer</AssemblyName>
-		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-		<IsPackable>true</IsPackable>
+		<Description></Description>
 		<PackageId>Apewer</PackageId>
+		<RootNamespace>Apewer</RootNamespace>
 		<Title>Apewer</Title>
-	</PropertyGroup>
-
-	<!-- Debug -->
-	<PropertyGroup Condition="'$(Configuration)'=='Debug'">
-		<DefineConstants>DEBUG;TRACE;$(DefineConstants);$(AdditionalConstants)</DefineConstants>
 	</PropertyGroup>
 
 	<!-- .NET Standard 2.1 -->

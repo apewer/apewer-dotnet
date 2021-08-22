@@ -68,6 +68,8 @@ namespace Apewer.Web
 
         internal byte[] BinaryBytes;
 
+        internal string BinaryPath;
+
         internal string BinaryType;
 
         #endregion
