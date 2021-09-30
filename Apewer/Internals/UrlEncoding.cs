@@ -11,7 +11,7 @@ namespace Apewer.Internals
 
         public static string Encode(string plain)
         {
-            return TextUtility.FromBinary(Encode(TextUtility.ToBinary(plain)));
+            return TextUtility.FromBytes(Encode(TextUtility.Bytes(plain)));
         }
 
         public static string Decode(string escaped)
@@ -27,7 +27,7 @@ namespace Apewer.Internals
         static byte[] Encode(byte[] bytes)
         {
             if (bytes == null) return null;
-            if (bytes.Length < 1) return BinaryUtility.EmptyBytes;
+            if (bytes.Length < 1) return BytesUtility.Empty;
 
             var offset = 0;
             var count = bytes.Length;

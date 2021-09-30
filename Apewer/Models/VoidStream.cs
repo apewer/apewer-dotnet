@@ -12,7 +12,6 @@ namespace Apewer.Models
 
         private long length = 0L;
         private long position = 0L;
-        private SeekOrigin seek = SeekOrigin.Begin;
 
         /// <summary>此属性始终返回 True。</summary>
         public override bool CanRead { get { return true; } }

@@ -514,13 +514,13 @@ namespace Newtonsoft.Json
             {
                 case JsonToken.StartObject:
                     ProcessValue();
-                    IList<JsonSchemaModel> objectSchemas = CurrentMemberSchemas.Where(ValidateObject).ToList();
+                    IList<JsonSchemaModel> objectSchemas = CurrentMemberSchemas.Where(ValidateObject).List();
                     Push(new SchemaScope(JTokenType.Object, objectSchemas));
                     WriteToken(CurrentSchemas);
                     break;
                 case JsonToken.StartArray:
                     ProcessValue();
-                    IList<JsonSchemaModel> arraySchemas = CurrentMemberSchemas.Where(ValidateArray).ToList();
+                    IList<JsonSchemaModel> arraySchemas = CurrentMemberSchemas.Where(ValidateArray).List();
                     Push(new SchemaScope(JTokenType.Array, arraySchemas));
                     WriteToken(CurrentSchemas);
                     break;

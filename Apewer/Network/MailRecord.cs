@@ -45,7 +45,7 @@ namespace Apewer.Network
         /// <summary></summary>
         public new virtual string ToString()
         {
-            return Json.Parse(this).ToString();
+            return Json.From(this).ToString();
         }
 
     }

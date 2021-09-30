@@ -1,7 +1,9 @@
 ﻿using Apewer;
 using Apewer.Internals;
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 
 namespace Apewer.Source
 {
@@ -11,50 +13,26 @@ namespace Apewer.Source
     public class Record : IRecord
     {
 
-        private const int DefaultLength = 191;
-        private const int KeyLength = 128;
+        const int KeyLength = 64;
 
-        [NonSerialized]
-        private string _created = "";
-
-        [NonSerialized]
-        private string _updated = "";
-
-        [NonSerialized]
+        private string _key = null;
         private long _flag = 0;
 
-        [NonSerialized]
-        private string _remark = "";
-
-        [NonSerialized]
-        private string _key = GenerateKey();
-
-        /// <summary>记录的创建时间，值为执行 INSERT INTO 语句时的时间。</summary>
-        [Column("_created", ColumnType.NVarChar, DefaultLength)]
-        public virtual string Created { get { return _created; } set { _created = TextModifier.Compact(value, DefaultLength); } }
-
-        /// <summary>记录的更新时间，类型，每次对此记录执行 UPDATE 时应更新此值为当前系统时间。</summary>
-        [Column("_updated", ColumnType.NVarChar, DefaultLength)]
-        public virtual string Updated { get { return _updated; } set { _updated = TextModifier.Compact(value, DefaultLength); } }
+        /// <summary>记录唯一键，一般使用 GUID 的字符串形式。</summary>
+        [Column("_key", ColumnType.NVarChar, KeyLength)]
+        public virtual string Key { get { return _key; } set { _key = Compact(value, KeyLength); } }
 
         /// <summary>记录的标记，Int64 类型，区分记录的状态。</summary>
         [Column("_flag", ColumnType.Integer)]
         public virtual long Flag { get { return _flag; } set { _flag = value; } }
 
-        /// <summary>备注，NText 类型。</summary>
-        [Column("_remark", ColumnType.NText)]
-        public virtual string Remark { get { return _remark; } set { _remark = TextModifier.Compact(value); } }
+        /// <summary>重置 Key 属性的值。</summary>
+        public virtual void ResetKey() => _key = GenerateKey();
 
-        /// <summary>记录唯一键，一般使用 GUID 的字符串形式。</summary>
-        [Column("_key", ColumnType.NVarChar, KeyLength)]
-        public virtual string Key { get { return _key; } set { _key = TextModifier.Compact(value, KeyLength); } }
+        /// <summary></summary>
+        public Record() => ResetKey();
 
-        /// <summary>重置主键。</summary>
-        internal static void ResetKey(IRecord record)
-        {
-            if (record == null) return;
-            record.Key = GenerateKey();
-        }
+        #region static
 
         /// <summary>生成新主键。</summary>
         public static string GenerateKey() => Guid.NewGuid().ToString().ToLower().Replace("-", "");
@@ -64,16 +42,36 @@ namespace Apewer.Source
             if (record == null) return;
 
             // if (record.Flag == 0) record.Flag = 1;
-            if (string.IsNullOrEmpty(record.Key)) record.Key = TextUtility.NewGuid();
+            if (string.IsNullOrEmpty(record.Key))
+            {
+                var canResetKey = record as Record;
+                if (canResetKey != null) canResetKey.ResetKey();
+            }
 
-            var now = ClockUtility.LucidNow;
-            if (string.IsNullOrEmpty(record.Created)) record.Created = now;
-            if (string.IsNullOrEmpty(record.Updated)) record.Updated = now;
+            var moment = record as IRecordMoment;
+            if (moment != null)
+            {
+                var now = ClockUtility.LucidNow;
+                if (string.IsNullOrEmpty(moment.Created)) moment.Created = now;
+                if (string.IsNullOrEmpty(moment.Updated)) moment.Updated = now;
+            }
+
+            var stamp = record as IRecordStamp;
+            if (stamp != null)
+            {
+                var utc = ClockUtility.UtcStamp;
+                if (stamp.Created == 0L) stamp.Created = utc;
+                if (stamp.Updated == 0L) stamp.Updated = utc;
+            }
         }
 
         /// <summary>枚举带有 Table 特性的 <typeparamref name="T"/> 派生类型。</summary>
-        public static List<Type> EnumerateTableTypes<T>() where T : Record
+        public static List<Type> EnumerateTableTypes<T>() where T : IRecord => EnumerateTableTypes(typeof(T));
+
+        /// <summary>枚举带有 Table 特性的派生类型。</summary>
+        public static List<Type> EnumerateTableTypes(Type baseType)
         {
+            if (baseType == null) return new List<Type>();
             var assemblies = AppDomain.CurrentDomain.GetAssemblies();
             var list = new List<Type>();
             foreach (var a in assemblies)
@@ -81,7 +79,7 @@ namespace Apewer.Source
                 var types = RuntimeUtility.GetTypes(a);
                 foreach (var t in types)
                 {
-                    if (!EnumerateTableTypes(t, typeof(T))) continue;
+                    if (!EnumerateTableTypes(t, baseType)) continue;
                     if (list.Contains(t)) continue;
                     list.Add(t);
                 }
@@ -94,7 +92,7 @@ namespace Apewer.Source
             if (type == null || @base == null) return false;
             if (!type.IsAbstract)
             {
-                if (RuntimeUtility.ContainsAttribute<TableAttribute>(type, false))
+                if (RuntimeUtility.Contains<TableAttribute>(type, false))
                 {
                     if (type.Equals(@base))
                     {
@@ -109,6 +107,22 @@ namespace Apewer.Source
             return false;
         }
 
+        // 限制文本长度，并去除两边的空白字符。
+        static string Compact(string text, int length = -1)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            if (length > 0 && text.Length > length) text = text.Substring(0, length);
+            return text.Trim();
+        }
+
+        #endregion
+
+        #region 运算符。
+
+        /// <summary>从 Record 到 Boolean 的隐式转换，判断 Record 对象不为 NULL。</summary>
+        public static implicit operator bool(Record instance) => instance!=null;
+
+        #endregion
     }
 
 }

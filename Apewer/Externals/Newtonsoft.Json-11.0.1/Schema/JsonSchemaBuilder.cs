@@ -182,7 +182,7 @@ namespace Newtonsoft.Json.Schema
 
             if (schema.PatternProperties != null)
             {
-                foreach (KeyValuePair<string, JsonSchema> patternProperty in schema.PatternProperties.ToList())
+                foreach (KeyValuePair<string, JsonSchema> patternProperty in schema.PatternProperties.List())
                 {
                     schema.PatternProperties[patternProperty.Key] = ResolveReferences(patternProperty.Value);
                 }
@@ -190,7 +190,7 @@ namespace Newtonsoft.Json.Schema
 
             if (schema.Properties != null)
             {
-                foreach (KeyValuePair<string, JsonSchema> property in schema.Properties.ToList())
+                foreach (KeyValuePair<string, JsonSchema> property in schema.Properties.List())
                 {
                     schema.Properties[property.Key] = ResolveReferences(property.Value);
                 }

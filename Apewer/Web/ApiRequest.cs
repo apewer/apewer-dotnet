@@ -1,18 +1,6 @@
 ﻿using Apewer;
-using Apewer.Models;
 using Apewer.Network;
 using System;
-using System.Collections.Generic;
-using System.Collections.Specialized;
-using System.Net;
-
-#if NETFX
-using System.Web;
-#endif
-
-#if NETCORE
-using Microsoft.AspNetCore.Http;
-#endif
 
 namespace Apewer.Web
 {
@@ -23,17 +11,18 @@ namespace Apewer.Web
     {
 
         private Json _data = null;
+        internal string[] _segmentals = null;
+
+        #region http
 
         /// <summary>客户端 IP 地址。</summary>
         public string IP { get; set; }
-
-        #region 请求头。
 
         /// <summary></summary>
         public Uri Url { get; set; }
 
         /// <summary></summary>
-        public Uri Referrer { get; set; }
+        public string Referrer { get; set; }
 
         /// <summary>HTTP 头中的 User Agent 字符串。</summary>
         public string UserAgent { get; set; }
@@ -52,7 +41,7 @@ namespace Apewer.Web
 
         #endregion
 
-        #region API 请求。
+        #region api
 
         /// <summary></summary>
         public string Application { get; set; }
@@ -74,7 +63,7 @@ namespace Apewer.Web
 
         #endregion
 
-        #region POST 内容。
+        #region post
 
         /// <summary></summary>
         public byte[] PostData { get; set; }
@@ -86,7 +75,15 @@ namespace Apewer.Web
         public Json PostJson { get; set; }
 
         /// <summary></summary>
-        public Json Data { get { if (_data == null) _data = Json.NewObject(); return _data; } set { _data = value; } }
+        public Json Data
+        {
+            get
+            {
+                if (_data == null) _data = Json.NewObject();
+                return _data;
+            }
+            set { _data = value; }
+        }
 
         #endregion
 

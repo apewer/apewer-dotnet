@@ -13,197 +13,127 @@ namespace Apewer
 
         private int _code;
         private string _message;
-        private Exception _exception;
 
         /// <summary>代码。</summary>
-        public int Code { get { return _code; } }
+        public int Code { get => _code; protected set => _code = value; }
 
         /// <summary>消息。</summary>
-        public string Message { get { return _message; } }
+        public string Message { get => _message; protected set => _message = value; }
 
-        /// <summary>异常。</summary>
-        public Exception Exception { get { return _exception; } }
+        /// <summary>创建实例：Code = 0，Message = NULL。</summary>
+        public Result() { }
 
-        /// <summary>创建实例：Code = 0，Message = NULL，Exception = NULL。</summary>
-        public Result() { Construct(0, null, null); }
-
-        /// <summary>创建实例：Message = NULL，Exception = NULL。</summary>
-        public Result(int code) { Construct(code, null, null); }
-
-        /// <summary>创建实例：Exception = NULL。</summary>
-        public Result(int code, string message) { Construct(code, message, null); }
-
-        /// <summary>创建实例：Code = -1，Exception = NULL。</summary>
-        public Result(string message) { Construct(-1, message, null); }
-
-        /// <summary>创建实例：Code = -2。</summary>
-        public Result(Exception exception) { Construct(-2, null, exception); }
-
-        private void Construct(int code, string message, Exception exception)
+        /// <summary>创建实例。</summary>
+        public Result(int code, string message = null)
         {
             _code = code;
-            if (exception == null)
-            {
-                _message = message;
-            }
-            else
-            {
-                _exception = exception;
-                try { _message = _exception.Message; } catch { }
-            }
+            _message = message;
         }
 
-        /// <summary>判断相等。</summary>
-        public override bool Equals(object obj)
+        /// <summary>创建实例：Code = 0。</summary>
+        public Result(string message, int code = 0)
         {
-            return Equals(this, obj as Result);
+            _code = code;
+            _message = message;
         }
 
-        /// <summary>获取哈希码。</summary>
-        public override int GetHashCode()
-        {
-            return _code;
-        }
-
-        /// <summary>返回格式化的字符串，格式为：<para>Code 0 : Message Content</para></summary>
+        /// <summary></summary>
         public override string ToString()
         {
-            var sb = new StringBuilder();
-            sb.Append("Code ");
-            sb.Append(_code.ToString());
-            sb.Append(" : ");
-            if (!string.IsNullOrEmpty(_message)) sb.Append(_message);
-            var text = sb.ToString();
-            return text;
+            if (string.IsNullOrEmpty(_message)) return Code.ToString();
+            if (Code == 0) return _message;
+            return Code.ToString() + "|" + _message;
         }
 
-        /// <summary>判断相等。</summary>
-        public static bool operator ==(Result left, Result right)
-        {
-            return Equals(left, right);
-        }
+        #region 运算符。
 
-        /// <summary>判断不等。</summary>
-        public static bool operator !=(Result left, Result right)
-        {
-            return !Equals(left, right);
-        }
+        /// <summary>获取 Code。</summary>
+        public static implicit operator int(Result result) => result == null ? 0 : result._code;
 
-        /// <summary>与 System.Int32 转换 Code 属性。</summary>
-        public static implicit operator int(Result result)
-        {
-            return result == null ? 0 : result._code;
-        }
+        /// <summary>ToString</summary>
+        public static implicit operator string(Result result) => result == null ? null : result.ToString();
 
-        /// <summary>与 System.Int32 转换 Code 属性。</summary>
-        public static implicit operator Result(int code)
-        {
-            return new Result(code);
-        }
-
-        private static bool Equals(Result left, Result right)
-        {
-
-            if (left as object == null)
-            {
-                if (right as object == null)
-                {
-                    return true;
-                }
-                else
-                {
-                    return right._code == 0;
-                }
-            }
-            else
-            {
-                if (right as object == null)
-                {
-                    return left._code == 0;
-                }
-                else
-                {
-                    return left._code == right._code;
-                }
-            }
-        }
-
-        /// <summary>Code = 0，Message = NULL，Exception = NULL。</summary>
-        public static Result Zero { get; } = new Result();
+        #endregion
 
     }
 
     /// <summary>装箱返回结果，T 不适用于 System.String。</summary>
     [Serializable]
-    public class Result<T> : IDisposable
+    public class Result<T> : Result, IDisposable
     {
 
+        private T _value;
+        private bool _has = false;
+
         /// <summary>对象。</summary>
-        public T Entity { get; internal set; }
-
-        /// <summary>异常。</summary>
-        public Exception Exception { get; internal set; }
-
-        /// <summary>代码。</summary>
-        public int Code { get; internal set; }
-
-        /// <summary>消息，此属性永不为 Null 值，当存在 Exception 时将被 Exception.Message 强制覆盖。</summary>
-        public string Message { get; internal set; }
+        public T Value { get => _value; set => Set(value); }
 
         /// <summary>含有实体对象。</summary>
-        public bool HasEntity { get { return Entity != null; } }
+        public bool HasValue { get => _has; }
 
         /// <summary>执行与释放或重置非托管资源关联的应用程序定义的任务。</summary>
-        public void Dispose()
-        {
-            var entity = Entity as IDisposable;
-            if (entity != null) entity.Dispose();
-        }
+        public void Dispose() => RuntimeUtility.Dispose(Value);
 
-        private void Construct(T entity, Exception exception, string message)
-        {
-            Entity = entity;
-            Exception = exception;
-            if (string.IsNullOrEmpty(message))
-            {
-                if (exception != null)
-                {
-                    var error = Exception.Message;
-                    if (string.IsNullOrEmpty(error)) error = "存在带有无效消息的异常。";
-                    Message = error;
-                }
-            }
-            else Message = message;
-        }
-
-        /// <summary>创建空结果，不含有实体、消息和异常。</summary>
+        /// <summary>创建实例：Code = 0，Message = NULL，Value = Default。</summary>
         public Result() { }
 
-        /// <summary>创建带有异常的结果。</summary>
-        public Result(Exception exception) => Construct(default(T), exception, null);
+        /// <summary>创建实例：Code = 0，Message = NULL。</summary>
+        public Result(T value) => Set(value);
 
-        /// <summary>创建带有实体的结果。</summary>
-        public Result(T entity) => Construct(entity, null, null);
+        /// <summary>创建实例：Value = Default。</summary>
+        public Result(string message, int code = 0) : base(message, code) { }
 
-        /// <summary>创建带有实体和消息的结果。</summary>
-        public Result(T entity, params string[] message) => Construct(entity, null, TextGenerator.Merge(message));
+        /// <summary>创建实例：Value = Default。</summary>
+        public Result(int code, string message = null) : base(code, message) { }
 
-        /// <summary>创建带有错误消息的结果。</summary>
-        public static Result<T> Error(params string[] message)
+        /// <summary>创建实例：Value = Default。</summary>
+        public Result(Exception exception, int code = 0) : base(Stringify(exception), code) { }
+
+        /// <summary>创建实例：Value = Default。</summary>
+        public Result(int code, Exception exception = null) : base(code, Stringify(exception)) { }
+
+        private void Set(T value)
         {
-            var instance = new Result<T>();
-            var merged = TextGenerator.Merge(message);
-            instance.Construct(default(T), null, merged.IsEmpty() ? "存在无效消息。" : merged);
-            return instance;
+            _value = value;
+            _has = typeof(T).IsValueType ? true : (value != null);
         }
 
-        /// <summary>创建带有异常的结果，Exception 会覆盖 Message。</summary>
-        public static Result<T> Error(Exception exception)
+        private static string Stringify(Exception exception)
         {
-            var instance = new Result<T>();
-            instance.Construct(default(T), exception, (exception == null ? "存在 NULL 异常。" : null));
-            return instance;
+            if (exception == null) return null;
+            var message = exception.Message;
+            if (string.IsNullOrEmpty(message))
+            {
+                var type = exception.GetType().FullName;
+                message = $"包含了无效消息的 {type}。";
+            }
+            return message;
         }
+
+        #region 运算符。
+
+        /// <summary>含有实体对象。</summary>
+        public static implicit operator bool(Result<T> result) => result == null ? false : result._has;
+
+        #endregion
+
+        #region 扩展方法。
+
+        internal static Result<TDst> As<TSrc, TDst>(Result<TSrc> source) where TDst : TSrc
+        {
+            if (source == null) return null;
+            var destination = new Result<TDst>();
+            destination.Code = source.Code;
+            destination.Message = source.Message;
+            if (source._has)
+            {
+                var maybe = source._value is TDst;
+                try { destination.Set((TDst)source._value); } catch { }
+            }
+            return destination;
+        }
+
+        #endregion
 
     }
 

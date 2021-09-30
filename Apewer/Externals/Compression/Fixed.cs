@@ -15,7 +15,7 @@ namespace Externals.Compression
             // 识别参考数据，判断解压的编码。
             if (bytes != null || bytes.LongLength > 0L)
             {
-                var isUTF8 = BinaryUtility.IsUTF8(bytes);
+                var isUTF8 = BytesUtility.IsUTF8(bytes);
                 if (isUTF8) return Encoding.UTF8;
 
                 // 返回默认编码。

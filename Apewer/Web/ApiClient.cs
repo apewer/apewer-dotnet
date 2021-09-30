@@ -1,6 +1,4 @@
-﻿using Apewer;
-using Apewer.Internals.QrCode;
-using Apewer.Network;
+﻿using Apewer.Network;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -38,8 +36,8 @@ namespace Apewer.Web
         /// <summary></summary>
         public static Result<Json> Return(byte[] bytes, Action<Json> succeed = null, Action<string> failed = null)
         {
-            var text = TextUtility.FromBinary(bytes);
-            var json = Json.Parse(text);
+            var text = TextUtility.FromBytes(bytes);
+            var json = Json.From(text);
             return Return(json, succeed, failed);
         }
 
@@ -69,7 +67,7 @@ namespace Apewer.Web
         {
             var error2 = error.IsEmpty() ? "未知错误。" : error;
             failed?.Invoke(error2);
-            return Result<Json>.Error(error2);
+            return new Result<Json>(error2);
         }
 
         /// <summary>发起请求。</summary>
@@ -118,7 +116,7 @@ namespace Apewer.Web
                 }
             }
 
-            var url = TextUtility.AssureEnds(ApiUrl, true, "/");
+            var url = TextUtility.AssureEnds(ApiUrl, "/");
             var query = HttpClient.MergeForm(ts);
             if (query.NotEmpty()) url = url.Append("?", query);
 
@@ -174,7 +172,7 @@ namespace Apewer.Web
         public Result<Json> Post(string application = null, string function = null, Json data = null, Action<Json> succeed = null, Action<string> failed = null)
         {
             var json = MergePost(application, function, data);
-            var bytes = json.ToString().GetBytes();
+            var bytes = json.ToString().Bytes();
             return Send(ApiUrl, bytes, succeed, failed, Timeout);
         }
 

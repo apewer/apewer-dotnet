@@ -1,6 +1,16 @@
 ﻿
 ### 最新提交
 
+### 6.4.0
+- 重构项目，减少了主类库的依赖项和文件体积；
+- BytesUtility：新类，由 BinaryUtility 重命名而来；
+- Class<T>：支持隐式转换到布尔类型，判断是否包含值；
+- Source：MySql 不再引用 NuGet 包；
+- Source：简化 IRecord 属性，仅保留 Key 和 Flag；
+- TextUtility：简化了方法名称；
+- Web：新增抽象类 ApiProvider，现在可以自定义 Web 服务程序；
+- Web：新增抽象类 ApiModel，Api 方法现在可以返回其派生模型。
+
 ### 6.3.6
 - Source：增加 OrmHelper，并统一了 ORM 方法的实现。
 

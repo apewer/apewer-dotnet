@@ -28,7 +28,7 @@ namespace Apewer.Network
                 oo.DontFragment = df;
                 oo.Ttl = ttl;
                 byte[] bs = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-                var or = op.Send((string)vip, NumberUtility.RestrictValue(timeout, 1, ushort.MaxValue), bs, oo);
+                var or = op.Send((string)vip, NumberUtility.Restrict(timeout, 1, ushort.MaxValue), bs, oo);
                 icmp._success = (or.Status == IPStatus.Success) ? true : false;
                 icmp._address = or.Address.ToString();
                 icmp._time = or.RoundtripTime;

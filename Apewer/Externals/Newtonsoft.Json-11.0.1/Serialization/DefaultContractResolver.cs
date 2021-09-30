@@ -225,7 +225,7 @@ namespace Newtonsoft.Json.Serialization
 
 #pragma warning disable 618
                 List<MemberInfo> defaultMembers = ReflectionUtils.GetFieldsAndProperties(objectType, DefaultMembersSearchFlags)
-                    .Where(m => !ReflectionUtils.IsIndexedProperty(m)).ToList();
+                    .Where(m => !ReflectionUtils.IsIndexedProperty(m)).List();
 #pragma warning restore 618
 
                 foreach (MemberInfo member in allMembers)
@@ -269,7 +269,7 @@ namespace Newtonsoft.Json.Serialization
                 // don't include EntityKey on entities objects... this is a bit hacky
                 if (objectType.AssignableToTypeName("System.Data.Objects.DataClasses.EntityObject", false, out match))
                 {
-                    serializableMembers = serializableMembers.Where(ShouldSerializeEntityMember).ToList();
+                    serializableMembers = serializableMembers.Where(ShouldSerializeEntityMember).List();
                 }
 #endif
             }
@@ -522,7 +522,7 @@ namespace Newtonsoft.Json.Serialization
             if (extensionDataAttribute.WriteData)
             {
                 Type enumerableWrapper = typeof(EnumerableDictionaryWrapper<,>).MakeGenericType(keyType, valueType);
-                ConstructorInfo constructors = enumerableWrapper.GetConstructors().First();
+                ConstructorInfo constructors = Enumerable.First(enumerableWrapper.GetConstructors());
                 ObjectConstructor<object> createEnumerableWrapper = JsonTypeReflector.ReflectionDelegateFactory.CreateParameterizedConstructor(constructors);
 
                 ExtensionDataGetter extensionDataGetter = o =>
@@ -1345,7 +1345,7 @@ namespace Newtonsoft.Json.Serialization
                 }
             }
 
-            IList<JsonProperty> orderedProperties = properties.OrderBy(p => p.Order ?? -1).ToList();
+            IList<JsonProperty> orderedProperties = properties.OrderBy(p => p.Order ?? -1).List();
             return orderedProperties;
         }
 

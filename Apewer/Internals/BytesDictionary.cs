@@ -70,7 +70,7 @@ namespace Apewer.Internals
             lock (argData)
             {
                 if (argData != null) memory.Write(argData, 0, argData.Length);
-                StreamHelper.ResetPosition(memory);
+                BytesUtility.ResetPosition(memory);
             }
             if (memory.Length < 4) return false;
             var count = 0;
@@ -105,7 +105,7 @@ namespace Apewer.Internals
                         if (!CanRead(memory, keylength)) break;
                         var buffer = new byte[keylength];
                         memory.Read(buffer, 0, keylength);
-                        key = TextConverter.FromBinary(buffer);
+                        key = TextUtility.FromBytes(buffer);
                     }
 
                     // Read Value Length
@@ -124,7 +124,7 @@ namespace Apewer.Internals
                         if (!CanRead(memory, valuelength)) break;
                         var buffer = new byte[valuelength];
                         memory.Read(buffer, 0, valuelength);
-                        value = BinaryUtility.Clone(buffer);
+                        value = BytesUtility.Clone(buffer);
                     }
 
                     if (_dict.ContainsKey(key)) continue;
@@ -145,7 +145,7 @@ namespace Apewer.Internals
                 memory.Write(countbytes, 0, countbytes.Length);
                 foreach (var pair in _dict)
                 {
-                    var keydata = TextConverter.ToBinary(pair.Key);
+                    var keydata = TextUtility.Bytes(pair.Key);
                     var keycount = GetBytes(keydata.Length);
                     memory.Write(keycount, 0, keycount.Length);
                     if (keydata.Length > 0) memory.Write(keydata, 0, keydata.Length);
@@ -196,7 +196,7 @@ namespace Apewer.Internals
             if (key == null) return false;
             lock (argValue)
             {
-                if (argValue != null) value = BinaryUtility.Clone(argValue);
+                if (argValue != null) value = BytesUtility.Clone(argValue);
             }
             if (_valueinbound != null)
             {

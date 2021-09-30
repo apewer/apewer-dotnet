@@ -28,7 +28,7 @@ namespace Apewer.Models
         /// <summary></summary>
         internal LogItem()
         {
-            Clock = ClockUtility.ToLucid(DateTime.Now);
+            Clock = ClockUtility.Lucid(DateTime.Now);
         }
 
     }

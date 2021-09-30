@@ -92,7 +92,7 @@ namespace Apewer
             lock (data)
             {
                 if (data != null) memory.Write(data, 0, data.Length);
-                BinaryUtility.ResetPosition(memory);
+                BytesUtility.ResetPosition(memory);
             }
             if (memory.Length < 4) return false;
             var count = 0;
@@ -127,7 +127,7 @@ namespace Apewer
                         if (!CanRead(memory, keylength)) break;
                         var buffer = new byte[keylength];
                         memory.Read(buffer, 0, keylength);
-                        key = BinaryUtility.ToText(buffer);
+                        key = BytesUtility.ToText(buffer);
                     }
 
                     // Read Value Length
@@ -146,7 +146,7 @@ namespace Apewer
                         if (!CanRead(memory, valuelength)) break;
                         var buffer = new byte[valuelength];
                         memory.Read(buffer, 0, valuelength);
-                        value = BinaryUtility.Clone(buffer);
+                        value = BytesUtility.Clone(buffer);
                     }
 
                     if (_dict.ContainsKey(key)) continue;
@@ -168,7 +168,7 @@ namespace Apewer
                 memory.Write(countbytes, 0, countbytes.Length);
                 foreach (var pair in _dict)
                 {
-                    var keydata = BinaryUtility.FromText(pair.Key);
+                    var keydata = BytesUtility.FromText(pair.Key);
                     var keycount = GetBytes(keydata.Length);
                     memory.Write(keycount, 0, keycount.Length);
                     if (keydata.Length > 0) memory.Write(keydata, 0, keydata.Length);
@@ -222,7 +222,7 @@ namespace Apewer
             if (k == null) return false;
             lock (value)
             {
-                if (value != null) v = BinaryUtility.Clone(value);
+                if (value != null) v = BytesUtility.Clone(value);
             }
             if (_inbound != null)
             {

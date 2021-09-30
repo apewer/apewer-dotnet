@@ -57,7 +57,7 @@ namespace Apewer.Network
         /// <summary>获取 JSON 文本。</summary>
         public override string ToString()
         {
-            return Json.Parse(this).ToString();
+            return Json.From(this).ToString();
         }
 
         /// <exception cref="ArgumentException"></exception>

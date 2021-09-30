@@ -103,7 +103,7 @@ namespace Newtonsoft.Json.Linq.JsonPath
                 if (leftResults.MoveNext())
                 {
                     IEnumerable<JToken> rightResultsEn = GetResult(root, t, Right);
-                    ICollection<JToken> rightResults = rightResultsEn as ICollection<JToken> ?? rightResultsEn.ToList();
+                    ICollection<JToken> rightResults = rightResultsEn as ICollection<JToken> ?? rightResultsEn.List();
 
                     do
                     {

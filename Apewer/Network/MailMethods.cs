@@ -14,7 +14,7 @@ namespace Apewer.Network
         {
             var record = new MailRecord();
             record.Action = "Send";
-            record.Client = Json.Parse(client == null ? new MailClient() : client).ToString();
+            record.Client = Json.From(client == null ? new MailClient() : client).ToString();
             record.Message = (message == null ? new MailMessage() : message).ToJson().ToString();
 
             var smtp = null as System.Net.Mail.SmtpClient;

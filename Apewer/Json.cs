@@ -16,7 +16,7 @@ namespace Apewer
 
     /// <summary>Json。</summary>
     [Serializable]
-    public class Json
+    public sealed class Json
 #if !NET20
         : DynamicObject
 #endif
@@ -76,7 +76,7 @@ namespace Apewer
                 if (AllowException) throw new ArgumentNullException("json", "参数无效。");
                 return false;
             }
-            var parsed = Parse(json);
+            var parsed = From(json);
             if (parsed == null) return false;
             Construct(parsed._jtoken);
             return true;
@@ -93,7 +93,7 @@ namespace Apewer
                 if (AllowException) throw new ArgumentNullException("json", "参数无效。");
                 return false;
             }
-            var parsed = Parse(json.ToString());
+            var parsed = From(json.ToString());
             if (parsed == null) return false;
             Construct(parsed._jtoken);
             return true;
@@ -1085,18 +1085,11 @@ namespace Apewer
 
         #region Import / Export
 
-        #region From Text
-
-        /// <summary>从 String 到 Json 的隐式转换。</summary>
-        /// <exception cref="System.Exception"></exception>
-        public static implicit operator Json(string text)
-        {
-            return Parse(text);
-        }
+        #region String -> Json
 
         /// <summary>解析文本为 Json 对象，失败时返回 Null。</summary>
         /// <exception cref="System.Exception"></exception>
-        public static Json Parse(string text)
+        public static Json From(string text)
         {
             try
             {
@@ -1113,19 +1106,19 @@ namespace Apewer
 
         #endregion
 
-        #region From Entity
+        #region Object -> Json
 
         /// <summary>解析实现 IList 的对象为 Json 对象，失败时返回 Null。</summary>
         /// <param name="entity">将要解析的对象。</param>
         /// <param name="lower">在 Json 中将属性名称转换为小写。</param>
         /// <param name="depth">限制 Json 层级深度，当值小于零时将不限制深度。</param>
         /// <param name="force">强制解析属性，忽略 Serializable 特性。</param>
-        public static Json Parse(IList entity, bool lower = false, int depth = -1, bool force = false)
+        public static Json From(IList entity, bool lower = false, int depth = -1, bool force = false)
         {
             if (entity == null) return null;
             var recursive = new List<object>();
             recursive.Add(entity);
-            return Parse(entity, lower, recursive, depth, force);
+            return From(entity, lower, recursive, depth, force);
         }
 
         /// <summary>解析实现 IDictionary 的对象为 Json 对象，失败时返回 Null。</summary>
@@ -1133,12 +1126,12 @@ namespace Apewer
         /// <param name="lower">在 Json 中将属性名称转换为小写。</param>
         /// <param name="depth">限制 Json 层级深度，当值小于零时将不限制深度。</param>
         /// <param name="force">强制解析属性，忽略 Serializable 特性。</param>
-        public static Json Parse(IDictionary entity, bool lower = false, int depth = -1, bool force = false)
+        public static Json From(IDictionary entity, bool lower = false, int depth = -1, bool force = false)
         {
             if (entity == null) return null;
             var recursive = new List<object>();
             recursive.Add(entity);
-            return Parse(entity, lower, recursive, depth, force);
+            return From(entity, lower, recursive, depth, force);
         }
 
         /// <summary>
@@ -1150,15 +1143,15 @@ namespace Apewer
         /// <param name="depth">限制 Json 层级深度，当值小于零时将不限制深度。</param>
         /// <param name="force">强制解析属性，忽略 Serializable 特性。</param>
         /// <exception cref="System.Exception"></exception>
-        public static Json Parse(object entity, bool lower = false, int depth = -1, bool force = false)
+        public static Json From(object entity, bool lower = false, int depth = -1, bool force = false)
         {
             if (entity == null) return null;
             var recursive = new List<object>();
             recursive.Add(entity);
-            return Parse(entity, lower, recursive, depth, force);
+            return From(entity, lower, recursive, depth, force);
         }
 
-        private static Json Parse(IList list, bool lower, List<object> previous, int depth, bool force)
+        private static Json From(IList list, bool lower, List<object> previous, int depth, bool force)
         {
             if (list == null) return null;
             if (list is IToJson) return ((IToJson)list).ToJson();
@@ -1169,11 +1162,15 @@ namespace Apewer
             //     if (sas == null || sas.Length < 1) return null;
             // }
 
+            var checker = list as IToJsonChecker;
             var json = NewArray();
             try
             {
                 foreach (var item in list)
                 {
+                    // 由 IToJsonChecker 实现的方法检查是否包含元素。
+                    if (checker != null && !checker.WithItemInJson(list, item)) continue;
+
                     var value = item;
 
                     // 检查递归引用。
@@ -1219,9 +1216,9 @@ namespace Apewer
                             recursive.AddRange(previous);
                             recursive.Add(value);
 
-                            if (value is IDictionary) { json.AddItem(Parse(value as IDictionary, lower, recursive, depth, force)); }
-                            else if (value is IList) { json.AddItem(Parse(value as IList, lower, recursive, depth, force)); }
-                            else { json.AddItem(Parse(value, lower, recursive, depth, force)); }
+                            if (value is IDictionary) { json.AddItem(From(value as IDictionary, lower, recursive, depth, force)); }
+                            else if (value is IList) { json.AddItem(From(value as IList, lower, recursive, depth, force)); }
+                            else { json.AddItem(From(value, lower, recursive, depth, force)); }
                         }
                         else
                         {
@@ -1234,7 +1231,7 @@ namespace Apewer
             return json;
         }
 
-        private static Json Parse(IDictionary dictionary, bool lower, List<object> previous, int depth, bool force)
+        private static Json From(IDictionary dictionary, bool lower, List<object> previous, int depth, bool force)
         {
             if (dictionary == null) return null;
             if (dictionary is IToJson) return ((IToJson)dictionary).ToJson();
@@ -1245,15 +1242,17 @@ namespace Apewer
             //     if (sas == null || sas.Length < 1) return null;
             // }
 
+            var checker = dictionary as IToJsonChecker;
             var json = NewObject();
             try
             {
                 var keys = dictionary.Keys;
                 foreach (var key in keys)
                 {
+                    if (key == null) continue;
                     try
                     {
-                        var field = key.ToString();
+                        var field = key.ToString() ?? "";
                         if (lower && !string.IsNullOrEmpty(field)) field = field.ToLower();
 
                         var value = dictionary[key];
@@ -1280,6 +1279,9 @@ namespace Apewer
                                 continue;
                             }
                         }
+
+                        // 由 IToJsonChecker 实现的方法检查是否包含元素。
+                        if (checker != null && !checker.WithPropertyInJson(dictionary, field, value)) continue;
 
                         if (value != null)
                         {
@@ -1314,9 +1316,9 @@ namespace Apewer
                                 recursive.AddRange(previous);
                                 recursive.Add(value);
 
-                                if (value is IDictionary) { json.SetProperty(field, Parse(value as IDictionary, lower, recursive, depth, force)); }
-                                else if (value is IList) { json.SetProperty(field, Parse(value as IList, lower, recursive, depth, force)); }
-                                else { json.SetProperty(field, Parse(value, lower, recursive, depth, force)); }
+                                if (value is IDictionary) { json.SetProperty(field, From(value as IDictionary, lower, recursive, depth, force)); }
+                                else if (value is IList) { json.SetProperty(field, From(value as IList, lower, recursive, depth, force)); }
+                                else { json.SetProperty(field, From(value, lower, recursive, depth, force)); }
                             }
                             else
                             {
@@ -1331,7 +1333,7 @@ namespace Apewer
             return json;
         }
 
-        private static Json Parse(object entity, bool lower, List<object> previous, int depth, bool force)
+        private static Json From(object entity, bool lower, List<object> previous, int depth, bool force)
         {
             if (entity == null) return null;
             if (entity is IToJson) return ((IToJson)entity).ToJson();
@@ -1345,13 +1347,13 @@ namespace Apewer
                 return null;
             }
 
-            if (entity is Json) { if (lower) ToLower(entity as Json); return entity as Json; }
-            else if (entity is String) { return Parse((String)entity, lower); }
-            else if (entity is IDictionary) { return Parse(entity as IDictionary, (bool)lower); }
-            else if (entity is IList) { return Parse(entity as IList, (bool)lower); }
+            if (entity is Json) { if (lower) Lower(entity as Json); return entity as Json; }
+            else if (entity is String) { return From((String)entity, lower); }
+            else if (entity is IDictionary) { return From(entity as IDictionary, (bool)lower); }
+            else if (entity is IList) { return From(entity as IList, (bool)lower); }
 
-            var independent = RuntimeUtility.ContainsAttribute<IndependentAttribute>(type);
-
+            var independent = RuntimeUtility.Contains<IndependentAttribute>(type);
+            var checker = entity as IToJsonChecker;
             var properties = type.GetProperties();
             if (properties.LongLength > 0L)
             {
@@ -1389,6 +1391,9 @@ namespace Apewer
                     {
                         value = getter.Invoke((object)entity, null);
 
+                        // 由 IToJsonChecker 实现的方法检查是否包含元素。
+                        if (checker != null && !checker.WithPropertyInJson(entity, property, value)) continue;
+
                         // 处理 Type 对象。
                         if (getter.ReturnType.Equals(typeof(Type)) && (previous.Count > 2))
                         {
@@ -1408,7 +1413,7 @@ namespace Apewer
 
                     if (!dict.ContainsKey(field)) dict.Add(field, value);
                 }
-                var json = Parse(dict, lower, previous, depth, force);
+                var json = From(dict, lower, previous, depth, force);
                 return json;
             }
             else
@@ -1419,7 +1424,7 @@ namespace Apewer
 
         #endregion
 
-        #region To Text
+        #region Json -> String
 
         /// <summary>导出文本，可指定缩进。若类型为 String，则导出 String 值，忽略缩进。</summary>
         internal static string Export(Json json, bool indented)
@@ -1434,9 +1439,6 @@ namespace Apewer
             return json._jtoken.ToString(indented ? Formatting.Indented : Formatting.None);
         }
 
-        /// <summary>从 Json 到 String 的隐式转换，默认不缩进。</summary>
-        public static implicit operator string(Json json) => Export(json, false);
-
         /// <summary>生成字符串，默认不缩进。若类型为 String，则导出 String 值。</summary>
         public override string ToString() => Export(this, false);
 
@@ -1445,36 +1447,36 @@ namespace Apewer
 
         #endregion
 
-        #region To Entity
+        #region Json -> Object
 
         /// <summary>填充类型实例，失败时返回 NULL 值。</summary>
-        public static T FillObject<T>(Json json, bool ignoreCase = true, string ignoreCharacters = null, bool force = false) where T : class, new()
+        internal static T Object<T>(Json json, bool ignoreCase = true, string ignoreCharacters = null, bool force = false) where T : class, new()
         {
             if (json == null) return null;
             if (json._jtoken == null) return null;
             if (json.TokenType != JTokenType.Object) return null;
 
             var entity = Activator.CreateInstance(typeof(T));
-            FillObject(entity, json, ignoreCase, ignoreCharacters, force);
+            Object(entity, json, ignoreCase, ignoreCharacters, force);
             return (T)entity;
         }
 
-        /// <summary>填充类型实例，失败时返回 NULL 值。</summary>
-        public static List<T> FillArray<T>(Json json, bool ignoreCase = true, string ignoreCharacters = null, bool force = false) where T : class, new()
+        /// <summary>将 Json 数组填充到列表，失败时返回 NULL 值。</summary>
+        internal static List<T> Array<T>(Json json, bool ignoreCase = true, string ignoreCharacters = null, bool force = false) where T : class, new()
         {
             if (json == null) return null;
             if (json._jtoken == null) return null;
             if (json.TokenType != JTokenType.Array) return null;
 
             var list = new List<T>();
-            FillArray(list, json, ignoreCase, ignoreCharacters, force);
+            Array(list, json, ignoreCase, ignoreCharacters, force);
             return list;
         }
 
-        private static void FillObject(object entity, Json json, bool ignoreCase, string ignoreCharacters, bool force)
+        /// <summary></summary>
+        public static void Object(object entity, Json json, bool ignoreCase, string ignoreCharacters, bool force)
         {
-            if (entity == null) return;
-            if (json == null) return;
+            if (entity == null || json == null) return;
             if (json.TokenType != JTokenType.Object) return;
 
             var jps = json.GetProperties();
@@ -1513,12 +1515,12 @@ namespace Apewer
                     var value = jp.Value;
                     if (value == null) continue;
 
-                    FillProperty(entity, ep, value, ignoreCase, ignoreCharacters, force);
+                    Property(entity, ep, value, ignoreCase, ignoreCharacters, force);
                 }
             }
         }
 
-        private static void FillArray(object array, Json json, bool ignoreCase, string ignoreCharacters, bool force)
+        internal static void Array(object array, Json json, bool ignoreCase, string ignoreCharacters, bool force)
         {
             if (array == null) return;
             if (json == null) return;
@@ -1566,19 +1568,19 @@ namespace Apewer
                             add.Invoke(array, parameter);
                             break;
                         case "System.Int32":
-                            parameter[0] = TextUtility.GetInt32(ji.Text);
+                            parameter[0] = NumberUtility.Int32(ji.Text);
                             add.Invoke(array, parameter);
                             break;
                         case "System.Int64":
-                            parameter[0] = TextUtility.GetInt64(ji.Text);
+                            parameter[0] = NumberUtility.Int64(ji.Text);
                             add.Invoke(array, parameter);
                             break;
                         case "System.Double":
-                            parameter[0] = TextUtility.GetDouble(ji.Text);
+                            parameter[0] = NumberUtility.Double(ji.Text);
                             add.Invoke(array, parameter);
                             break;
                         case "System.Decimal":
-                            parameter[0] = TextUtility.GetDecimal(ji.Text);
+                            parameter[0] = NumberUtility.Decimal(ji.Text);
                             add.Invoke(array, parameter);
                             break;
                         default:
@@ -1589,13 +1591,13 @@ namespace Apewer
                                 {
                                     case JTokenType.Object:
                                         var subobject = Activator.CreateInstance(subtype);
-                                        FillObject(subobject, ji, ignoreCase, ignoreCharacters, force);
+                                        Object(subobject, ji, ignoreCase, ignoreCharacters, force);
                                         parameter[0] = subobject;
                                         add.Invoke(array, parameter);
                                         break;
                                     case JTokenType.Array:
                                         var subarray = Activator.CreateInstance(subtype);
-                                        FillArray(subarray, ji, ignoreCase, ignoreCharacters, force);
+                                        Array(subarray, ji, ignoreCase, ignoreCharacters, force);
                                         parameter[0] = subarray;
                                         add.Invoke(array, parameter);
                                         break;
@@ -1607,7 +1609,7 @@ namespace Apewer
             }
         }
 
-        private static void FillProperty(object entity, PropertyInfo property, object value, bool ignoreCase, string ignoreCharacters, bool force)
+        private static void Property(object entity, PropertyInfo property, object value, bool ignoreCase, string ignoreCharacters, bool force)
         {
             if (entity == null) return;
             if (property == null) return;
@@ -1640,7 +1642,7 @@ namespace Apewer
                         catch (Exception exception)
                         {
                             if (AllowException) throw exception;
-                            parameter[0] = TextUtility.EmptyString;
+                            parameter[0] = TextUtility.Empty;
                             setter.Invoke(entity, parameter);
                         }
                         break;
@@ -1650,19 +1652,19 @@ namespace Apewer
                         setter.Invoke(entity, parameter);
                         break;
                     case "System.Int32":
-                        parameter[0] = TextUtility.GetInt32(value.ToString());
+                        parameter[0] = NumberUtility.Int32(value.ToString());
                         setter.Invoke(entity, parameter);
                         break;
                     case "System.Int64":
-                        parameter[0] = TextUtility.GetInt64(value.ToString());
+                        parameter[0] = NumberUtility.Int64(value.ToString());
                         setter.Invoke(entity, parameter);
                         break;
                     case "System.Double":
-                        parameter[0] = TextUtility.GetDouble(value.ToString());
+                        parameter[0] = NumberUtility.Double(value.ToString());
                         setter.Invoke(entity, parameter);
                         break;
                     case "System.Decimal":
-                        parameter[0] = TextUtility.GetDecimal(value.ToString());
+                        parameter[0] = NumberUtility.Decimal(value.ToString());
                         setter.Invoke(entity, parameter);
                         break;
                     default:
@@ -1673,13 +1675,13 @@ namespace Apewer
                             {
                                 case JTokenType.Object:
                                     var subobject = Activator.CreateInstance(property.PropertyType);
-                                    FillObject(subobject, (Json)value, ignoreCase, ignoreCharacters, force);
+                                    Object(subobject, (Json)value, ignoreCase, ignoreCharacters, force);
                                     parameter[0] = subobject;
                                     setter.Invoke(entity, parameter);
                                     break;
                                 case JTokenType.Array:
                                     var subarray = Activator.CreateInstance(property.PropertyType);
-                                    FillArray(subarray, (Json)value, ignoreCase, ignoreCharacters, force);
+                                    Array(subarray, (Json)value, ignoreCase, ignoreCharacters, force);
                                     parameter[0] = subarray;
                                     setter.Invoke(entity, parameter);
                                     break;
@@ -1733,6 +1735,20 @@ namespace Apewer
         }
 
 #endif
+
+        #endregion
+
+        #region 运算符。
+
+        /// <summary>从 Json 到 Boolean 的隐式转换，判断 Json 对象可用。</summary>
+        public static implicit operator bool(Json json) => json != null && json.Available;
+
+        /// <summary>从 Json 到 String 的隐式转换，默认不缩进。</summary>
+        public static implicit operator string(Json json) => Export(json, false);
+
+        /// <summary>从 String 到 Json 的隐式转换。</summary>
+        /// <exception cref="System.Exception"></exception>
+        public static implicit operator Json(string text) => From(text);
 
         #endregion
 
@@ -1973,10 +1989,10 @@ namespace Apewer
         }
 
         /// <summary>设置属性名称为小写。</summary>
-        public static Json ToLower(Json json) => Rename(json, (old) => old.ToLower());
+        public static Json Lower(Json json) => Rename(json, (old) => old.Lower());
 
         /// <summary>设置属性名称为驼峰形式。</summary>
-        public static Json ToCamel(Json json) => Rename(json, (old) => TextUtility.ToCamel(old));
+        public static Json Camel(Json json) => Rename(json, (old) => TextUtility.Camel(old));
 
         private static bool CanSerialize(Type type, bool inherit = false)
         {
@@ -1992,7 +2008,7 @@ namespace Apewer
         }
 
         /// <summary>序列化指定对象为 JSON 字符串。</summary>
-        /// <param name="@object">将要序列化的对象。</param>
+        /// <param name="object">将要序列化的对象。</param>
         /// <param name="onError">发生错误时的返回值。</param>
         /// <param name="indented">使子对象缩进。</param>
         public static string SerializeObject(object @object, bool indented = false, string onError = null)

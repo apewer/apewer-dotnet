@@ -128,36 +128,6 @@ namespace Apewer.Internals
             //}
         }
 
-        /// <summary>判断对象为 Null、空字符串或空白字符串。</summary>
-        public static bool IsEmpty(string argText)
-        {
-            if (argText == null) return true;
-            if (argText.Length == 0) return true;
-            for (int i = 0; i < argText.Length; i++) if (argText[i] != ' ') return false;
-            return true;
-        }
-
-        /// <summary>判断字符为空。</summary>
-        public static bool IsBlank(char argChar, bool argIncludeSbcCase = false)
-        {
-            if (Constant.BlankDbcCaseChars.IndexOf(argChar) >= 0) return true;
-            if (argIncludeSbcCase && Constant.BlankSbcCaseChars.IndexOf(argChar) >= 0) return true;
-            return false;
-        }
-
-        /// <summary>判断对象为 Null、空字符串或无实际内容的字符串。</summary>
-        public static bool IsBlank(string argText, bool argIncludeSbcCase = false)
-        {
-            if (argText == null) return true;
-            if (argText.Length == 0) return true;
-            for (int i = 0; i < argText.Length; i++)
-            {
-                if (IsBlank(argText[i], argIncludeSbcCase)) continue;
-                return false;
-            }
-            return true;
-        }
-
         /// <summary>验证字符串内容是否为 IP v4 地址，格式为“0.0.0.0”。</summary>
         public static bool IsIP(string argIp)
         {
@@ -228,27 +198,6 @@ namespace Apewer.Internals
         public static bool IsHex(string argText)
         {
             return Include(Constant.HexCollection, argText, true, true);
-        }
-
-        /// <summary>验证字符串是否为 GUID。</summary>
-        public static bool IsGuid(string argText)
-        {
-            try
-            {
-                string vtext = argText.Trim();
-                if (string.IsNullOrEmpty(vtext)) return false;
-                vtext = TextModifier.Replace(vtext, "-", "");
-                if (TextHelper.Len(vtext) == 32) return IsHex(vtext);
-            }
-            catch { }
-            return false;
-        }
-
-        /// <summary>验证字节数组是否为 16 字节。</summary>
-        public static bool IsGuid(string[] argBytes)
-        {
-            if (argBytes == null) return false;
-            return (argBytes.Length == 16) ? true : false;
         }
 
         /// <summary>验证字符串内所有字符是否均为字母。</summary>

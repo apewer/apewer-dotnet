@@ -58,18 +58,13 @@ namespace Apewer.Source
         public static TableStructure ParseModel(object entity, bool useCache = true)
         {
             if (entity == null) throw new ArgumentNullException("参数无效");
-            var type = entity.GetType();
-            var result = ParseModel(type, useCache);
-            return result;
+            return ParseModel(entity.GetType(), useCache);
         }
 
         /// <summary></summary>
         /// <exception cref="System.Exception"></exception>
         /// <exception cref="System.ArgumentNullException"></exception>
-        public static TableStructure ParseModel<T>(bool useCache = true) where T : IRecord
-        {
-            return ParseModel(typeof(T), useCache);
-        }
+        public static TableStructure ParseModel<T>(bool useCache = true) where T : IRecord => ParseModel(typeof(T), useCache);
 
         /// <summary></summary>
         /// <exception cref="System.Exception"></exception>
@@ -102,7 +97,7 @@ namespace Apewer.Source
 
             // 获取所有属性。
             var properties = type.GetProperties();
-            if (properties.LongLength < 1L) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 不包含属性。"));
+            if (properties.LongLength < 1L) throw new Exception(TextUtility.Merge("类 ", type.FullName, " 不包含属性。"));
 
             // Record 根类属性名。
             var roots = GetRootProperties();
@@ -111,7 +106,7 @@ namespace Apewer.Source
             var columns = new Dictionary<string, ColumnAttribute>();
             foreach (var property in properties)
             {
-                var ca = ParseColumn(type, property);
+                var ca = ParseColumn(type, property, ta);
                 if (ca == null) continue;
 
                 // 检查冗余。
@@ -119,7 +114,7 @@ namespace Apewer.Source
                 {
                     if (column.Value.Field == ca.Field)
                     {
-                        throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 中，属性 ", property.Name, " 的列名称存在冗余。"));
+                        throw new Exception(TextUtility.Merge("类 ", type.FullName, " 中，属性 ", property.Name, " 的列名称存在冗余。"));
                     }
                 }
 
@@ -155,15 +150,10 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        /// <param name="type"></param>
         /// <exception cref="Exception"></exception>"
-        public static TableAttribute ParseTable<T>(bool useCache = true) where T : IRecord
-        {
-            return ParseTable(typeof(T), useCache);
-        }
+        public static TableAttribute ParseTable<T>(bool useCache = true) where T : IRecord => ParseTable(typeof(T), useCache);
 
         /// <summary></summary>
-        /// <param name="type"></param>
         /// <exception cref="Exception"></exception>"
         public static TableAttribute ParseTable(Type type, bool useCache = true)
         {
@@ -183,17 +173,17 @@ namespace Apewer.Source
             }
 
             var tas = type.GetCustomAttributes(typeof(TableAttribute), false);
-            if (tas.LongLength < 1L) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 不包含 ", typeof(TableAttribute).FullName, "。"));
-            if (tas.LongLength > 1L) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 包含多个 ", typeof(TableAttribute).FullName, "。"));
+            if (tas.LongLength < 1L) throw new Exception(TextUtility.Merge("类 ", type.FullName, " 不包含 ", typeof(TableAttribute).FullName, "。"));
+            if (tas.LongLength > 1L) throw new Exception(TextUtility.Merge("类 ", type.FullName, " 包含多个 ", typeof(TableAttribute).FullName, "。"));
 
             var ta = (TableAttribute)tas[0];
-            if (TextVerifier.IsBlank(ta.Name))
+            if (TextUtility.IsBlank(ta.Name))
             {
                 ta = new TableAttribute("_" + type.Name);
-                if (TextVerifier.IsBlank(ta.Name)) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 的表名称无效。"));
+                if (TextUtility.IsBlank(ta.Name)) throw new Exception(TextUtility.Merge("类 ", type.FullName, " 的表名称无效。"));
             }
 
-            ta.Independent = RuntimeUtility.ContainsAttribute<IndependentAttribute>(type, true);
+            ta.Independent = RuntimeUtility.Contains<IndependentAttribute>(type, true);
 
             // 加入缓存。
             if (useCache)
@@ -212,30 +202,39 @@ namespace Apewer.Source
 
         /// <summary></summary>
         /// <exception cref="Exception">Exception</exception>"
-        public static ColumnAttribute ParseColumn(Type type, PropertyInfo property)
+        static ColumnAttribute ParseColumn(Type type, PropertyInfo property, TableAttribute ta)
         {
-            // 检查 Attributes。
-            var cas = property.GetCustomAttributes(typeof(ColumnAttribute), false);
-            if (cas.LongLength < 1L) return null;
-            if (cas.LongLength > 1L) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 中，属性 ", property.Name, " 包含多个 ", typeof(ColumnAttribute).FullName, "。"));
-            var ca = (ColumnAttribute)cas[0];
-
-            // 检查列名称。
-            if (TextVerifier.IsBlank(ca.Field))
+            // 检查 ColumnAttribute。
+            ColumnAttribute ca;
             {
-                ca = new ColumnAttribute("_" + property.Name, ca.Type, ca.Length, true);
-                if (TextVerifier.IsBlank(ca.Field)) throw new Exception(TextGenerator.Merge("类 ", type.FullName, "中，属性 ", property.Name, " 的列名称无效。"));
+                var cas = property.GetCustomAttributes(typeof(ColumnAttribute), false);
+                if (cas.LongLength < 1L)
+                {
+                    if (!ta.AllProperties) return null;
+                    ca = new ColumnAttribute();
+                }
+                else ca = (ColumnAttribute)cas[0];
             }
 
             // 检查属性方法。
             var getter = property.GetGetMethod(false);
             var setter = property.GetSetMethod(false);
-            if (getter == null) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 中，属性 ", property.Name, " 不支持获取。"));
-            if (setter == null) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 中，属性 ", property.Name, " 不支持设置。"));
+            if (getter == null || getter.IsStatic) return null;
+            if (setter == null || setter.IsStatic) return null;
+            // getter 或 setter 存在异常时忽略此属性，而不是抛出异常。
+            // if (getter == null) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 中，属性 ", property.Name, " 不支持获取。"));
+            // if (setter == null) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 中，属性 ", property.Name, " 不支持设置。"));
+
+            // 检查列名称。
+            if (TextUtility.IsBlank(ca.Field))
+            {
+                ca = new ColumnAttribute("_" + property.Name, ca.Type, ca.Length, true);
+                if (TextUtility.IsBlank(ca.Field)) throw new Exception(TextUtility.Merge("类 ", type.FullName, "中，属性 ", property.Name, " 的列名称无效。"));
+            }
 
             // 类型兼容。
             var pt = property.PropertyType;
-            if (pt.Equals(typeof(byte[]).FullName)) ca.Type = ColumnType.Binary;
+            if (pt.Equals(typeof(byte[]).FullName)) ca.Type = ColumnType.Bytes;
             else if (pt.Equals(typeof(Byte))) ca.Type = ColumnType.Integer;
             else if (pt.Equals(typeof(SByte))) ca.Type = ColumnType.Integer;
             else if (pt.Equals(typeof(Int16))) ca.Type = ColumnType.Integer;
@@ -251,7 +250,7 @@ namespace Apewer.Source
             {
                 switch (ca.Type)
                 {
-                    case ColumnType.Binary:
+                    case ColumnType.Bytes:
                     case ColumnType.Integer:
                     case ColumnType.Float:
                     case ColumnType.DateTime:
@@ -271,25 +270,23 @@ namespace Apewer.Source
         }
 
         /// <summary>排序。</summary>
-        public static Dictionary<string, ColumnAttribute> SortColumns(Dictionary<string, ColumnAttribute> columns)
+        static Dictionary<string, ColumnAttribute> SortColumns(Dictionary<string, ColumnAttribute> columns)
         {
             // if (type.BaseType.FullName.Equals(typeof(Record).FullName)) // 仅当使用基类时排序。
 
             var sorted = new Dictionary<string, ColumnAttribute>();
 
+            if (columns.ContainsKey("Key")) sorted.Add("Key", columns["Key"]);
+            if (columns.ContainsKey("Flag")) sorted.Add("Flag", columns["Flag"]);
             if (columns.ContainsKey("Created")) sorted.Add("Created", columns["Created"]);
             if (columns.ContainsKey("Updated")) sorted.Add("Updated", columns["Updated"]);
-            if (columns.ContainsKey("Flag")) sorted.Add("Flag", columns["Flag"]);
-            if (columns.ContainsKey("Remark")) sorted.Add("Remark", columns["Remark"]);
-            if (columns.ContainsKey("Key")) sorted.Add("Key", columns["Key"]);
 
             foreach (var property in columns.Keys)
             {
+                if (property == "Key") continue;
+                if (property == "Flag") continue;
                 if (property == "Created") continue;
                 if (property == "Updated") continue;
-                if (property == "Flag") continue;
-                if (property == "Remark") continue;
-                if (property == "Key") continue;
 
                 sorted.Add(property, columns[property]);
             }
@@ -298,25 +295,27 @@ namespace Apewer.Source
         }
 
         /// <summary>限定表名称/列名称。</summary>
-        public static string RestrictName(string name, bool underline)
+        /// <param name="name">名称。</param>
+        /// <param name="startWithUnderline">名称以下划线开始。</param>
+        internal static string RestrictName(string name, bool startWithUnderline)
         {
             if (name == null || name == Constant.EmptyString) return Constant.EmptyString;
             var lower = name.ToLower();
-            var available = TextGenerator.Merge("_", Constant.NumberCollection, Constant.LowerCollection);
+            var available = TextUtility.Merge("_", Constant.NumberCollection, Constant.LowerCollection);
             var sb = new StringBuilder();
             foreach (var c in lower)
             {
                 if (available.IndexOf(c) >= 0) sb.Append(c);
             }
             lower = sb.ToString();
-            if (underline && !lower.StartsWith("_")) lower = TextGenerator.Merge("_", lower);
+            if (startWithUnderline && !lower.StartsWith("_")) lower = TextUtility.Merge("_", lower);
             while (lower.Length > 2 && lower.StartsWith("__")) lower = lower.Substring(1);
             if (lower == "_" || lower == Constant.EmptyString) return Constant.EmptyString;
             if (lower.Length > 255) lower = lower.Substring(0, 255);
             return lower;
         }
 
-        private static IDataParameter GenerateDataParameter(IRecord entity, ColumnAttribute attribute, CreateDataParameterCallback callback)
+        static IDataParameter GenerateDataParameter(IRecord entity, ColumnAttribute attribute, CreateDataParameterCallback callback)
         {
             var property = attribute.Property;
             if (property == null) return null;
@@ -328,12 +327,12 @@ namespace Apewer.Source
             var value = getter.Invoke(entity, null);
 
             // 
-            if (attribute.Type == ColumnType.Binary || attribute.Type == ColumnType.Integer || attribute.Type == ColumnType.Float)
+            if (attribute.Type == ColumnType.Bytes || attribute.Type == ColumnType.Integer || attribute.Type == ColumnType.Float)
             {
                 var temp = value;
                 if (property.PropertyType.FullName == typeof(Decimal).FullName)
                 {
-                    temp = TextUtility.GetDouble(temp.ToString());
+                    temp = NumberUtility.Double(temp.ToString());
                 }
                 parameter = callback(new Parameter(attribute.Field, temp, attribute.Type, attribute.Length));
             }
@@ -351,11 +350,11 @@ namespace Apewer.Source
                     {
                         case ColumnType.VarChar:
                         case ColumnType.NVarChar:
-                            text = TextUtility.RestrictLength(text, attribute.Length);
+                            text = TextUtility.Left(text, attribute.Length);
                             break;
                         case ColumnType.VarChar255:
                         case ColumnType.NVarChar255:
-                            text = TextUtility.RestrictLength(text, 255);
+                            text = TextUtility.Left(text, 255);
                             break;
                     }
                 }
@@ -363,7 +362,7 @@ namespace Apewer.Source
             }
             else
             {
-                var text = (value == null) ? TextUtility.EmptyString : value.ToString();
+                var text = (value == null) ? TextUtility.Empty : value.ToString();
                 parameter = callback(new Parameter(attribute.Field, text, attribute.Type, attribute.Length));
             }
             return parameter;
@@ -407,14 +406,14 @@ namespace Apewer.Source
         #region
 
         /// <summary>获取 Record 根类中的属性名称。</summary>
-        private static List<string> GetRootProperties()
+        static List<string> GetRootProperties()
         {
             var list = new List<string>();
             var type = typeof(Record);
             var properties = type.GetProperties();
             foreach (var property in properties)
             {
-                if (RuntimeUtility.ContainsAttribute<ColumnAttribute>(property, false))
+                if (RuntimeUtility.Contains<ColumnAttribute>(property, false))
                 {
                     list.Add(property.Name);
                 }

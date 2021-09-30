@@ -37,7 +37,8 @@ namespace Apewer.Network
         /// <param name="ip">服务端 IP 地址。</param>
         /// <param name="port">服务端端口。</param>
         /// <param name="bytes">数据。</param>
-        /// <param name="await">阻塞当前线程，等待服务端返回。</param>
+        /// <param name="await">阻塞当前线程，等待服务端返回数据，指定 FALSE 将立刻返回 NULL 值。</param>
+        /// <returns>服务器返回的数据。当通过 await 参数指定 FALSE 时，立刻返回 NULL 值。</returns>
         public static byte[] Send(string ip, int port, byte[] bytes, bool await = false)
         {
             if (bytes == null) return null;
@@ -68,6 +69,8 @@ namespace Apewer.Network
         /// <param name="ip">服务端 IP 地址。</param>
         /// <param name="port">服务端端口。</param>
         /// <param name="bytes">数据。</param>
+        /// <param name="await">阻塞当前线程，等待服务端返回数据，指定 FALSE 将立刻返回 NULL 值。</param>
+        /// <returns>服务器返回的数据。当通过 await 参数指定 FALSE 时，立刻返回 NULL 值。</returns>
         public static byte[] Send(byte[] bytes, int port, string ip = "127.0.0.1", bool await = false)
         {
             return Send(ip, port, bytes, false);
@@ -77,6 +80,8 @@ namespace Apewer.Network
         /// <param name="ip">服务端 IP 地址。</param>
         /// <param name="port">服务端端口。</param>
         /// <param name="bytes">数据。</param>
+        /// <param name="await">阻塞当前线程，等待服务端返回数据，指定 FALSE 将立刻返回 NULL 值。</param>
+        /// <returns>服务器返回的数据。当通过 await 参数指定 FALSE 时，立刻返回 NULL 值。</returns>
         public static byte[] Send(int port, byte[] bytes, string ip = "127.0.0.1", bool await = false)
         {
             return Send(ip, port, bytes, false);

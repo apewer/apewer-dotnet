@@ -23,7 +23,7 @@ namespace Apewer.Internals
             {
                 var assembly = Assembly.GetExecutingAssembly();
                 var source = assembly.GetManifestResourceStream(argName);
-                var destination = StreamHelper.Read(source);
+                var destination = BytesUtility.Read(source);
                 RuntimeUtility.Dispose(source);
             }
             finally { }

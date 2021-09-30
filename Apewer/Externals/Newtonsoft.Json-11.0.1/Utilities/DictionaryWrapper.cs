@@ -114,12 +114,12 @@ namespace Newtonsoft.Json.Utilities
             {
                 if (_dictionary != null)
                 {
-                    return _dictionary.Keys.Cast<TKey>().ToList();
+                    return _dictionary.Keys.Cast<TKey>().List();
                 }
 #if NETSTD
                 else if (_readOnlyDictionary != null)
                 {
-                    return _readOnlyDictionary.Keys.ToList();
+                    return _readOnlyDictionary.Keys.List();
                 }
 #endif
                 else
@@ -188,12 +188,12 @@ namespace Newtonsoft.Json.Utilities
             {
                 if (_dictionary != null)
                 {
-                    return _dictionary.Values.Cast<TValue>().ToList();
+                    return _dictionary.Values.Cast<TValue>().List();
                 }
 #if NETSTD
                 else if (_readOnlyDictionary != null)
                 {
-                    return _readOnlyDictionary.Values.ToList();
+                    return _readOnlyDictionary.Values.List();
                 }
 #endif
                 else
@@ -574,12 +574,12 @@ namespace Newtonsoft.Json.Utilities
             {
                 if (_genericDictionary != null)
                 {
-                    return _genericDictionary.Keys.ToList();
+                    return _genericDictionary.Keys.List();
                 }
 #if NETSTD
                 else if (_readOnlyDictionary != null)
                 {
-                    return _readOnlyDictionary.Keys.ToList();
+                    return _readOnlyDictionary.Keys.List();
                 }
 #endif
                 else
@@ -613,12 +613,12 @@ namespace Newtonsoft.Json.Utilities
             {
                 if (_genericDictionary != null)
                 {
-                    return _genericDictionary.Values.ToList();
+                    return _genericDictionary.Values.List();
                 }
 #if NETSTD
                 else if (_readOnlyDictionary != null)
                 {
-                    return _readOnlyDictionary.Values.ToList();
+                    return _readOnlyDictionary.Values.List();
                 }
 #endif
                 else

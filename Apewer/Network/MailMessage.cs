@@ -83,18 +83,18 @@ namespace Apewer.Network
             json["Content"] = Content;
             json["Html"] = Html.ToString();
 
-            json.SetProperty("Sender", Json.Parse(Sender));
+            json.SetProperty("Sender", Json.From(Sender));
 
             var receiver = Json.NewArray();
-            foreach (var account in _receiver) receiver.AddItem(Json.Parse(account));
+            foreach (var account in _receiver) receiver.AddItem(Json.From(account));
             json.SetProperty("Receiver", receiver);
 
             var cc = Json.NewArray();
-            foreach (var account in _carboncopy) receiver.AddItem(Json.Parse(account));
+            foreach (var account in _carboncopy) receiver.AddItem(Json.From(account));
             json.SetProperty("CarbonCopy", cc);
 
             var bcc = Json.NewArray();
-            foreach (var account in _blindcarboncopy) receiver.AddItem(Json.Parse(account));
+            foreach (var account in _blindcarboncopy) receiver.AddItem(Json.From(account));
             json.SetProperty("BlindCarbonCopy", bcc);
 
             var attachment = Json.NewArray();
@@ -102,7 +102,7 @@ namespace Apewer.Network
             {
                 var item = Json.NewObject();
                 item["Name"] = TextUtility.Trim(kvp.Key);
-                item["Base64"] = BinaryUtility.ToBase64(kvp.Value);
+                item["Base64"] = BytesUtility.ToBase64(kvp.Value);
                 attachment.AddItem(item);
             }
             json.SetProperty("Attachment", attachment);

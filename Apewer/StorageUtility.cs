@@ -323,6 +323,7 @@ namespace Apewer
         {
             if (string.IsNullOrEmpty(path)) return false;
             if (!replace && File.Exists(path)) return false;
+            if (!AssureParent(path)) return false;
             lock (Locker)
             {
                 var file = null as FileStream;
@@ -413,10 +414,10 @@ namespace Apewer
                         var success = false;
                         try
                         {
-                            var write1 = BinaryUtility.Write(file, TextUtility.Bom);
+                            var write1 = BytesUtility.Write(file, TextUtility.Bom);
                             if (write1 == TextUtility.Bom.Length)
                             {
-                                var write2 = BinaryUtility.Write(file, bytes);
+                                var write2 = BytesUtility.Write(file, bytes);
                                 if (bytes != null && bytes.LongLength > 0L)
                                 {
 
@@ -453,7 +454,7 @@ namespace Apewer
             if (string.IsNullOrEmpty(path)) return false;
             if (json == null || json.IsNull || json.IsNone) return false;
             var text = json.ToString(true);
-            var bytes = TextUtility.ToBinary(text);
+            var bytes = TextUtility.Bytes(text);
             return WriteFile(path, bom, bytes);
         }
 
@@ -468,51 +469,51 @@ namespace Apewer
             {
                 try
                 {
-                var result = new byte[0];
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-                {
-                    if (!stream.CanRead) return Constant.EmptyBytes;
-                    stream.Position = 0;
-
-                    var length = stream.Length;
-                    if (length < 1) return Constant.EmptyBytes;
-                    if (length > int.MaxValue) return Constant.EmptyBytes;
-
-                    var offset = 0L;
-                    if (wipeBom && length >= 3)
+                    var result = new byte[0];
+                    using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
                     {
-                        var head = new byte[3];
-                        stream.Read(head, 0, 3);
-                        if (BinaryUtility.ContainsBOM(head))
+                        if (!stream.CanRead) return result;
+                        stream.Position = 0;
+
+                        var length = stream.Length;
+                        if (length < 1) return result;
+                        if (length > int.MaxValue) return result;
+
+                        var offset = 0L;
+                        if (wipeBom && length >= 3)
                         {
-                            var capacity = length - 3;
-                            result = new byte[capacity];
+                            var head = new byte[3];
+                            stream.Read(head, 0, 3);
+                            if (BytesUtility.ContainsBOM(head))
+                            {
+                                var capacity = length - 3;
+                                result = new byte[capacity];
+                            }
+                            else
+                            {
+                                result = new byte[length];
+                                result[0] = head[0];
+                                result[1] = head[1];
+                                result[2] = head[2];
+                                offset = 3;
+                            }
                         }
                         else
                         {
                             result = new byte[length];
-                            result[0] = head[0];
-                            result[1] = head[1];
-                            result[2] = head[2];
-                            offset = 3;
+                        }
+
+                        var block = new byte[Buffer];
+                        while (true)
+                        {
+                            var read = stream.Read(block, 0, Buffer);
+                            if (read < 1) break;
+
+                            Array.Copy(block, 0, result, offset, read);
+                            offset += read;
                         }
                     }
-                    else
-                    {
-                        result = new byte[length];
-                    }
-
-                    var block = new byte[Buffer];
-                    while (true)
-                    {
-                        var read = stream.Read(block, 0, Buffer);
-                        if (read < 1) break;
-
-                        Array.Copy(block, 0, result, offset, read);
-                        offset += read;
-                    }
-                }
-                return result;
+                    return result;
                 }
                 catch { }
             }
@@ -569,7 +570,7 @@ namespace Apewer
             if (files == null) return new ArgumentNullException(nameof(files));
 
             var streams = new List<Stream>();
-            var ex = BinaryUtility.ToZip(files.Keys, output, (name) =>
+            var ex = BytesUtility.ToZip(files.Keys, output, (name) =>
             {
                 if (name.IsEmpty()) return null;
 
@@ -642,7 +643,7 @@ namespace Apewer
             var directory = outputDirectory;
             if (directory.IsEmpty())
             {
-                if (zipPath.SafeLower().EndsWith(".zip"))
+                if (zipPath.Lower().EndsWith(".zip"))
                 {
                     directory = zipPath.Substring(0, zipPath.Length - 4);
                     //if (directory.EndsWith("/") || directory.EndsWith("\\"))
@@ -659,7 +660,7 @@ namespace Apewer
             var input = OpenFile(zipPath);
             if (input == null) return new IOException("无法打开 ZIP 文件。");
             var info = new Dictionary<string, DateTime>();
-            var ex = BinaryUtility.FromZip(input, (name, size, modifield) =>
+            var ex = BytesUtility.FromZip(input, (name, size, modifield) =>
             {
                 var path = Path.Combine(directory, name);
                 if (FileExists(path)) DeleteFile(path);
@@ -727,7 +728,7 @@ namespace Apewer
         {
             var stream = GetResource(name, assembly);
             if (stream == null) return null;
-            var bytes = BinaryUtility.Read(stream, true);
+            var bytes = BytesUtility.Read(stream, true);
             return bytes;
         }
 

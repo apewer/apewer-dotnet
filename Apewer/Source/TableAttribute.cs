@@ -13,18 +13,14 @@ namespace Apewer.Source
     {
 
         private string _name;
+        private bool _allprops = false;
         private bool _independent = false;
 
         /// <summary></summary>
-        public TableAttribute(string name = null)
+        public TableAttribute(string name = null, bool allProperties = false)
         {
             _name = TableStructure.RestrictName(name, string.IsNullOrEmpty(name));
-        }
-
-        /// <summary></summary>
-        internal TableAttribute(string name, bool underline)
-        {
-            _name = TableStructure.RestrictName(name, underline);
+            _allprops = allProperties;
         }
 
         /// <summary>表名。</summary>
@@ -39,6 +35,13 @@ namespace Apewer.Source
         {
             get => _independent;
             internal set => _independent = value;
+        }
+
+        /// <summary>使用所有属性，即使属性不带有 Column 特性。</summary>
+        public bool AllProperties
+        {
+            get => _allprops;
+            set => _allprops = value;
         }
 
         /// <summary></summary>

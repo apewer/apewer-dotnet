@@ -17,7 +17,7 @@ namespace Apewer.Source
         Float,
 
         /// <summary>可变长度的二进制数据（System.Byte[]）。</summary>
-        Binary,
+        Bytes,
 
         /// <summary>日期和时间类型（System.DateTime）。</summary>
         DateTime, 

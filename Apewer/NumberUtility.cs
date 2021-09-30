@@ -1,6 +1,7 @@
 ﻿using Apewer.Internals;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -16,24 +17,19 @@ namespace Apewer
         /// <summary>用于生成随机数的时钟位置。</summary>
         private static int RandomSeed = 327680;
 
-        private static float RandomTimer()
-        {
-            var now = DateTime.Now;
-            return (float)((double)(checked((60 * now.Hour + now.Minute) * 60 + now.Second)) + (double)now.Millisecond / 1000.0);
-        }
-
         private static void RandomInit()
         {
-            float timer = RandomTimer();
+            var now = DateTime.Now;
+            var timer = (float)((double)(checked((60 * now.Hour + now.Minute) * 60 + now.Second)) + (double)now.Millisecond / 1000.0);
             int num1 = RandomSeed;
             int num2 = BitConverter.ToInt32(BitConverter.GetBytes(timer), 0);
             num2 = ((num2 & 65535) ^ num2 >> 16) << 8;
-            num1 = ((num1 & -16776961) | num2);
+            num1 = (num1 & -16776961) | num2;
             RandomSeed = num1;
         }
 
         /// <summary>生成不大于 1 的随机数，最小为 0。</summary>
-        public static float RandomFloat(float max = 1F)
+        public static float Random(float max = 1F)
         {
             RandomInit();
             int num1 = RandomSeed;
@@ -56,16 +52,17 @@ namespace Apewer
         /// <param name="min">最小值。</param>
         /// <param name="max">最大值。</param>
         /// <returns></returns>
-        public static int RandomInteger(int max, int min = 0)
+        public static int Random(int max, int min = 0)
         {
+            if (max == min) return max;
             if (max < min)
             {
                 var temp = max;
                 max = min;
                 min = temp;
             }
-            float rate = (max - min + 1) * RandomFloat();
-            int result = min + (int)rate;
+            var rate = (max - min + 1) * Random();
+            var result = min + (int)rate;
             return result;
         }
 
@@ -74,11 +71,13 @@ namespace Apewer
         #region Restrict 约束值范围。
 
         /// <summary>约束值范围，若源值不在范围中，则修改为接近的值。</summary>
-        public static T RestrictValue<T>(T origin, T min, T max) where T : IComparable
+        public static T Restrict<T>(T origin, T min, T max) where T : IComparable
         {
             try
             {
-                if (min.CompareTo(max) > 0) return origin;
+                // 检查条件 min > max : 返回原始值。
+                var condition = min.CompareTo(max);
+                if (condition > 0) return origin;
 
                 if (origin.CompareTo(min) < 0) return min;
                 if (origin.CompareTo(max) > 0) return max;
@@ -87,48 +86,6 @@ namespace Apewer
             catch { }
 
             return origin;
-        }
-
-        /// <summary>约束值范围，若源值不在范围中，则修改为接近的值。</summary>
-        public static Byte RestrictValue(Byte target, Byte min, Byte max)
-        {
-            return RestrictValue<Byte>(target, min, max);
-        }
-
-        /// <summary>约束值范围，若源值不在范围中，则修改为接近的值。</summary>
-        public static Int16 RestrictValue(Int16 target, Int16 min, Int16 max)
-        {
-            return RestrictValue<Int16>(target, min, max);
-        }
-
-        /// <summary>约束值范围，若源值不在范围中，则修改为接近的值。</summary>
-        public static Int32 RestrictValue(Int32 target, Int32 min, Int32 max)
-        {
-            return RestrictValue<Int32>(target, min, max);
-        }
-
-        /// <summary>约束值范围，若源值不在范围中，则修改为接近的值。</summary>
-        public static Int64 RestrictValue(Int64 target, Int64 min, Int64 max)
-        {
-            return RestrictValue<Int64>(target, min, max);
-        }
-
-        /// <summary>约束值范围，若源值不在范围中，则修改为接近的值。</summary>
-        public static Single RestrictValue(Single target, Single min, Single max)
-        {
-            return RestrictValue<Single>(target, min, max);
-        }
-
-        /// <summary>约束值范围，若源值不在范围中，则修改为接近的值。</summary>
-        public static Double RestrictValue(Double target, Double min, Double max)
-        {
-            return RestrictValue<Double>(target, min, max);
-        }
-
-        /// <summary>约束值范围，若源值不在范围中，则修改为接近的值。</summary>
-        public static Decimal RestrictValue(Decimal target, Decimal min, Decimal max)
-        {
-            return RestrictValue<Decimal>(target, min, max);
         }
 
         #endregion
@@ -275,6 +232,102 @@ namespace Apewer
             double r = s / (Math.Sqrt(m1) * Math.Sqrt(m2));
             return r;
         }
+
+        #region 从 String 转为数值。
+
+        // 修剪数值字符串。
+        private static string Trim(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+            const string allowed = "0123456789.%+-Ee。";
+            var input = text.Length;
+            var output = 0;
+            var chars = new char[input];
+            for (var i = 0; i < text.Length; i++)
+            {
+                var c = text[i];
+                if (c == '。') c = '.';
+                else if (allowed.IndexOf(c) < 0) continue;
+                chars[output] = c;
+                output += 1;
+            }
+            if (output == input) return text;
+            if (output < 1) return null;
+            return new string(chars, 0, output);
+        }
+
+        private static T GetNumber<T>(string text, Func<string, T> convert, Func<T, double, T> percent = null)
+        {
+            var trim = Trim(text);
+            if (trim == null) return default;
+
+            // 获取百分号的个数。
+            var pow = 0;
+            while (trim.Length > 0 && trim.EndsWith("%"))
+            {
+                trim = trim.Substring(0, trim.Length - 1);
+                pow += 1;
+            }
+            if (trim.Length < 1) return default;
+
+            // 转换。
+            try
+            {
+                var value = convert(trim);
+                if (pow > 0 && percent != null)
+                {
+                    var denominator = Math.Pow(100, pow);
+                    value = percent(value, denominator);
+                }
+                return value;
+            }
+            catch { return default; }
+        }
+
+        private static decimal DecimalAsFloat(string text)
+        {
+            try { return Convert.ToDecimal(text); } catch { }
+            try { return decimal.Parse(text, NumberStyles.Float); } catch { }
+            return default(decimal);
+        }
+
+        /// <summary>获取单精度浮点对象。</summary>
+        public static float Float(string text) => GetNumber(text, Convert.ToSingle, (v, d) => v / Convert.ToSingle(d));
+
+        /// <summary>获取单精度浮点对象。</summary>
+        public static float Single(string text) => GetNumber(text, Convert.ToSingle, (v, d) => v / Convert.ToSingle(d));
+
+        /// <summary>获取双精度浮点对象。</summary>
+        public static double Double(string text) => GetNumber(text, Convert.ToDouble, (v, d) => v / d);
+
+        /// <summary>获取 Decimal 对象。</summary>
+        public static decimal Decimal(string text) => GetNumber(text, DecimalAsFloat, (v, d) => v / Convert.ToDecimal(d));
+
+        /// <summary>获取 Byte 对象。</summary>
+        public static byte Byte(string text) => GetNumber(text, Convert.ToByte);
+
+        /// <summary>获取 SByte 对象。</summary>
+        public static sbyte SByte(string text) => GetNumber(text, Convert.ToSByte);
+
+        /// <summary>获取 Int16 对象。</summary>
+        public static short Int16(string text) => GetNumber(text, Convert.ToInt16);
+
+        /// <summary>获取 UInt16 对象。</summary>
+        public static ushort UInt16(string text) => GetNumber(text, Convert.ToUInt16);
+
+        /// <summary>获取 Int32 对象。</summary>
+        public static int Int32(string text) => GetNumber(text, Convert.ToInt32);
+
+        /// <summary>获取 UInt32 对象。</summary>
+        public static uint UInt32(string text) => GetNumber(text, Convert.ToUInt32);
+
+        /// <summary>获取 Int64 对象。</summary>
+        public static long Int64(string text) => GetNumber(text, Convert.ToInt64);
+
+        /// <summary>获取 UInt64 对象。</summary>
+        public static ulong UInt64(string text) => GetNumber(text, Convert.ToUInt64);
+
+        #endregion
 
     }
 

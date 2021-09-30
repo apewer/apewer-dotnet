@@ -12,7 +12,7 @@ namespace Apewer.Source
         private int _rows = 0;
         private string _error = "";
         private string _message = "";
-        private Exception _exception = new Exception();
+        private Exception _exception = null;
 
         /// <summary>语句执行成功。</summary>
         public bool Success

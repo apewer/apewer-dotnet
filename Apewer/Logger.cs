@@ -7,63 +7,59 @@ using System.IO;
 using System.Text;
 using System.Threading;
 
-using cc = System.ConsoleColor;
+using static System.ConsoleColor;
 
 namespace Apewer
 {
 
     /// <summary>日志记录程序。</summary>
-    public class Logger
+    public sealed class Logger
     {
-
-        private string _target = "";
-        private bool _enabled = true;
-        private Func<string, bool> _preoutput = null;
 
         private bool _useconsole = true;
         private bool _usefile = false;
         private bool _uselock = false;
 
         /// <summary>当前日志记录器的名称。</summary>
-        public virtual string Name { get; set; }
+        public string Name { get; set; }
 
         /// <summary>已启用。</summary>
-        public virtual bool Enabled { get; set; }
+        public bool Enabled { get; set; }
 
         /// <summary>在后台线程处理日志。默认值：FALSE。</summary>
-        internal virtual bool Background { get; set; } = false;
+        internal bool Background { get; set; } = false;
 
         /// <summary>使用控制台输出。默认值：TRUE。</summary>
-        public virtual bool UseConsole
+        public bool UseConsole
         {
             get { return _useconsole; }
             set { if (!_uselock) _useconsole = value; }
         }
 
         /// <summary>使用日志文件。默认值：FALSE。</summary>
-        public virtual bool UseFile
+        public bool UseFile
         {
             get { return _usefile; }
             set { if (!_uselock) _usefile = value; }
         }
 
         /// <summary>异常。设置处理方法以替代 UseConsole 和 UseFile。</summary>
-        public virtual Event<Exception> OnException { get; set; }
+        public Event<Exception> OnException { get; set; }
 
         /// <summary>错误。设置处理方法以替代 UseConsole 和 UseFile。</summary>
-        public virtual Event<string> OnError { get; set; }
+        public Event<string> OnError { get; set; }
 
         /// <summary>注意。设置处理方法以替代 UseConsole 和 UseFile。</summary>
-        public virtual Event<string> OnWarning { get; set; }
+        public Event<string> OnWarning { get; set; }
 
         /// <summary>注意。设置处理方法以替代 UseConsole 和 UseFile。</summary>
-        public virtual Event<string> OnInfo { get; set; }
+        public Event<string> OnInfo { get; set; }
 
         /// <summary>文本。设置处理方法以替代 UseConsole 和 UseFile。</summary>
-        public virtual Event<string> OnText { get; set; }
+        public Event<string> OnText { get; set; }
 
         /// <summary>调试。设置处理方法以替代 UseConsole 和 UseFile。</summary>
-        public virtual Event<string> OnDebug { get; set; }
+        public Event<string> OnDebug { get; set; }
 
         private void Invoke(Action action)
         {
@@ -75,90 +71,78 @@ namespace Apewer
             try { action.Invoke(); } catch { }
         }
 
-        /// <summary>记录异常。</summary>
-        public virtual void Exception(object sender, Exception exception) => Invoke(() =>
+        private void Colorful(object sender, string tag, Nullable<ConsoleColor> color, object[] content, Exception exception, Event<string> defined)
         {
             if (!Enabled) return;
-
-            if (OnException != null)
+            Invoke(() =>
             {
-                OnException(sender, exception);
-                return;
-            }
+                if (defined != null)
+                {
+                    defined.Invoke(sender, MergeContent(content));
+                    return;
+                }
 
-            var item = new LogItem();
-            item.Tag = "EXCEPTION";
-            item.Color = ConsoleColor.DarkMagenta;
-            item.Sender = sender;
+                var item = new LogItem();
+                item.Sender = sender;
+                item.Tag = tag;
+                item.Color = color;
+                item.Content = MergeContent(content);
+                item.Exception = exception;
 
-            item.Exception = exception;
-            if (exception == null)
+                if (UseConsole) ToConsole(item);
+                if (UseFile) ToFile(item, this);
+            });
+        }
+
+        /// <summary>记录异常。</summary>
+        internal void InnerException(object sender, Exception exception)
+        {
+            if (!Enabled) return;
+            var type = null as string;
+            var content = null as string;
+            if (exception != null)
             {
-                item.Content = "无效异常。";
-            }
-            else
-            {
-                var type = exception.GetType().FullName;
                 try
                 {
-                    item.Content = MergeContent(type, exception.Message);
+                    type = exception.GetType().FullName;
+                    content = MergeContent(type, exception.Message);
                 }
-                catch
-                {
-                    item.Content = $"获取异常 {type} 的消息时再次引发了异常。";
-                }
+                catch { }
             }
-
-            if (UseConsole) ToConsole(item);
-            if (UseFile) ToFile(item, this);
-        });
-
-        private void Colorful(object sender, string tag, Nullable<ConsoleColor> color, object[] content, Event<string> defined) => Invoke(() =>
-        {
-            if (!Enabled) return;
-
-            if (defined != null)
-            {
-                defined.Invoke(sender, MergeContent(content));
-                return;
-            }
-
-            var item = new LogItem();
-            item.Sender = sender;
-            item.Tag = tag;
-            if (color != null) item.Color = color.Value;
-            item.Content = MergeContent(content);
-
-            if (UseConsole) ToConsole(item);
-            if (UseFile) ToFile(item, this);
-        });
+            if (content == null) content = "无效的 Exception 实例。";
+            Colorful(sender, "Exception", DarkMagenta, new object[] { type, content }, exception, OnError);
+        }
 
         /// <summary>记录错误。多个 Content 参数将以“ | ”分隔。</summary>
-        public virtual void Error(object sender, params object[] content) => Colorful(sender, "Error", cc.DarkRed, content, OnError);
+        internal void InnerError(object sender, params object[] content) => Colorful(sender, "Error", DarkRed, content, null, OnError);
 
         /// <summary>记录警告。多个 Content 参数将以“ | ”分隔。</summary>
-        public virtual void Warning(object sender, params object[] content) => Colorful(sender, "Warning", cc.DarkYellow, content, OnWarning);
+        internal void InnerWarning(object sender, params object[] content) => Colorful(sender, "Warning", DarkYellow, content, null, OnWarning);
 
         /// <summary>记录警告。多个 Content 参数将以“ | ”分隔。</summary>
-        public virtual void Info(object sender, params object[] content) => Colorful(sender, "Info", cc.DarkBlue, content, OnInfo);
+        internal void InnerInfo(object sender, params object[] content) => Colorful(sender, "Info", DarkBlue, content, null, OnInfo);
 
         /// <summary>记录文本。多个 Content 参数将以“ | ”分隔。</summary>
-        public virtual void Text(object sender, params object[] content) => Colorful(sender, "Text", null, content, OnText);
+        internal void InnerText(object sender, params object[] content) => Colorful(sender, "Text", null, content, null, OnText);
 
         /// <summary>记录调试。多个 Content 参数将以“ | ”分隔。</summary>
         [Conditional("DEBUG")]
-        public virtual void Debug(object sender, params object[] content) => Colorful(sender, "Debug", null, content, OnDebug);
+        internal void InnerDebug(object sender, params object[] content) => Colorful(sender, "Debug", null, content, null, OnDebug);
+
+        private void Write(object sender, params object[] content) => Colorful(sender, null, null, content, null, null);
 
         /// <summary>创建新实例。</summary>
-        public Logger() { }
+        public Logger()
+        {
+            Enabled = true;
+        }
 
         private Logger(string name, bool useConsole, bool useFile, bool enabled)
         {
             Name = name;
-            _useconsole = useConsole;
-            _usefile = useFile;
-            _uselock = true;
-            _enabled = enabled;
+            UseConsole = useConsole;
+            UseFile = useFile;
+            Enabled = enabled;
         }
 
         #region 输出。
@@ -176,10 +160,7 @@ namespace Apewer
             if (sender == null) return null;
             if (sender is string) return sender as string;
             if (sender is Type) return ((Type)sender).FullName;
-
-            var type = sender.GetType();
-            var name = type.FullName;
-            return name;
+            return sender.GetType().FullName;
         }
 
         // 向控制台输出。
@@ -198,7 +179,7 @@ namespace Apewer
 
                 System.Console.ResetColor();
 
-                System.Console.ForegroundColor = ConsoleColor.DarkGray;
+                System.Console.ForegroundColor = DarkGray;
                 System.Console.Write(item.Clock);
 
                 System.Console.ResetColor();
@@ -209,7 +190,7 @@ namespace Apewer
                     if (item.Color != null)
                     {
                         System.Console.BackgroundColor = item.Color.Value;
-                        System.Console.ForegroundColor = ConsoleColor.White;
+                        System.Console.ForegroundColor = White;
                     }
                     System.Console.Write(" ");
                     System.Console.Write(item.Tag);
@@ -269,7 +250,7 @@ namespace Apewer
                 var path = GetFilePath(logger);
                 if (string.IsNullOrEmpty(path)) return "写入日志文件失败：无法获取日志文件路径。";
 
-                var bytes = TextUtility.ToBinary(TextUtility.Merge(plain, "\r\n"));
+                var bytes = TextUtility.Bytes(TextUtility.Merge(plain, "\r\n"));
                 if (!StorageUtility.AppendFile(path, bytes)) return "写入日志文件失败。";
             }
             return null;
@@ -295,7 +276,7 @@ namespace Apewer
             if (!StorageUtility.AssureDirectory(logDir)) return null;
 
             // 文件不存在时创建新文件，无法创建时返回。
-            var date = DateTime.Now.ToLucid(true, false, false, false);
+            var date = DateTime.Now.Lucid(true, false, false, false);
             var filePath = Path.Combine(logDir, date + ".log");
             if (!StorageUtility.FileExists(filePath))
             {
@@ -322,7 +303,7 @@ namespace Apewer
 #endif
 
         /// <summary>内部的日志记录程序。</summary>
-        internal static Logger Internals { get => _internals; }
+        public static Logger Internals { get => _internals; }
 
         /// <summary>默认的日志记录程序。</summary>
         public static Logger Default { get => _default; }
@@ -338,35 +319,16 @@ namespace Apewer
         #region 静态调用。
 
         /// <summary>使用 Logger.Default 写入日志，自动添加时间和日期，多个 Content 参数将以“ | ”分隔。</summary>
-        public static void Write(params object[] content) => Default.Invoke(() =>
-        {
-            var console = Default.UseConsole;
-            var file = Default.UseFile;
-            if (console || file)
-            {
-                var item = new LogItem();
-                item.Content = MergeContent(content);
-
-                if (console) ToConsole(item);
-                if (file) ToFile(item, Default);
-            }
-        });
+        public static void Write(params object[] content) => Default.Write(null, content);
 
         /// <summary>使用 Logger.Default 写入日志，自动添加时间和日期，多个 Content 参数将以“ | ”分隔。</summary>
-        public static void Write<T>(params object[] content) => Default.Invoke(() =>
-        {
-            var console = Default.UseConsole;
-            var file = Default.UseFile;
-            if (console || file)
-            {
-                var item = new LogItem();
-                item.Sender = typeof(T).FullName;
-                item.Content = MergeContent(content);
+        public static void Write<T>(params object[] content) => Default.Write(typeof(T), content);
 
-                if (console) ToConsole(item);
-                if (file) ToFile(item, Default);
-            }
-        });
+        /// <summary>使用 Logger.Default 写入日志，自动添加时间和日期。</summary>
+        public static void Write(Exception exception) => Default.InnerException(null, exception);
+
+        /// <summary>使用 Logger.Default 写入日志，自动添加时间和日期。</summary>
+        public static void Write<T>(Exception exception) => Default.InnerException(typeof(T), exception);
 
         #endregion
 

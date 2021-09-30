@@ -37,11 +37,11 @@ namespace MarkdownSharp
         ///     Markdown.AutoHyperlink (true/false)
         ///     Markdown.AsteriskIntraWordEmphasis (true/false)
         /// </summary>
-        public Markdown(bool loadOptionsFromConfigFile)
+        public Markdown(System.Collections.Specialized.NameValueCollection loadOptionsFromConfigFile = null)
         {
-            if (!loadOptionsFromConfigFile) return;
+            if (loadOptionsFromConfigFile == null) return;
 
-            var settings = ConfigurationManager.AppSettings;
+            var settings = loadOptionsFromConfigFile; // ConfigurationManager.AppSettings;
             foreach (string key in settings.Keys)
             {
                 switch (key)

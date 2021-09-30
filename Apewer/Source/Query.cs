@@ -1,9 +1,9 @@
-﻿using Apewer;
-using Apewer.Internals;
+﻿using Apewer.Internals;
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Runtime.CompilerServices;
+
+using static Apewer.TextUtility;
 
 namespace Apewer.Source
 {
@@ -393,139 +393,6 @@ namespace Apewer.Source
             // GC.SuppressFinalize(this);
         }
 
-        /// <summary></summary>
-        /// <exception cref="Exception"></exception>
-        public List<T> Fill<T>() where T : IRecord => Fill(typeof(T)) as List<T>;
-
-        /// <summary></summary>
-        /// <exception cref="Exception"></exception>
-        public List<IRecord> Fill(Type model)
-        {
-            var type = model;
-            var list = new List<IRecord>();
-            for (int r = 0; r < Rows; r++)
-            {
-                list.Capacity = Rows;
-                var entity = type.Assembly.CreateInstance(type.FullName);
-
-                var ts = TableStructure.ParseModel(type);
-                var properties = type.GetProperties();
-                foreach (var property in properties)
-                {
-                    if (ts.Columns.ContainsKey(property.Name) == false) continue;
-
-                    var setter = property.GetSetMethod();
-                    if (setter == null) continue;
-
-                    var attribute = ts.Columns[property.Name];
-                    var pt = property.PropertyType;
-
-                    if (pt.Equals(typeof(object)) || pt.Equals(typeof(Nullable<DateTime>)))
-                    {
-                        setter.Invoke(entity, new object[] { Value(r, attribute.Field) });
-                    }
-                    else if (pt.Equals(typeof(DateTime)))
-                    {
-                        var value = Value(r, attribute.Field);
-                        if (value != null) setter.Invoke(entity, new object[] { Value(r, attribute.Field) });
-                    }
-                    else if (pt.Equals(typeof(byte[])))
-                    {
-                        setter.Invoke(entity, new object[] { (byte[])Value(r, attribute.Field) });
-                    }
-                    else if (pt.Equals(typeof(byte)))
-                    {
-                        setter.Invoke(entity, new object[] { TextConverter.GetByte(Text(r, attribute.Field)) });
-                    }
-                    else if (pt.Equals(typeof(sbyte)))
-                    {
-                        setter.Invoke(entity, new object[] { TextConverter.GetSByte(Text(r, attribute.Field)) });
-                    }
-                    else if (pt.Equals(typeof(short)))
-                    {
-                        setter.Invoke(entity, new object[] { TextConverter.GetInt16(Text(r, attribute.Field)) });
-                    }
-                    else if (pt.Equals(typeof(ushort)))
-                    {
-                        setter.Invoke(entity, new object[] { TextConverter.GetUInt16(Text(r, attribute.Field)) });
-                    }
-                    else if (pt.Equals(typeof(int)))
-                    {
-                        setter.Invoke(entity, new object[] { TextConverter.GetInt32(Text(r, attribute.Field)) });
-                    }
-                    else if (pt.Equals(typeof(uint)))
-                    {
-                        setter.Invoke(entity, new object[] { TextConverter.GetUInt32(Text(r, attribute.Field)) });
-                    }
-                    else if (pt.Equals(typeof(long)))
-                    {
-                        setter.Invoke(entity, new object[] { TextConverter.GetInt64(Text(r, attribute.Field)) });
-                    }
-                    else if (pt.Equals(typeof(ulong)))
-                    {
-                        setter.Invoke(entity, new object[] { TextConverter.GetUInt64(Text(r, attribute.Field)) });
-                    }
-                    else if (pt.Equals(typeof(float)))
-                    {
-                        setter.Invoke(entity, new object[] { TextConverter.GetSingle(Text(r, attribute.Field)) });
-                    }
-                    else if (pt.Equals(typeof(double)))
-                    {
-                        setter.Invoke(entity, new object[] { TextConverter.GetDouble(Text(r, attribute.Field)) });
-                    }
-                    else if (pt.Equals(typeof(decimal)))
-                    {
-                        setter.Invoke(entity, new object[] { TextConverter.GetDecimal(Text(r, attribute.Field)) });
-                    }
-                    else if (pt.Equals(typeof(string)))
-                    {
-                        setter.Invoke(entity, new object[] { Text(r, attribute.Field) });
-                    }
-                    else
-                    {
-                        try
-                        {
-                            setter.Invoke(entity, new object[] { Value(r, attribute.Field) });
-                        }
-                        catch { }
-                    }
-                }
-
-                var iRecord = entity as IRecord;
-                if (iRecord != null) list.Add(iRecord);
-            }
-            return list;
-        }
-
-        /// <summary>获取指定列的所有值，无效值不加入结果。</summary>
-        /// <exception cref="ArgumentNullException"></exception>
-        public List<T> ReadColumn<T>(Func<int, T> filler)
-        {
-            var list = new List<T>();
-            if (filler == null) throw new ArgumentNullException(nameof(filler));
-
-            var rows = Rows;
-            if (rows > 0)
-            {
-                list.Capacity = rows;
-                var added = 0;
-                for (int r = 0; r < rows; r++)
-                {
-                    var value = filler(r);
-                    if (value == null) continue;
-                    if (value is string)
-                    {
-                        var valueString = value as string;
-                        if (string.IsNullOrEmpty(valueString)) continue;
-                    }
-                    list.Add(value);
-                    added++;
-                }
-                list.Capacity = added;
-            }
-            return list;
-        }
-
         /// <summary>当不指定格式化程序时，自动根据类型选择预置的格式化程序。</summary>
         private static Func<object, T> GetValueFormatter<T>()
         {
@@ -535,18 +402,18 @@ namespace Apewer.Source
         }
 
         /// <summary>获取指定列的所有值，无效值不加入结果。</summary>
-        public List<T> ReadColumn<T>(int column = 0, Func<object, T> formatter = null) => ReadColumn((r) => (formatter ?? GetValueFormatter<T>()).Invoke(Value(r, column)));
+        public List<T> ReadColumn<T>(int column = 0, Func<object, T> formatter = null) => OrmHelper.Column(this, (r) => (formatter ?? GetValueFormatter<T>()).Invoke(Value(r, column)));
 
         /// <summary>获取指定列的所有值，无效值不加入结果。</summary>
         /// <exception cref="ArgumentNullException"></exception>
-        public List<T> ReadColumn<T>(string column, Func<object, T> formatter = null) => ReadColumn((r) => (formatter ?? GetValueFormatter<T>()).Invoke(Value(r, column)));
+        public List<T> ReadColumn<T>(string column, Func<object, T> formatter = null) => OrmHelper.Column(this, (r) => (formatter ?? GetValueFormatter<T>()).Invoke(Value(r, column)));
 
         /// <summary>获取指定列的所有值，无效值不加入结果。</summary>
-        public List<string> ReadColumn(int column = 0) => ReadColumn((r) => Text(r, column));
+        public List<string> ReadColumn(int column = 0) => OrmHelper.Column(this, (r) => Text(r, column));
 
         /// <summary>获取指定列的所有值，无效值不加入结果。</summary>
         /// <exception cref="ArgumentNullException"></exception>
-        public List<string> ReadColumn(string column) => ReadColumn((r) => Text(r, column));
+        public List<string> ReadColumn(string column) => OrmHelper.Column(this, (r) => Text(r, column));
 
         #endregion
 
@@ -576,11 +443,10 @@ namespace Apewer.Source
         private static ObjectDisposedException DisposedException { get { return new ObjectDisposedException(typeof(Query).FullName); } }
 
         /// <summary>简单查询：取结果中第 0 列所有单元格的文本形式，可指定查询后关闭服务器连接，返回结果中不包含无效文本。</summary>
-        public static List<string> SimpleColumn(IDatabase database, string statement, bool close = false)
+        public static List<string> SimpleColumn(IDatabaseQuery database, string statement, bool dispose = false)
         {
             var list = new List<string>();
             if (database == null) return list;
-            if (!database.Connect()) return list;
             using (var query = database.Query(statement))
             {
                 var rows = query.Rows;
@@ -590,7 +456,7 @@ namespace Apewer.Source
                     var added = 0;
                     for (int i = 0; i < rows; i++)
                     {
-                        var cell = TextModifier.Trim(query.Text(i));
+                        var cell = Trim(query.Text(i));
                         if (string.IsNullOrEmpty(cell)) continue;
                         list.Add(cell);
                         added++;
@@ -598,19 +464,18 @@ namespace Apewer.Source
                     list.Capacity = added;
                 }
             }
-            if (close) database.Close();
+            if (dispose) RuntimeUtility.Dispose(database);
             return list;
         }
 
         /// <summary>简单查询：取结果中第 0 行、第 0 列单元格中的文本，可指定查询后关闭服务器连接。</summary>
-        public static string SimpleCell(IDatabase database, string statement, bool close = false)
+        public static string SimpleCell(IDatabaseQuery database, string statement, bool dispose = false)
         {
             if (database == null) return "";
-            if (!database.Connect()) return "";
             var vquery = database.Query(statement);
-            var vcell = TextModifier.Trim(vquery.Text());
+            var vcell = Trim(vquery.Text());
             vquery.Dispose();
-            if (close) database.Close();
+            if (dispose) RuntimeUtility.Dispose(database);
             return vcell;
         }
 

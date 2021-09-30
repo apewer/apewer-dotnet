@@ -47,32 +47,32 @@ namespace Externals.Compression.Zip
 		/// <summary>
 		/// Delegate to invoke when processing directories.
 		/// </summary>
-		public ProcessDirectoryHandler ProcessDirectory;
+		public ProcessDirectoryHandler ProcessDirectory = null;
 		
 		/// <summary>
 		/// Delegate to invoke when processing files.
 		/// </summary>
-		public ProcessFileHandler ProcessFile;
+		public ProcessFileHandler ProcessFile = null;
 
 		/// <summary>
 		/// Delegate to invoke during processing of files.
 		/// </summary>
-		public ProgressHandler Progress;
+		public ProgressHandler Progress = null;
 
 		/// <summary>
 		/// Delegate to invoke when processing for a file has been completed.
 		/// </summary>
-		public CompletedFileHandler CompletedFile;
+		public CompletedFileHandler CompletedFile = null;
 		
 		/// <summary>
 		/// Delegate to invoke when processing directory failures.
 		/// </summary>
-		public DirectoryFailureHandler DirectoryFailure;
+		public DirectoryFailureHandler DirectoryFailure = null;
 		
 		/// <summary>
 		/// Delegate to invoke when processing file failures.
 		/// </summary>
-		public FileFailureHandler FileFailure;
+		public FileFailureHandler FileFailure = null;
 		
 		/// <summary>
 		/// Raise the <see cref="DirectoryFailure">directory failure</see> event.

@@ -76,7 +76,7 @@ namespace Newtonsoft.Json.Converters
             // hacky but I can't find an API to get the declaring type without GetUnionCases
             object[] cases = (object[])FSharpUtils.GetUnionCases(null, t, null);
 
-            object caseInfo = cases.First();
+            object caseInfo = Enumerable.First(cases);
 
             Type unionType = (Type)FSharpUtils.GetUnionCaseInfoDeclaringType(caseInfo);
             return unionType;

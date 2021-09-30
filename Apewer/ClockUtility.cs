@@ -88,13 +88,13 @@ namespace Apewer
         #region Stamp
 
         /// <summary>获取当前本地时间的毫秒时间戳。</summary>
-        public static long NowStamp { get => ToStamp(Now); }
+        public static long NowStamp { get => Stamp(Now); }
 
         /// <summary>获取当前 UTC 的毫秒时间戳。</summary>
-        public static long UtcStamp { get => ToStamp(UtcNow); }
+        public static long UtcStamp { get => Stamp(UtcNow); }
 
         /// <summary>获取毫秒时间戳。</summary>
-        public static long ToStamp(DateTime datetime, bool byMilliseconds = true)
+        public static long Stamp(DateTime datetime, bool byMilliseconds = true)
         {
             var span = datetime - Origin;
             var value = byMilliseconds ? span.TotalMilliseconds : span.TotalSeconds;
@@ -123,25 +123,25 @@ namespace Apewer
         #region Lucid & Compact
 
         /// <summary>表示当前本地时间的文本，显示为易于阅读的格式。</summary>
-        public static string LucidNow { get => ToLucid(Now); }
+        public static string LucidNow { get => Lucid(Now); }
 
         /// <summary>表示当前 UTC 的文本，显示为易于阅读的格式。</summary>
-        public static string LucidUtc { get => ToLucid(UtcNow); }
+        public static string LucidUtc { get => Lucid(UtcNow); }
 
         /// <summary>表示当前本地日期的文本，显示为易于阅读的格式。</summary>
-        public static string LucidDate { get { return ToLucid(DateTime.Now, true, false, false, false); } }
+        public static string LucidDate { get { return Lucid(DateTime.Now, true, false, false, false); } }
 
         /// <summary>表示当前本地时间的文本，显示为紧凑的格式。</summary>
-        public static string CompactNow { get => ToCompact(Now); }
+        public static string CompactNow { get => Compact(Now); }
 
         /// <summary>表示当前 UTC 的文本，显示为紧凑的格式。</summary>
-        public static string CompactUtc { get => ToCompact(UtcNow); }
+        public static string CompactUtc { get => Compact(UtcNow); }
 
         /// <summary>表示当前本地日期的文本，显示为紧凑的格式。</summary>
-        public static string CompactDate { get { return ToCompact(DateTime.Now, true, false, false, false); } }
+        public static string CompactDate { get { return Compact(DateTime.Now, true, false, false, false); } }
 
         /// <summary>转换 DateTime 对象到易于阅读的文本。</summary>
-        public static string ToLucid(DateTime datetime, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true)
+        public static string Lucid(DateTime datetime, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true)
         {
             var safe = SafeDateTime(datetime);
             var sb = new StringBuilder();
@@ -156,7 +156,7 @@ namespace Apewer
         }
 
         /// <summary>转换 DateTime 对象到紧凑的文本。</summary>
-        public static string ToCompact(DateTime datetime, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true)
+        public static string Compact(DateTime datetime, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true)
         {
             var safe = SafeDateTime(datetime);
             var sb = new StringBuilder();
@@ -173,9 +173,9 @@ namespace Apewer
         {
             var sb = new StringBuilder();
 
-            var y = NumberUtility.RestrictValue(datetime.Year, 0, 9999);
-            var m = NumberUtility.RestrictValue(datetime.Month, 1, 12);
-            var d = NumberUtility.RestrictValue(datetime.Day, 1, MonthDays(y, m));
+            var y = NumberUtility.Restrict(datetime.Year, 0, 9999);
+            var m = NumberUtility.Restrict(datetime.Month, 1, 12);
+            var d = NumberUtility.Restrict(datetime.Day, 1, MonthDays(y, m));
 
             if (y < 10) sb.Append("000");
             else if (y < 100) sb.Append("00");
@@ -200,10 +200,10 @@ namespace Apewer
         {
             var sb = new StringBuilder();
 
-            var h = NumberUtility.RestrictValue(datetime.Hour, 0, 23);
-            var m = NumberUtility.RestrictValue(datetime.Minute, 0, 59);
-            var s = NumberUtility.RestrictValue(datetime.Second, 0, 59);
-            var ms = NumberUtility.RestrictValue(datetime.Millisecond, 0, 999);
+            var h = NumberUtility.Restrict(datetime.Hour, 0, 23);
+            var m = NumberUtility.Restrict(datetime.Minute, 0, 59);
+            var s = NumberUtility.Restrict(datetime.Second, 0, 59);
+            var ms = NumberUtility.Restrict(datetime.Millisecond, 0, 999);
 
             if (h < 10) sb.Append("0");
             sb.Append(h.ToString());
@@ -243,9 +243,9 @@ namespace Apewer
 
             if (lucid.Length < 10) return failed;
             if (lucid[4] != '-' || lucid[7] != '-') return failed;
-            year = TextUtility.GetInt32(lucid.Substring(0, 4));
-            month = TextUtility.GetInt32(lucid.Substring(5, 2));
-            day = TextUtility.GetInt32(lucid.Substring(8, 2));
+            year = NumberUtility.Int32(lucid.Substring(0, 4));
+            month = NumberUtility.Int32(lucid.Substring(5, 2));
+            day = NumberUtility.Int32(lucid.Substring(8, 2));
             if (year < 1) return failed;
             if (month < 1 || month > 12) return failed;
             if (day < 1 || day > DateTime.DaysInMonth(year, month)) return failed;
@@ -253,21 +253,21 @@ namespace Apewer
             if (lucid.Length >= 16)
             {
                 if (lucid[10] != ' ' || lucid[13] != ':') return failed;
-                hour = TextUtility.GetInt32(lucid.Substring(11, 2));
-                minute = TextUtility.GetInt32(lucid.Substring(14, 2));
+                hour = NumberUtility.Int32(lucid.Substring(11, 2));
+                minute = NumberUtility.Int32(lucid.Substring(14, 2));
                 if (hour < 0 || hour > 23) return failed;
                 if (minute < 0 || minute > 59) return failed;
 
                 if (lucid.Length >= 19)
                 {
                     if (lucid[16] != ':') return failed;
-                    second = TextUtility.GetInt32(lucid.Substring(17, 2));
+                    second = NumberUtility.Int32(lucid.Substring(17, 2));
                     if (second < 0 || second > 59) return failed;
 
                     if (lucid.Length >= 23)
                     {
                         if (lucid[19] != '.') return failed;
-                        milli = TextUtility.GetInt32(lucid.Substring(20, 3));
+                        milli = NumberUtility.Int32(lucid.Substring(20, 3));
                         if (milli < 0 || milli > 999) return failed;
                     }
                 }
@@ -278,19 +278,6 @@ namespace Apewer
         }
 
         #endregion
-
-        /// <summary>评估 Action 的执行时间，单位为秒。</summary>
-        public static double Elapse(Action action)
-        {
-            if (action == null) return 0D;
-            var sw = new Stopwatch();
-            sw.Start();
-            action.Invoke();
-            sw.Stop();
-            var milliseconds = sw.ElapsedMilliseconds;
-            var seconds = Convert.ToDouble(milliseconds) / 1000D;
-            return seconds;
-        }
 
     }
 

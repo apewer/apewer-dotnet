@@ -354,7 +354,7 @@ namespace Externals.Compression.Zip
         /// <summary>
         /// Event handler for handling encryption keys.
         /// </summary>
-        internal KeysRequiredEventHandler KeysRequired;
+        internal KeysRequiredEventHandler KeysRequired = null;
 
         /// <summary>
         /// Handles getting of encryption keys when required.

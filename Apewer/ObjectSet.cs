@@ -1,6 +1,8 @@
-﻿using Apewer.Internals;
-using System;
+﻿using System;
 using System.Collections.Generic;
+
+using static Apewer.TextUtility;
+
 #if !NET20
 using System.Dynamic;
 #endif
@@ -28,9 +30,6 @@ namespace Apewer
     [Serializable]
     public partial class ObjectSet<T> // where T : class
     {
-
-        [NonSerialized]
-        private readonly T Default = default(T);
 
         private Dictionary<string, T> _origin;
 
@@ -79,7 +78,7 @@ namespace Apewer
             var value = default(T);
             if (key != null)
             {
-                var k = _autotrim ? TextModifier.Trim(key) : key;
+                var k = _autotrim ? Trim(key) : key;
                 lock (_origin)
                 {
                     contains = _origin.ContainsKey(k);
@@ -95,7 +94,7 @@ namespace Apewer
             var success = false;
             if (key != null)
             {
-                var k = _autotrim ? TextModifier.Trim(key) : key;
+                var k = _autotrim ? Trim(key) : key;
                 lock (_origin)
                 {
                     if (_origin.ContainsKey(k))

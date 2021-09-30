@@ -16,7 +16,7 @@ namespace Apewer.Network
     public class HttpClient
     {
 
-        private string _key = TextGenerator.NewGuid();
+        private string _key = TextUtility.NewGuid();
         internal bool _locked = false;
 
         private TextSet _properties = new TextSet(true);
@@ -88,13 +88,13 @@ namespace Apewer.Network
             // 头。
             foreach (var header in headers.Origin)
             {
-                var key = header.Key.SafeTrim(); ;
-                var value = header.Value.SafeTrim();
-                if (TextVerifier.IsBlank(key)) continue;
-                if (TextVerifier.IsBlank(value)) continue;
+                var key = header.Key.ToTrim(); ;
+                var value = header.Value.ToTrim();
+                if (TextUtility.IsBlank(key)) continue;
+                if (TextUtility.IsBlank(value)) continue;
                 try
                 {
-                    switch (key.SafeLower())
+                    switch (key.Lower())
                     {
                         case "accept":
                             http.Accept = value;
@@ -103,7 +103,7 @@ namespace Apewer.Network
                             http.Connection = value;
                             break;
                         case "content-length":
-                            http.ContentLength = TextUtility.GetInt64(value);
+                            http.ContentLength = NumberUtility.Int64(value);
                             break;
                         case "content-type":
                             http.ContentType = value;
@@ -139,10 +139,10 @@ namespace Apewer.Network
                 }
                 catch { }
             }
-            if (!TextVerifier.IsBlank(properties["TransferEncoding"])) http.TransferEncoding = properties["TransferEncoding"];
-            if (!TextVerifier.IsBlank(properties["ContentType"])) http.ContentType = properties["ContentType"];
-            if (!TextVerifier.IsBlank(properties["UserAgent"])) http.UserAgent = properties["UserAgent"];
-            if (!TextVerifier.IsBlank(properties["Referer"])) http.Referer = properties["Referer"];
+            if (!TextUtility.IsBlank(properties["TransferEncoding"])) http.TransferEncoding = properties["TransferEncoding"];
+            if (!TextUtility.IsBlank(properties["ContentType"])) http.ContentType = properties["ContentType"];
+            if (!TextUtility.IsBlank(properties["UserAgent"])) http.UserAgent = properties["UserAgent"];
+            if (!TextUtility.IsBlank(properties["Referer"])) http.Referer = properties["Referer"];
 
             // Cookies。
             if (cookies != null) http.CookieContainer = cookies;
@@ -156,7 +156,7 @@ namespace Apewer.Network
                     var rs = http.GetRequestStream();
                     try
                     {
-                        StreamHelper.Read(request._stream, rs, 1024, request._progress);
+                        BytesUtility.Read(request._stream, rs, request._progress);
                     }
                     catch { }
                 }
@@ -198,7 +198,7 @@ namespace Apewer.Network
             response._properties["CharacterSet"] = http.CharacterSet;
             response._properties["ContentEncoding"] = http.ContentEncoding;
             response._properties["ContentType"] = http.ContentType;
-            response._properties["LastModified"] = ClockUtility.ToLucid(http.LastModified);
+            response._properties["LastModified"] = ClockUtility.Lucid(http.LastModified);
             response._properties["Method"] = http.Method;
             response._properties["ProtocolVersion"] = http.ProtocolVersion.ToString();
             response._properties["Url"] = http.ResponseUri.OriginalString;
@@ -212,7 +212,7 @@ namespace Apewer.Network
                 var memory = new MemoryStream();
                 try
                 {
-                    StreamHelper.Read(rs, memory, Constant.DefaultBufferCapacity, response.ProgressCallback);
+                    BytesUtility.Read(rs, memory, response.ProgressCallback);
                 }
                 catch (Exception exception) { error = exception; }
                 response._data = memory.ToArray();
@@ -220,7 +220,7 @@ namespace Apewer.Network
             }
             else
             {
-                StreamHelper.Read(rs, response._stream, 1024, response.ProgressCallback);
+                BytesUtility.Read(rs, response._stream, response.ProgressCallback);
             }
 
             http.Close();
@@ -284,7 +284,7 @@ namespace Apewer.Network
             http.Request.Timeout = timeout;
             http.Request.Method = HttpMethod.POST;
             if (type.NotBlank()) http.Request.ContentType = type;
-            http.Request.Data = data ?? BinaryUtility.EmptyBytes;
+            http.Request.Data = data ?? BytesUtility.Empty;
             http.Send();
             return http;
         }
@@ -292,13 +292,13 @@ namespace Apewer.Network
         /// <summary>POST text/plain</summary>
         public static HttpClient SimpleText(string url, string text, int timeout = 30000, string type = "text/plain")
         {
-            return SimplePost(url, TextUtility.ToBinary(text), timeout, type);
+            return SimplePost(url, TextUtility.Bytes(text), timeout, type);
         }
 
         /// <summary>POST application/x-www-form-urlencoded</summary>
         public static HttpClient SimpleForm(string url, IDictionary<string, string> form, int timeout = 30000)
         {
-            if (form == null) return SimplePost(url, BinaryUtility.EmptyBytes, timeout, "application/x-www-form-urlencoded");
+            if (form == null) return SimplePost(url, BytesUtility.Empty, timeout, "application/x-www-form-urlencoded");
 
             var cache = new List<string>();
             foreach (var i in form)
@@ -308,14 +308,14 @@ namespace Apewer.Network
                 cache.Add(key + "=" + value);
             }
             var text = string.Join("&", cache.ToArray());
-            var data = TextUtility.ToBinary(text);
+            var data = TextUtility.Bytes(text);
             return SimplePost(url, data, timeout, "application/x-www-form-urlencoded");
         }
 
         /// <summary>POST application/x-www-form-urlencoded</summary>
         public static HttpClient SimpleForm(string url, TextSet form, int timeout = 30000)
         {
-            return SimpleForm(url, RuntimeUtility.GetOrigin(form), timeout);
+            return SimpleForm(url, form.Origin, timeout);
         }
 
         /// <summary>合并表单参数，不包含 Query 的 ? 符号。</summary>
@@ -338,7 +338,7 @@ namespace Apewer.Network
         public static string MergeForm(TextSet form)
         {
             if (form == null) return "";
-            return MergeForm(form.GetOrigin());
+            return MergeForm(form.Origin());
         }
 
     }

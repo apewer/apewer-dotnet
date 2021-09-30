@@ -14,8 +14,8 @@ namespace Apewer.Network
         internal SocketEndPoint(Socket socket, string ip, int port)
         {
             Socket = socket;
-            IP = ip ?? TextUtility.EmptyString;
-            Port = NumberUtility.RestrictValue(port, 0, ushort.MaxValue);
+            IP = ip ?? TextUtility.Empty;
+            Port = NumberUtility.Restrict(port, 0, ushort.MaxValue);
         }
 
         /// <summary></summary>

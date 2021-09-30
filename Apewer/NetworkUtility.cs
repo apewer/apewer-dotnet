@@ -1,5 +1,4 @@
-﻿using Apewer.Internals.Interop;
-using Apewer.Network;
+﻿using Apewer.Network;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -47,18 +46,19 @@ namespace Apewer
 
         /// <summary>从 NTP 服务器获取 UTC 时间。</summary>
         /// <remarks>
+        /// 通用 NTP 服务器：<br/>
         /// Worldwide: pool.ntp.org<br/>
         /// Asia: asia.pool.ntp.org<br/>
+        /// China: edu.ntp.org.cn<br/>
+        /// China: us.ntp.org.cn<br/>
         /// Europe: europe.pool.ntp.org<br/>
         /// North: America north-america.pool.ntp.org<br/>
         /// Oceania: oceania.pool.ntp.org<br/>
         /// South America: south-america.pool.ntp.org<br/>
         /// Windows: time.windows.com<br/>
         /// Windows: time.nist.gov<br/>
-        /// China: us.ntp.org.cn<br/>
-        /// China: edu.ntp.org.cn<br/>
         /// </remarks>
-        public static DateTime GetUtcFromNtp(string server = "pool.ntp.org", int port = 123, int timeout = 1000)
+        public static Class<DateTime> GetUtcFromNtp(string server = "pool.ntp.org", int port = 123, int timeout = 1000)
         {
             try
             {
@@ -70,11 +70,11 @@ namespace Apewer
                 }
             }
             catch { }
-            return ClockUtility.Zero;
+            return null;
         }
 
         /// <summary>从 NTP 服务器获取 UTC 时间。</summary>
-        public static DateTime GetUtcFromNtp(IPEndPoint endpoint, int timeout = 1000)
+        public static Class<DateTime> GetUtcFromNtp(IPEndPoint endpoint, int timeout = 1000)
         {
             try
             {
@@ -86,6 +86,7 @@ namespace Apewer
 
                 var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
                 socket.Connect(endpoint);
+                socket.SendTimeout = timeout;
                 socket.ReceiveTimeout = timeout;
                 socket.Send(request);
                 socket.Receive(response);
@@ -99,10 +100,10 @@ namespace Apewer
                 ulong milliseconds = (secondspart * 1000) + ((secondsfraction * 1000) / 0x100000000UL);
 
                 var utc = (new DateTime(1900, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)).AddMilliseconds(milliseconds);
-                return utc;
+                return new Class<DateTime>(utc);
             }
             catch { }
-            return ClockUtility.Zero;
+            return null;
         }
 
         private static uint SwapEndian(ulong x)
@@ -112,33 +113,6 @@ namespace Apewer
             var c = ((x & 0x00ff0000) >> 8);
             var d = ((x & 0xff000000) >> 24);
             return (uint)(a + b + c + d);
-        }
-
-        #endregion
-
-        #region ARP
-
-        /// <summary>发送 ARP 请求，获取目标 IP 地址对应设备的 MAC 地址，MAC 格式为 01-23-45-67-89-AB。</summary>
-        /// <param name="ip">目标 IP 地址。</param>
-        /// <remarks>注：<br />仅 Windows 可用。</remarks>
-        /// <returns>MAC 地址。</returns>
-        public static string SendARP(string ip)
-        {
-            if (!string.IsNullOrEmpty(ip))
-            {
-                try
-                {
-                    var ipa = IPAddress.Parse(ip);
-                    uint dip = BitConverter.ToUInt32(ipa.GetAddressBytes(), 0);
-                    ulong mac = 0;
-                    uint len = 6;
-                    uint err = IpHlpApi.SendARP(dip, 0, ref mac, ref len);
-                    byte[] bytes = BitConverter.GetBytes(mac);
-                    return BitConverter.ToString(bytes, 0, 6);
-                }
-                catch { }
-            }
-            return "";
         }
 
         #endregion
@@ -247,57 +221,6 @@ namespace Apewer
             return "";
         }
 
-        /// <summary>对目标地址进行解析。</summary>
-        private static IPHostEntry InternalResolve(string hostName)
-        {
-            if (hostName.Length <= 255 && (hostName.Length != 255 || hostName[254] == '.'))
-            {
-                var intPtr = WS2_32.gethostbyname(hostName);
-                if (intPtr != IntPtr.Zero) return NativeToHostEntry(intPtr);
-            }
-            return null;
-        }
-
-        private static IntPtr IntPtrAdd(IntPtr a, int b)
-        {
-            return (IntPtr)((long)a + b);
-        }
-
-        private static IPHostEntry NativeToHostEntry(IntPtr nativePointer)
-        {
-            hostent hostent = (hostent)Marshal.PtrToStructure(nativePointer, typeof(hostent));
-            IPHostEntry iPHostEntry = new IPHostEntry();
-            if (hostent.h_name != IntPtr.Zero)
-            {
-                iPHostEntry.HostName = Marshal.PtrToStringAnsi(hostent.h_name);
-            }
-            ArrayList arrayList = new ArrayList();
-            IntPtr intPtr = hostent.h_addr_list;
-            nativePointer = Marshal.ReadIntPtr(intPtr);
-            while (nativePointer != IntPtr.Zero)
-            {
-                int newAddress = Marshal.ReadInt32(nativePointer);
-                arrayList.Add(new IPAddress(newAddress));
-                intPtr = IntPtrAdd(intPtr, IntPtr.Size);
-                nativePointer = Marshal.ReadIntPtr(intPtr);
-            }
-            iPHostEntry.AddressList = new IPAddress[arrayList.Count];
-            arrayList.CopyTo(iPHostEntry.AddressList, 0);
-            arrayList.Clear();
-            intPtr = hostent.h_aliases;
-            nativePointer = Marshal.ReadIntPtr(intPtr);
-            while (nativePointer != IntPtr.Zero)
-            {
-                string value = Marshal.PtrToStringAnsi(nativePointer);
-                arrayList.Add(value);
-                intPtr = IntPtrAdd(intPtr, IntPtr.Size);
-                nativePointer = Marshal.ReadIntPtr(intPtr);
-            }
-            iPHostEntry.Aliases = new string[arrayList.Count];
-            arrayList.CopyTo(iPHostEntry.Aliases, 0);
-            return iPHostEntry;
-        }
-
         /// <summary>将由字符串表示的 IPv4 地址转换为 32 位整数。</summary>
         public static int GetNumber(IPAddress ipv4)
         {
@@ -333,14 +256,14 @@ namespace Apewer
         /// <summary>转换 IP 地址格式。</summary>
         public static IPEndPoint GetIPEndPoint(string address, int port)
         {
-            try { return new IPEndPoint(IPAddress.Parse(address), NumberUtility.RestrictValue(port, 0, ushort.MaxValue)); }
+            try { return new IPEndPoint(IPAddress.Parse(address), NumberUtility.Restrict(port, 0, ushort.MaxValue)); }
             catch { return new IPEndPoint(0, 0); }
         }
 
         /// <summary>转换 IP 地址格式。</summary>
         public static IPEndPoint GetIPEndPoint(IPAddress address, int port)
         {
-            try { return new IPEndPoint(address, NumberUtility.RestrictValue(port, 0, ushort.MaxValue)); }
+            try { return new IPEndPoint(address, NumberUtility.Restrict(port, 0, ushort.MaxValue)); }
             catch { return new IPEndPoint(0, 0); }
         }
 
@@ -368,7 +291,7 @@ namespace Apewer
                 case "10":
                     return true;
                 case "172":
-                    var a1 = TextUtility.GetInt32(a[1]);
+                    var a1 = NumberUtility.Int32(a[1]);
                     if (a1 >= 16 && a1 <= 31) return true;
                     break;
                 case "192":

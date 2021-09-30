@@ -1,55 +1,47 @@
 ﻿using System;
-using System.Collections.Generic;
 
 namespace Apewer.Web
 {
 
-    /// <summary></summary>
-    public abstract class ApiController : IDisposable
+    /// <summary>WebAPI 控制器基类。</summary>
+    /// <remarks>控制器具有 Independent 特性时，不匹配 Function，且忽略 Initializer 返回值。</remarks>
+    public abstract class ApiController
     {
 
-        internal ApiApplication Application = null;
-        internal ApiFunction Function = null;
-
-        private ApiRequest _request = null;
-        private ApiResponse _response = null;
-        private bool _allow = true;
+        internal Func<ApiController, bool> _func = null;
+        internal Action<ApiController> _action = null;
+        internal Action<ApiController> _default = null;
+        internal ApiOptions _options = null;
 
         /// <summary>获取 API 请求模型。</summary>
-        public virtual ApiRequest Request
-        {
-            get { return _request; }
-            internal set { _request = value; }
-        }
+        public ApiRequest Request { get; internal set; }
 
         /// <summary>获取 API 响应模型。</summary>
-        public virtual ApiResponse Response
+        public ApiResponse Response { get; internal set; }
+
+        /// <summary>创建控制器实例。可通过初始化程序返回布尔值，以执行 Function 解析。</summary>
+        /// <param name="initializer">初始化程序。当返回 False 时等同于声明 Independent，将不再匹配 Function 和 Default。</param>
+        /// <param name="default">在匹配 Function 且失败后执行的方法。</param>
+        /// <remarks>执行顺序：构造函数 -> Initializer -> Function -> Default -> Dispose</remarks>
+        public ApiController(Func<ApiController, bool> initializer = null, Action<ApiController> @default = null)
         {
-            get
+            _func = initializer;
+            _default = @default;
+        }
+
+        /// <summary>创建控制器实例。可通过初始化程序返回布尔值，以执行 Function 解析。</summary>
+        /// <param name="initializer">初始化程序。</param>
+        /// <param name="default">在匹配 Function 且失败后执行的方法。</param>
+        /// <remarks>执行顺序：构造函数 -> Initializer -> Function -> Default -> Dispose</remarks>
+        public ApiController(Action<ApiController> initializer, Action<ApiController> @default = null)
+        {
+            _func = (c) =>
             {
-                if (_response == null) _response = new ApiResponse();
-                return _response;
-            }
-            internal set { _response = value; }
+                initializer?.Invoke(this);
+                return true;
+            };
+            _default = @default;
         }
-
-        /// <summary>获取或设置初始化方法。</summary>
-        public virtual Action AfterInitialized { get; set; }
-
-        /// <summary>获取或设置默认功能，在匹配 Function 失败后调用。</summary>
-        public virtual Action DefaultFunction { get; set; }
-
-        /// <summary>默认允许调用 Function。当存在 Independent 特性时 Invoker 将忽略此值，且不调用 Function。</summary>
-        public virtual bool AllowFunction
-        {
-            get { return _allow; }
-            protected set { _allow = value; }
-        }
-
-        /// <summary></summary>
-        public virtual void Dispose() { }
-
-        void InvalidFunction() => Response.Error("指定的 Function 无效。");
 
     }
 

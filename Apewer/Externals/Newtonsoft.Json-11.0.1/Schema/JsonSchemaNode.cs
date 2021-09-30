@@ -58,7 +58,7 @@ namespace Newtonsoft.Json.Schema
 
         private JsonSchemaNode(JsonSchemaNode source, JsonSchema schema)
         {
-            Schemas = new ReadOnlyCollection<JsonSchema>(source.Schemas.Union(new[] { schema }).ToList());
+            Schemas = new ReadOnlyCollection<JsonSchema>(source.Schemas.Union(new[] { schema }).List());
             Properties = new Dictionary<string, JsonSchemaNode>(source.Properties);
             PatternProperties = new Dictionary<string, JsonSchemaNode>(source.PatternProperties);
             Items = new List<JsonSchemaNode>(source.Items);

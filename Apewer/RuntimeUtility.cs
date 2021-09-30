@@ -7,14 +7,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
-
-#if NET40 || NET461
-using System.Runtime.Caching;
-#endif
-
-#if NETFX || NETCORE
-using System.Windows.Forms;
-#endif
+using System.Collections;
 
 namespace Apewer
 {
@@ -22,6 +15,9 @@ namespace Apewer
     /// <summary>运行时实用工具。</summary>
     public class RuntimeUtility
     {
+
+        /// <summary>使用默认比较器判断相等。</summary>
+        public static bool Equals<T>(T a, T b) => EqualityComparer<T>.Default.Equals(a, b);
 
         #region 反射操作
 
@@ -90,19 +86,6 @@ namespace Apewer
                 if (arg.IsStatic && !withStatic) continue;
                 action.Invoke(arg);
             }
-        }
-
-        /// <summary>遍历属性。</summary>
-        public static void ForEachPublicProperties(object instance, Action<PropertyInfo> action)
-        {
-            if (instance != null && action != null) ForEachPublicProperties(instance.GetType(), action);
-        }
-
-        /// <summary>遍历属性。</summary>
-        public static void ForEachPublicProperties(Type type, Action<PropertyInfo> action)
-        {
-            if (type == null || action == null) return;
-            foreach (var property in type.GetProperties()) action.Invoke(property);
         }
 
         #endregion
@@ -317,7 +300,8 @@ namespace Apewer
             var setter = property.GetSetMethod();
             if (setter != null)
             {
-                try {
+                try
+                {
                     setter.Invoke(instance, new object[] { value });
                 }
                 catch { }
@@ -325,7 +309,9 @@ namespace Apewer
 #else
             property.SetValue(instance, value);
 #endif
-        } /// <summary>指示方法是否存在于指定类型中。</summary>
+        }
+
+        /// <summary>指示方法是否存在于指定类型中。</summary>
         public static bool ExistIn(MethodInfo method, Type type)
         {
             if (method == null) return false;
@@ -342,7 +328,7 @@ namespace Apewer
         }
 
         /// <summary>判断指定类型具有特性。</summary>
-        private static bool ContainsAttribute<T>(object[] attributes) where T : Attribute
+        private static bool Contains<T>(object[] attributes) where T : Attribute
         {
             if (attributes == null) return false;
             if (attributes.Length < 1) return false;
@@ -350,22 +336,17 @@ namespace Apewer
         }
 
         /// <summary>判断指定类型具有特性。</summary>
-        public static bool ContainsAttribute<T>(Type type, bool inherit = false) where T : Attribute
+        public static bool Contains<T>(ICustomAttributeProvider model, bool inherit = false) where T : Attribute
         {
-            return type == null ? false : ContainsAttribute<T>(type.GetCustomAttributes(typeof(T), inherit));
-        }
-
-        /// <summary>判断指定属性具有特性。</summary>
-        public static bool ContainsAttribute<T>(PropertyInfo property, bool inherit = false) where T : Attribute
-        {
-            return property == null ? false : ContainsAttribute<T>(property.GetCustomAttributes(typeof(T), inherit));
+            if (model == null) return false;
+            return Contains<T>(model.GetCustomAttributes(typeof(T), inherit));
         }
 
         /// <summary>判断基类。</summary>
         public static bool IsInherits(Type child, Type @base)
         {
             // 检查参数。
-            if (child == null || @base == null) return false;
+            if (child == null || @base == null || child == @base) return false;
 
             // 忽略 System.Object。
             var quantum = typeof(object);
@@ -377,6 +358,7 @@ namespace Apewer
             while (true)
             {
                 var parent = current.BaseType;
+                if (parent == null) return false;
                 if (parent.Equals(@base)) return true;
                 if (parent.Equals(quantum)) break;
                 current = parent;
@@ -386,25 +368,15 @@ namespace Apewer
         }
 
         /// <summary></summary>
-        public static IEnumerable<Type> GetTypes(Assembly assembly)
+        public static Type[] GetTypes(Assembly assembly, bool onlyExperted = false)
         {
             if (assembly == null) return null;
-
-            var types = null as IEnumerable<Type>;
-
-            if (types == null)
+            try
             {
-                try { types = assembly.GetExportedTypes(); }
-                catch { types = null; }
+                return onlyExperted ? assembly.GetExportedTypes() : assembly.GetTypes();
             }
-
-            if (types == null)
-            {
-                try { types = assembly.GetTypes(); }
-                catch { types = null; }
-            }
-
-            return types;
+            catch { }
+            return new Type[0];
         }
 
         /// <summary>能从外部创建对象实例。</summary>
@@ -433,221 +405,28 @@ namespace Apewer
             return false;
         }
 
-        #endregion
-
-        #region Class Helper
-
-        /// <summary>解析源对象。</summary>
-        public static Dictionary<string, string> GetOrigin(TextSet instance)
+        /// <summary>获取指定类型的默认值。</summary>
+        public static object Default(Type type)
         {
-            if (instance == null) return null;
-            return instance.Origin;
+            if (type == null || !type.IsValueType) return null;
+            return Activator.CreateInstance(type);
         }
 
-        /// <summary>解析源对象。</summary>
-        public static Dictionary<string, object> GetOrigin(ObjectSet instance)
+        /// <summary>判断指定对象是否为默认值。</summary>
+        public static bool IsDefault(object value)
         {
-            if (instance == null) return null;
-            return instance.Origin;
-        }
-
-        /// <summary>解析源对象。</summary>
-        public static Dictionary<string, T> GetOrigin<T>(ObjectSet<T> instance) // where T : ObjectSet<T>
-        {
-            if (instance == null) return null;
-            return instance.Origin;
-        }
-
-        /// <summary>安全转换为 List&lt;<typeparamref name="T"/>&gt; 对象。可指定排除 NULL 值元素。</summary>
-        /// <typeparam name="T"></typeparam>
-        public static List<T> ToList<T>(IEnumerable<T> objects, bool excludeNull = false)
-        {
-            var list = new List<T>();
-            if (objects != null)
-            {
-                foreach (var value in objects)
-                {
-                    if (excludeNull && value == null) continue;
-                    list.Add(value);
-                }
-            }
-            return list;
-        }
-
-        /// <summary></summary>
-        public static bool IsEmpty<T>(IEnumerable<T> objects)
-        {
-            if (objects == null) return true;
-            foreach (var i in objects) return false;
-            return true;
-        }
-
-        /// <summary></summary>
-        public static bool NotEmpty<T>(IEnumerable<T> objects)
-        {
-            if (objects == null) return false;
-            foreach (var i in objects) return true;
+            if (value == null) return true;
+            var type = value.GetType();
+            if (type.IsValueType) return value.Equals(Activator.CreateInstance(type));
             return false;
-        }
-
-        /// <summary>使用默认比较器判断相等。</summary>
-        public static bool Equals<T>(T a, T b) => EqualityComparer<T>.Default.Equals(a, b);
-
-        /// <summary>确定集合是否包含特定值</summary>
-        public static bool Contains<T>(IEnumerable<T> objects, T cell)
-        {
-            if (objects == null) return false;
-
-            // 以 Object 类型对比。
-            // var a = (object)cell;
-            // foreach (var i in objects)
-            // {
-            //     var b = (object)i;
-            //     if (a == b) return true;
-            // }
-            // return false;
-
-            // objects 实现了含有 Contains 方法的接口。
-            if (objects is ICollection<T>) return ((ICollection<T>)objects).Contains(cell);
-
-            // cell 无效。
-            if (cell == null)
-            {
-                foreach (var i in objects)
-                {
-                    if (i == null) return true;
-                }
-                return false;
-            }
-
-            // cell 有效，进行默认比较。
-            var comparer = EqualityComparer<T>.Default;
-            foreach (var i in objects)
-            {
-                if (comparer.Equals(i, cell)) return true;
-            }
-            return false;
-        }
-
-        /// <summary>获取集合中元素的数量。</summary>
-        public static int Count<T>(IEnumerable<T> objects)
-        {
-            if (objects == null) return 0;
-
-            // objects 实现了含有 Contains 方法的接口。
-            if (objects is ICollection<T>) return ((ICollection<T>)objects).Count;
-
-            var count = 0;
-            foreach (var cell in objects) count++;
-            return count;
-        }
-
-        /// <summary>对元素去重，且去除 NULL 值。</summary>
-        public static T[] Distinct<T>(IEnumerable<T> items)
-        {
-            if (items == null) throw new ArgumentNullException(nameof(items));
-            var count = Count(items);
-            var added = 0;
-            var array = new T[count];
-
-            var comparer = EqualityComparer<T>.Default;
-            foreach (var item in items)
-            {
-                if (item == null) continue;
-
-                var contains = false;
-                foreach (var i in array)
-                {
-                    if (comparer.Equals(i, item))
-                    {
-                        contains = true;
-                        break;
-                    }
-                }
-                if (contains) continue;
-
-                array[added] = item;
-                added++;
-            }
-
-            if (added < count)
-            {
-                var temp = new T[added];
-                Array.Copy(array, 0, temp, 0, added);
-                array = temp;
-            }
-            return array;
-        }
-
-        /// <summary></summary>
-        public static List<T> Sub<T>(IEnumerable<T> objects, long start = 0, long count = -1, Func<T> stuffer = null)
-        {
-            if (count == 0) return new List<T>();
-
-            var hasCount = count > 0L;
-            var output = new List<T>();
-
-            if (start < 0)
-            {
-                for (var i = start; i < 0; i++)
-                {
-                    output.Add(stuffer == null ? default : stuffer());
-                    if (hasCount && output.Count >= count) return output;
-                }
-            }
-
-            if (objects != null)
-            {
-                var offset = 0L;
-                foreach (var i in objects)
-                {
-                    if (offset < start)
-                    {
-                        offset += 1L;
-                        continue;
-                    }
-                    offset += 1L;
-
-                    output.Add(i);
-                    if (hasCount && output.Count >= count) return output;
-                }
-            }
-
-            while (hasCount && output.Count < count)
-            {
-                output.Add(stuffer == null ? default : stuffer());
-            }
-
-            return output;
         }
 
         #endregion
 
         #region Collect & Dispose
 
-        /// <summary>强制对所有代进行即时垃圾回收。</summary>
-        public static void Collect()
-        {
-            GC.Collect();
-        }
-
-        /// <summary>开始自动释放内存，默认间隔为 1000 毫秒。</summary>
-        public static void StartAutoFree()
-        {
-            KernelHelper.StartFree(1000);
-        }
-
-        /// <summary>开始自动释放内存，间隔以毫秒为单位。</summary>
-        public static void StartAutoFree(int milliseconds)
-        {
-            KernelHelper.StartFree(milliseconds);
-        }
-
-        /// <summary>停止自动释放内存。</summary>
-        public static void StopAutoFree()
-        {
-            KernelHelper.StopFree();
-        }
+        /// <summary>控制系统垃圾回收器（一种自动回收未使用内存的服务）。强制对所有代进行即时垃圾回收。</summary>
+        public static void Collect() => GC.Collect();
 
         /// <summary>执行与释放或重置非托管资源关联的应用程序定义的任务。</summary>
         /// <returns>可能出现的错误信息。</returns>
@@ -718,6 +497,9 @@ namespace Apewer
         }
 
         /// <summary>在后台线程中执行，指定 Try 将忽略 Action 抛出的异常。</summary>
+        /// <param name="action">要执行的 Action。</param>
+        /// <param name="try">忽略 Action 抛出的异常。</param>
+        /// <remarks>对返回的 Thread 调用 Abort 可结束线程的执行。</remarks>
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static Thread InBackground(Action action, bool @try = false)
         {
@@ -731,7 +513,11 @@ namespace Apewer
             return thread;
         }
 
-        /// <summary>启动线程，指定 Try 将忽略 Action 抛出的异常。</summary>
+        /// <summary>启动线程，在新线程中执行。</summary>
+        /// <param name="action">要执行的 Action。</param>
+        /// <param name="background">设置线程为后台线程。</param>
+        /// <param name="try">忽略 Action 抛出的异常。</param>
+        /// <remarks>对返回的 Thread 调用 Abort 可结束线程的执行。</remarks>
         public static Thread StartThread(Action action, bool background = true, bool @try = false)
         {
             if (action == null) return null;
@@ -739,6 +525,17 @@ namespace Apewer
             thread.IsBackground = background;
             thread.Start();
             return thread;
+        }
+
+        /// <summary>经过指定时间（以毫秒为单位）后，在新线程（后台）中执行。</summary>
+        /// <param name="action">要执行的 Action。</param>
+        /// <param name="delay">调用 Action 之前延迟的时间量（以毫秒为单位）。</param>
+        /// <param name="try">忽略 Action 抛出的异常。</param>
+        /// <remarks>对返回的 Timer 调用 Dispose 可终止计时器，阻止调用。</remarks>
+        public static Timer Timeout(Action action, int delay, bool @try = false)
+        {
+            if (action == null) return null;
+            return new Timer((x) => Invoke((Action)x, @try), action, delay > 0 ? delay : 0, -1);
         }
 
         #endregion
@@ -779,72 +576,42 @@ namespace Apewer
             if (res == null) return null;
 
             var memory = new MemoryStream();
-            BinaryUtility.Read(res, memory);
+            BytesUtility.Read(res, memory);
             res.Dispose();
             return memory;
         }
 
         #endregion
 
-        #region Cache
-
-#if NET40
-
-        /// <summary>设置缓存项。</summary>
-        public static bool CacheSet(string key, object value, int minutes = 60)
-        {
-
-            if (TextUtility.IsEmpty(key)) return false;
-            if (minutes < 1) return false;
-
-            var policy = new CacheItemPolicy();
-            policy.AbsoluteExpiration = DateTimeOffset.Now.AddMinutes((double)NumberUtility.RestrictValue(minutes, 0, 525600));
-
-            var instance = MemoryCache.Default;
-            instance.Set(key, value, policy, null);
-            return true;
-        }
-
-        /// <summary></summary>
-        public static object CacheGet(string key)
-        {
-            if (TextUtility.IsEmpty(key)) return null;
-
-            var instance = MemoryCache.Default;
-            var entity = instance.Get(key, null);
-            return entity;
-        }
-
-        /// <summary></summary>
-        public static object CacheRemove(string key)
-        {
-            if (TextUtility.IsEmpty(key)) return null;
-
-            var instance = MemoryCache.Default;
-            var entity = instance.Remove(key, null);
-            return entity;
-        }
-
-#endif
-
-        #endregion
-
         #region Application
+
+        private static Class<string> _AppPath = null;
+        private static Class<string> _DataPath = null;
 
         /// <summary>获取当前应用程序所在目录的路径。</summary>
         /// <remarks>
         /// <para>程序示例: D:\App</para>
-        /// <para>网站示例: D:\App</para>
+        /// <para>网站示例: D:\Website</para>
         /// </remarks>
         public static string ApplicationPath
         {
             get
             {
+                var temp = _AppPath;
+                if (!temp)
+                {
+                    // AppDomain.CurrentDomain.BaseDirectory
+                    // AppDomain.CurrentDomain.SetupInformation.ApplicationBase
+                    // return AppDomain.CurrentDomain.BaseDirectory;
 #if NETSTD
-                return Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+                    var path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 #else
-                return AppDomain.CurrentDomain.SetupInformation.ApplicationBase;
+                    var path = AppDomain.CurrentDomain.SetupInformation.ApplicationBase;
 #endif
+                    temp = new Class<string>(path);
+                    _AppPath = temp;
+                }
+                return temp.Value;
             }
         }
 
@@ -853,37 +620,52 @@ namespace Apewer
         {
             get
             {
-                // 检查 App_Data 目录。
-                var appDir = ApplicationPath;
-                var dataDir = Path.Combine(appDir, "app_data");
-                if (StorageUtility.DirectoryExists(dataDir)) return dataDir;
+                var temp = _DataPath;
+                if (!temp)
+                {
+                    var app = ApplicationPath;
 
-                // 获取并创建 Data 目录。
-                dataDir = Path.Combine(appDir, "data");
-                if (StorageUtility.AssureDirectory(dataDir)) return dataDir;
+                    // 网站使用 App_Data 目录。
+                    var appData = Path.Combine(app, "app_data");
+                    if (Directory.Exists(appData))
+                    {
+                        temp = new Class<string>(appData);
+                    }
+                    else if (File.Exists(Path.Combine(app, "web.config")))
+                    {
+                        StorageUtility.AssureDirectory(appData);
+                        temp = new Class<string>(appData);
+                    }
+                    else
+                    {
+                        // 获取并创建 Data 目录。
+                        var data = Path.Combine(app, "data");
+                        if (StorageUtility.AssureDirectory(data)) temp = new Class<string>(data);
+                        else temp = new Class<string>(app);
+                    }
 
-                // 使用 App 目录。
-                return appDir;
+                    _DataPath = temp;
+                }
+                return temp.Value;
             }
         }
-
-#if NETFX || NETCORE
-
-        /// <summary>获取启动目录的路径。</summary>
-        /// <remarks>
-        /// <para>调用: System.Windows.Forms.Application.StartupPath</para>
-        /// <para>示例: c:\windows\system32\inetsrv</para>
-        /// </remarks>
-        public static string StartupPath { get => Application.StartupPath; }
 
         /// <summary>获取可执行文件的路径。</summary>
         /// <remarks>
         /// <para>调用: System.Windows.Forms.Application.ExecutablePath</para>
         /// <para>示例: c:\windows\system32\inetsrv\w3wp.exe</para>
         /// </remarks>
-        public static string ExecutablePath { get => Application.ExecutablePath; }
-
-#endif
+        public static string ExecutablePath
+        {
+            get
+            {
+                var entry = Assembly.GetEntryAssembly();
+                var escapedCodeBase = entry.EscapedCodeBase;
+                var uri = new Uri(escapedCodeBase);
+                if (uri.Scheme == "file") return uri.LocalPath + uri.Fragment;
+                return uri.ToString();
+            }
+        }
 
         /// <summary>
         /// <para>System.AppDomain.CurrentDomain.BaseDirectory</para>
@@ -911,34 +693,6 @@ namespace Apewer
         {
             get { return Process.GetCurrentProcess().MainModule.FileName; }
         }
-
-#if NETFX || NETCORE
-
-        #region System.Windows.Forms.Application
-
-        /// <summary>处理当前在消息队列中的所有 Windows 消息。</summary>
-        public static void DoEvents() => Application.DoEvents();
-
-        /// <summary>在没有窗体的情况下，在当前线程上开始运行标准应用程序消息循环。</summary>
-        /// <exception cref="InvalidOperationException"></exception>
-        public static void ApplicationRun() => Application.Run();
-
-        /// <summary>在当前线程上开始运行标准应用程序消息循环，并使指定窗体可见。</summary>
-        /// <exception cref="InvalidOperationException"></exception>
-        public static void ApplicationRun(Form form) => Application.Run(form);
-
-        /// <summary>关闭应用程序并立即启动一个新实例。</summary>
-        public static void ApplicationRestart() => Application.Restart();
-
-        /// <summary>通知所有消息泵必须终止，并且在处理了消息以后关闭所有应用程序窗口。</summary>
-        public static void ApplicationExit() => Application.Exit();
-
-        /// <summary>退出当前线程上的消息循环，并关闭该线程上的所有窗口。</summary>
-        public static void ApplicationExitThread() => Application.ExitThread();
-
-        #endregion
-
-#endif
 
         #endregion
 
@@ -981,7 +735,6 @@ namespace Apewer
                 {
                     Activator.CreateInstance(type);
                 }
-
             }
             Console.Title = Title;
 
@@ -992,9 +745,20 @@ namespace Apewer
 
             var result = "Finished Invoke.\n\n";
             result += $"  Duration:  {duration}\n";
-            result += $"   Started:  {before.ToLucid()}\n";
-            result += $"     Ended:  {after.ToLucid()}\n";
+            result += $"   Started:  {before.Lucid()}\n";
+            result += $"     Ended:  {after.Lucid()}\n";
             Logger.Internals.Info(typeof(RuntimeUtility), result);
+        }
+
+        /// <summary>评估 Action 的执行时间，单位为毫秒。</summary>
+        public static long Evaluate(Action action)
+        {
+            if (action == null) return 0;
+            var stopwatch = new Stopwatch();
+            stopwatch.Start();
+            action.Invoke();
+            stopwatch.Stop();
+            return stopwatch.ElapsedMilliseconds;
         }
 
         #endregion

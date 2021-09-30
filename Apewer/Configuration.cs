@@ -65,7 +65,7 @@ namespace Apewer
 
             if (path != null && StorageUtility.FileExists(path))
             {
-                var text = TextUtility.FromBinary(StorageUtility.ReadFile(path, true));
+                var text = TextUtility.FromBytes(StorageUtility.ReadFile(path, true));
                 var loaded = Load(text);
                 if (loaded) return true;
             }
@@ -76,7 +76,7 @@ namespace Apewer
         public static bool Load(string json)
         {
             var text = json;
-            _json = Json.Parse(text);
+            _json = Json.From(text);
             return _json != null;
         }
 
@@ -92,7 +92,7 @@ namespace Apewer
         /// <summary>获取配置文件中的属性。</summary>
         public static Json GetProperties(string type)
         {
-            if (TextVerifier.IsBlank(type)) return null;
+            if (TextUtility.IsBlank(type)) return null;
             var config = JsonFile;
             if (config == null) return null;
             return config.GetProperty(type);

@@ -1,9 +1,7 @@
 ﻿using Apewer.Internals;
 using System;
+using System.Collections;
 using System.Collections.Generic;
-using System.Data;
-using System.IO;
-using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -14,163 +12,302 @@ namespace Apewer
     public class TextUtility
     {
 
+        const string BlankChars = " 　\n\r\t\f\b\a"; // 在 IsBlank 和 Trim 中视为空白的字符。
+        const string LineFeed = "\r\n"; // 换行符，由 ASCII 13 和 ASCII 10 组成。
+        const string SpaceDbc = " ";
+        const string SpaceSbc = "　";
+        const string LucidChars = "3456789acefhknpstwxyz";
+        const string KeyChars = "0123456789abcdefghijklmnopqrstuvwxyz";
+        const string HexChars = "0123456789abcdef";
+        const string NumericChars = "0123456789";
+        const string LowerChars = "abcdefghijklmnopqrstuvwxyz";
+        const string UpperChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        const string LetterChars = LowerChars + UpperChars;
+
         /// <summary>UTF-8 BOM。</summary>
         public static byte[] Bom { get => new byte[] { 0xEF, 0xBB, 0xBF }; }
 
         /// <summary>CRLF。</summary>
-        public static readonly string CRLF = "\r\n";
+        public const string CRLF = "\r\n";
 
         /// <summary>LF。</summary>
-        public static readonly string LF = "\n";
+        public const string LF = "\n";
 
         /// <summary>空文本。</summary>
-        public const string EmptyString = Constant.EmptyString;
+        public const string Empty = "";
 
-        /// <summary>合并为字符串。</summary>
-        public static string Merge(params object[] cells) => Join(null, cells as IEnumerable<object>);
+        /// <summary>字符串为空。</summary>
+        public static bool IsEmpty(string text) => text == null || text == Empty;
 
-        /// <summary>合并为字符串。</summary>
-        public static string Merge(IEnumerable<object> cells) => Join(null, cells as IEnumerable<object>);
+        /// <summary>字符串不为空。</summary>
+        public static bool NotEmpty(string text) => text != null && text != Empty;
 
-        /// <summary>合并为字符串。</summary>
-        public static string Join(string separator, params object[] cells) => Join(separator, (IEnumerable<object>)cells);
-
-        /// <summary>合并为字符串。</summary>
-        public static string Join(string separator, IEnumerable<object> cells)
+        /// <summary>字符串为空，或只含有空白字符。</summary>
+        public static bool IsBlank(string text)
         {
-            if (cells == null) return Constant.EmptyString;
+            if (IsEmpty(text)) return true;
+            var length = text.Length;
+            var bcs = BlankChars.ToCharArray();
+            var bcl = bcs.Length;
+            bool b;
+            char c;
+            for (var i = 0; i < length; i++)
+            {
+                c = text[i];
+                b = false;
+                for (var j = 0; j < bcl; j++)
+                {
+                    if (c == bcs[j])
+                    {
+                        b = true;
+                        break;
+                    }
+                }
+                if (!b) return false;
+            }
+            return true;
+        }
+
+        /// <summary>字符串不为空，切含有非空白字符。</summary>
+        public static bool NotBlank(string text) => !IsBlank(text);
+
+        private static string PrivateJoin(string separator, IEnumerable cells)
+        {
+            if (cells == null) return Empty;
             var sb = new StringBuilder();
             var first = true;
             var hasSeparator = !string.IsNullOrEmpty(separator);
             foreach (var cell in cells)
             {
-                // if (cell == null) continue;
+                if (cell == null) continue;
+                var text = (cell is string) ? (cell as string) : cell.ToString();
+                if (string.IsNullOrEmpty(text)) continue;
+
                 if (!first && hasSeparator) sb.Append(separator);
                 first = false;
-
-                if (cell == null) continue;
-                var text = (cell is string) ? (string)cell : cell.ToString();
-                if (string.IsNullOrEmpty(text)) continue;
-                sb.Append(cell.ToString());
+                sb.Append(text);
             }
             var result = sb.ToString();
             return result;
         }
 
-        /// <summary>重复指定子字符串，直到达到指定长度。</summary>
-        /// <param name="cell">子字符串。</param>
-        /// <param name="length">目标字符串的长度。</param>
-        public static string CopyChar(string cell, int length) => TextGenerator.CopyChar(cell, length);
+        /// <summary>合并为字符串。</summary>
+        public static string Merge(params object[] cells) => PrivateJoin(null, cells);
+
+        /// <summary>合并为字符串。</summary>
+        public static string Merge(IEnumerable cells) => PrivateJoin(null, cells);
+
+        /// <summary>合并为字符串。</summary>
+        public static string Join(string separator, params object[] cells) => PrivateJoin(separator, cells);
+
+        /// <summary>合并为字符串。</summary>
+        public static string Join(string separator, IEnumerable cells) => PrivateJoin(separator, cells);
+
+        /// <summary>重复指定字符，直到达到指定长度。</summary>
+        /// <param name="cell">要重复的字符。</param>
+        /// <param name="count">重复的次数。</param>
+        public static string Duplicate(char cell, int count)
+        {
+            if (count < 1) return Empty;
+            var chars = new char[count];
+            for (var i = 0; i < count; i++) chars[i] = cell;
+            return new string(chars);
+        }
+
+        /// <summary>重复指定字符串，直到达到指定长度。</summary>
+        /// <param name="cell">要重复的字符串。</param>
+        /// <param name="count">重复的次数。</param>
+        public static string Duplicate(string cell, int count)
+        {
+            if (IsEmpty(cell) || count < 1) return Empty;
+            var length = cell.Length;
+            var total = length * count;
+            var output = new char[total];
+            var input = cell.ToCharArray();
+            for (var i = 0; i < count; i++)
+            {
+                Array.Copy(input, 0, output, length * i, length);
+            }
+            return new string(output);
+        }
 
         /// <summary>获取指定长的的空格。</summary>
-        public static string Space(int length) => TextGenerator.Space(length);
+        public static string Space(int length) => Duplicate(' ', length);
 
         /// <summary>将文本以转换为字节数组。默认 Encoding 为 UTF-8。</summary>
-        public static byte[] ToBinary(string text, Encoding encoding = null) => TextConverter.ToBinary(text, encoding ?? Encoding.UTF8);
+        public static byte[] Bytes(string text, Encoding encoding = null)
+        {
+            if (text == null || text == Empty) return BytesUtility.Empty;
+            try { return (encoding ?? Encoding.UTF8).GetBytes(text); }
+            catch { return BytesUtility.Empty; }
+        }
 
         /// <summary>将字节数组转换为文本。默认 Encoding 为 UTF-8。</summary>
-        public static string FromBinary(byte[] bytes, Encoding encoding = null)
+        public static string FromBytes(byte[] bytes, Encoding encoding = null)
         {
-            if (bytes == null) return Constant.EmptyString;
-            if (bytes.LongLength < 1L) return Constant.EmptyString;
-            try
-            {
-                if (encoding == null) return FromBinary(bytes, Encoding.UTF8);
-                return encoding.GetString(bytes);
-            }
-            catch { return Constant.EmptyString; }
+            if (bytes == null || bytes.LongLength < 1L) return Empty;
+            try { return (encoding ?? Encoding.UTF8).GetString(bytes); }
+            catch { return Empty; }
         }
 
         /// <summary>将明文文本以 UTF-8 转换为 Base64 文本。</summary>
-        public static string ToBase64(string plain) => TextConverter.ToBase64(plain);
-
-        /// <summary>将 Base64 文本以 UTF-8 转换为明文文本。</summary>
-        public static string FromBase64(string cipher) => TextConverter.FromBase64(cipher);
-
-        /// <summary>byte -> plain</summary>
-        public static string EncodeByte(byte @byte) => TextConverter.EncodeByte(@byte);
-
-        /// <summary>binary -> hex plain</summary>
-        public static string EncodeBinary(byte[] bytes)
+        public static string ToBase64(string plain)
         {
-            return TextConverter.EncodeBinary(bytes);
+            if (plain == null || plain == Empty) return Empty;
+            return BytesUtility.ToBase64(Bytes(plain));
         }
 
-        /// <summary>hex text -> plain</summary>
-        public static string EncodeText(string text, bool delimiter = false) => TextConverter.EncodeText(text, delimiter);
+        /// <summary>将 Base64 文本以 UTF-8 转换为明文文本。</summary>
+        public static string FromBase64(string cipher)
+        {
+            if (cipher == null || cipher == Empty) return Empty;
+            return FromBytes(BytesUtility.FromBase64(cipher));
+        }
 
-        /// <summary>hex plain -> binary</summary>
-        public static byte[] DecodeBinary(string plain) => TextConverter.DecodeBinary(plain);
+        /// <summary>从字符串中删除子字符串。</summary>
+        /// <param name="text">要查询的字符串。</param>
+        /// <param name="sub">子字符串。</param>
+        /// <param name="ignoreCase">是否忽略大小写。</param>
+        /// <returns>删除子字符串后的父字符串。</returns>
+        private static string Exlude(string text, string sub, bool ignoreCase = false)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            if (string.IsNullOrEmpty(sub)) return text;
+            try
+            {
+                string vp = text;
+                string vs = sub;
+                string vr = "";
+                int vl;
+                int vi;
+                if (ignoreCase)
+                {
+                    vp = TextHelper.LCase(vp);
+                    vs = TextHelper.LCase(vs);
+                }
+                vl = vs.Length;
+                vi = 1;
+                while (vi <= (vp.Length - vl + 1))
+                {
+                    if (TextHelper.Middle(vp, vi, vl) == vs)
+                    {
+                        vi = vi + vl;
+                    }
+                    else
+                    {
+                        vr = vr + TextHelper.Middle(text, vi, 1);
+                        vi = vi + 1;
+                    }
 
-        /// <summary>hex plain -> text</summary>
-        public static string DecodeText(string plain) => TextConverter.DecodeText(plain);
+                }
+                return vr;
+            }
+            catch { return text; }
+        }
 
-        /// <summary>将字节数组格式化为字符串。</summary>
-        public static string FormatX2(params byte[] bytes) => TextConverter.FormatX2(bytes);
-
-        /// <summary>获取单精度浮点对象。</summary>
-        public static Single GetFloat(char origin) => TextConverter.GetSingle(origin.ToString());
-
-        /// <summary>获取单精度浮点对象。</summary>
-        public static Single GetFloat(string origin) => TextConverter.GetSingle(origin);
-
-        /// <summary>获取单精度浮点对象。</summary>
-        public static Single GetSingle(char origin) => TextConverter.GetSingle(origin.ToString());
-
-        /// <summary>获取单精度浮点对象。</summary>
-        public static Single GetSingle(string origin) => TextConverter.GetSingle(origin);
-
-        /// <summary>获取双精度浮点对象。</summary>
-        public static Double GetDouble(char origin) => TextConverter.GetDouble(origin.ToString());
-
-        /// <summary>获取双精度浮点对象。</summary>
-        public static Double GetDouble(string origin) => TextConverter.GetDouble(origin);
-
-        /// <summary>获取 Decimal 对象。</summary>
-        public static decimal GetDecimal(char origin) => TextConverter.GetDecimal(origin.ToString());
-
-        /// <summary>获取 Decimal 对象。</summary>
-        public static decimal GetDecimal(string origin) => TextConverter.GetDecimal(origin);
-
-        /// <summary>获取 Int16 对象。</summary>
-        public static Int16 GetInt16(char origin) => TextConverter.GetInt16(origin.ToString());
-
-        /// <summary>获取 Int16 对象。</summary>
-        public static Int16 GetInt16(string origin) => TextConverter.GetInt16(origin);
-
-        /// <summary>获取 Int32 对象。</summary>
-        public static Int32 GetInt32(char origin) => TextConverter.GetInt32(origin.ToString());
-
-        /// <summary>获取 Int32 对象。</summary>
-        public static Int32 GetInt32(string origin) => TextConverter.GetInt32(origin);
-
-        /// <summary>获取 Int64 对象。</summary>
-        public static Int64 GetInt64(char origin) => TextConverter.GetInt64(origin.ToString());
-
-        /// <summary>获取 Int64 对象。</summary>
-        public static Int64 GetInt64(string origin) => TextConverter.GetInt64(origin);
-
-        /// <summary>为字符串前添加字符“0”。</summary>
-        /// <param name="origin">原字符串，内容应为整数、小数或十六进制数，若格式不符则返回原字符串。</param>
-        /// <param name="length">新字符串的长度，若大于原数字长度，则不添加额外的“0”。</param>
-        public static string PreZero(string origin, int length = 0) => TextModifier.PreZero(origin, length);
-
-        /// <summary>删除字符串前额外的字符“0”。</summary>
-        public static string RemoveZero(string text) => TextModifier.RemoveZero(text);
-
-        /// <summary>替换父字符串中的子字符串。</summary>
-        /// <param name="parent">父字符串。</param>
+        /// <summary>替换字符串中的子字符串。</summary>
+        /// <param name="text">要查询的字符串。</param>
         /// <param name="new">新子字符串，保留大小写。</param>
         /// <param name="old">原子字符串。</param>
         /// <param name="ignoreCase">查找时是否忽略父字符串和原子字符串大小写。</param>
         /// <returns>替换后的父字符串。</returns>
-        public static string Replace(string parent, string old, string @new, bool ignoreCase = false) => TextModifier.Replace(parent, old, @new, ignoreCase);
+        private static string Replace(string text, string old, string @new, bool ignoreCase = false)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            if (string.IsNullOrEmpty(old)) return text;
+            if (string.IsNullOrEmpty(@new)) return Exlude(text, old, ignoreCase);
+            if (TextHelper.Len(text) < TextHelper.Len(old)) return text;
+            if (ignoreCase)
+            {
+                try
+                {
+                    string p = TextHelper.LCase(text);
+                    string o = TextHelper.LCase(old);
+                    int vil = TextHelper.Len(old);
+                    int viv = 1;
+                    int vend = TextHelper.Len(text) - vil + 1;
+                    string vcell;
+                    string vresult = "";
+                    while (viv <= vend)
+                    {
+                        vcell = TextHelper.Middle(p, viv, vil);
+                        if (vcell == o)
+                        {
+                            vresult = vresult + @new;
+                            viv = viv + vil;
+                        }
+                        else
+                        {
+                            vresult = vresult + TextHelper.Middle(text, viv, 1);
+                            viv = viv + 1;
+                        }
+                    }
+                    return vresult;
+                }
+                catch { return text; }
+            }
+            else
+            {
+                try
+                {
+                    string vresult = text.Replace(old, @new);
+                    return vresult;
+                }
+                catch { return ""; }
+            }
+        }
 
-        /// <summary>修复文本后缀。默认用于修复 Windows 目录路径。</summary>
-        /// <param name="origin">原文本。</param>
-        /// <param name="include">True：追加指定后缀；False：去除指定后缀。</param>
+        /// <summary>修复文本前缀。</summary>
+        /// <param name="text">原文本。</param>
+        /// <param name="include">TRUE：追加指定缀；FALSE：去除指定缀。</param>
+        /// <param name="head">前缀文本。</param>
+        public static string AssureStarts(string text, string head, bool include = true)
+        {
+            if (string.IsNullOrEmpty(text)) return Empty;
+            if (string.IsNullOrEmpty(head)) return text;
+
+            if (include)
+            {
+                return text.StartsWith(head) ? text : (head + text);
+            }
+            else
+            {
+                var headLength = head.Length;
+                if (!text.StartsWith(head)) return text;
+                var result = text;
+                while (true)
+                {
+                    result = result.Substring(headLength);
+                    if (!result.StartsWith(head)) return result;
+                }
+            }
+        }
+
+        /// <summary>修复文本后缀。</summary>
+        /// <param name="text">原文本。</param>
+        /// <param name="include">TRUE：追加指定后缀；FALSE：去除指定后缀。</param>
         /// <param name="foot">后缀文本。</param>
-        public static string AssureEnds(string origin, bool include = true, string foot = "\\") => TextModifier.AssureEnds(origin, include, foot);
+        public static string AssureEnds(string text, string foot, bool include = true)
+        {
+            if (string.IsNullOrEmpty(text)) return Empty;
+            if (string.IsNullOrEmpty(foot)) return text;
+
+            if (include == true)
+            {
+                return text.EndsWith(foot) ? text : (text + foot);
+            }
+            else
+            {
+                var footLength = foot.Length;
+                if (!text.EndsWith(foot)) return text;
+                var result = text;
+                while (true)
+                {
+                    result = result.Substring(0, result.Length - footLength);
+                    if (!result.EndsWith(foot)) return result;
+                }
+            }
+        }
 
         /// <summary>用单字符作为分隔符拆分文本。</summary>
         public static string[] Split(string text, char separator)
@@ -261,32 +398,113 @@ namespace Apewer
             return list.ToArray();
         }
 
-        /// <summary>移除字符串前后的空白。</summary>
-        /// <param name="origin">原始字符串。</param>
-        public static string Trim(string origin)
+        /// <summary>移除字符串前后的空字符。</summary>
+        /// <param name="text">原始字符串。</param>
+        /// <param name="trimBlank">移除空格、全角空格、换行符、回车符、制表符和换页符。</param>
+        public static string Trim(string text, bool trimBlank = false)
         {
-            return TextModifier.Trim(origin);
+            if (text == null || text == Empty) return Empty;
+            if (!trimBlank) return Trim(text, ' ');
+            return Trim(text, BlankChars.ToCharArray());
         }
 
-        /// <summary>移除字符串前后的空白。</summary>
-        /// <param name="origin">原始字符串。</param>
-        /// <param name="allCases">所有情况，全角空格将被去除。</param>
-        public static string Trim(string origin, bool allCases) => TextModifier.Trim(origin, allCases);
-
-        /// <summary>防注入处理，去除会引发代码注入的字符。可限定字符串长度。</summary>
-        public static string AntiInject(string text, int length, params char[] blacklist) => TextModifier.AntiInject(text, length, blacklist);
-
-        /// <summary>防注入处理，去除会引发代码注入的字符。可限定字符串长度。</summary>
-        public static string AntiInject(string text, int length, IEnumerable<char> blacklist) => TextModifier.AntiInject(text, length, blacklist);
-
-        /// <summary>防注入处理，去除会引发代码注入的字符。可限定字符串长度。</summary>
-        public static string AntiInject(string text, int length = -1, string blacklist = Constant.InjectDefaultBlackList)
+        /// <summary>移除字符串前后的指定字符。</summary>
+        /// <param name="text">原始字符串。</param>
+        /// <param name="chars">要移除的字符。</param>
+        public static string Trim(string text, params char[] chars)
         {
-            return TextModifier.AntiInject(text, length, blacklist == null ? null : blacklist.ToCharArray());
+            if (text == null || text == Empty) return Empty;
+            if (chars == null || chars.Length < 1) return text;
+
+            var length = text.Length;
+            var charsLength = chars.Length;
+
+            var starts = 0;
+            var offset = 0;
+            while (true)
+            {
+                if (offset >= length) break;
+                var c = text[offset];
+                var trim = false;
+                for (var i = 0; i < charsLength; i++)
+                {
+                    if (c == chars[i])
+                    {
+                        starts += 1;
+                        offset += 1;
+                        trim = true;
+                        break;
+                    }
+                }
+                if (trim) continue; else break;
+            }
+
+            var ends = 0;
+            if (starts < length)
+            {
+                offset = length - 1;
+                while (true)
+                {
+                    if (offset <= starts) break;
+                    var c = text[offset];
+                    var trim = false;
+                    for (var i = 0; i < charsLength; i++)
+                    {
+                        if (c == chars[i])
+                        {
+                            ends += 1;
+                            offset -= 1;
+                            trim = true;
+                            break;
+                        }
+                    }
+                    if (trim) continue; else break;
+                }
+            }
+
+            if (starts == 0 && ends == 0) return text;
+            return text.Substring(starts, length - starts - ends);
         }
 
         /// <summary>剪取文本内容，若指定头部为空则从原文本首部起，若指定尾部为空则至原文本末尾。</summary>
-        public static string Cut(string origin, string head = null, string foot = null) => TextModifier.Cut(origin, head, foot);
+        /// <returns>剪取后的内容，不包含 head 和 foot。</returns>
+        public static string Cut(string text, string head = null, string foot = null)
+        {
+            if (IsEmpty(text)) return Empty;
+
+            int start, length;
+            if (IsEmpty(head))
+            {
+                // none
+                if (IsEmpty(foot)) return Empty;
+
+                // foot
+                length = text.IndexOf(foot);
+                if (length < 1) return text;
+                return text.Substring(0, length);
+            }
+            else
+            {
+                if (IsEmpty(foot))
+                {
+                    // head
+                    start = text.IndexOf(head);
+                    if (start < 0) return text;
+                    start += head.Length;
+                    return text.Substring(start);
+                }
+
+                // both
+                start = text.IndexOf(head);
+                if (start < 0) start = 0;
+                else start += head.Length;
+                var temp = start == 0 ? text : text.Substring(start);
+                length = temp.IndexOf(foot);
+                if (length < 0) return temp;
+                if (length == 0) return Empty;
+                return temp.Substring(0, length);
+            }
+        }
 
         /// <summary>比较两个字符串的相似度。返回值大于 0，小于等于 1。</summary>
         /// <param name="arg1"></param>
@@ -294,19 +512,7 @@ namespace Apewer
         /// <returns></returns>
         public static double Similarity(string arg1, string arg2) => Levenshtein.Compute(arg1, arg2).Rate;
 
-        /// <summary>判断对象为 Null、空字符串或空白字符串。</summary>
-        public static bool IsEmpty(string text) => TextVerifier.IsEmpty(text);
-
-        /// <summary>判断对象为含有内容的字符串。</summary>
-        public static bool NotEmpty(string text) => !TextVerifier.IsEmpty(text);
-
-        /// <summary>判断对象为 Null、空字符串或无实际内容的字符串。</summary>
-        public static bool IsBlank(string text, bool allCases = false) => TextVerifier.IsBlank(text, allCases);
-
-        /// <summary>判断对象为含有实际内容的字符串。</summary>
-        public static bool NotBlank(string text, bool allCases = false) => !TextVerifier.IsBlank(text, allCases);
-
-        /// <summary>生成新的 GUID（不带连字符、小写）。</summary>
+        /// <summary>生成新的 GUID，默认为小写，且不包含连字符，长度为 32 位。</summary>
         public static string NewGuid(bool hyphenation = false, bool lower = true)
         {
             var guid = Guid.NewGuid();
@@ -320,45 +526,123 @@ namespace Apewer
         }
 
         /// <summary>生成随机字符串，出现的字符由字符池指定，默认池包含数字和字母。</summary>
-        /// <param name="pool">字符池，字符池中每个字符在随机字符串中出现的概率约等。</param>
         /// <param name="length">随机字符串的长度。</param>
-        public static string Random(int length, string pool = "0123456789abcdefghijklmnopqrstuvwxyz") => RandomHelper.RandomCustom(pool, length);
+        /// <param name="pool">字符池，字符池中每个字符在随机字符串中出现的概率约等。</param>
+        public static string Random(int length, string pool = "0123456789abcdefghijklmnopqrstuvwxyz")
+        {
+            if (length < 1) return Empty;
+            if (IsEmpty(pool)) return Duplicate(SpaceDbc, length);
+            var array = new char[length];
+            var max = pool.Length - 1;
+            for (var i = 0; i < length; i++) array[i] = pool[NumberUtility.Random(0, max)];
+            return new string(array);
+        }
 
-        /// <summary>对字符串列表去重。指定 valid 参数时将去除 NULL、空字符串和空白字符串。</summary>
-        public static List<string> Distinct(IEnumerable<string> origin, bool valid = false) => TextModifier.Distinct(origin, valid);
+        /// <summary>对字符串列表去重。指定 valid 参数时将去除无效字符串。</summary>
+        public static List<string> Distinct(IEnumerable<string> strings, bool valid = false)
+        {
+            if (strings == null) return new List<string>();
 
-        /// <summary>约束字符串长度范围，超出的部分将被截取去除。</summary>
-        public static string RestrictLength(string origin, int length) => TextModifier.RestrictLength(origin, length);
+            const string space = " ";
 
-        /// <summary>约束字符串长度为 32，超出的部分将被截取去除。</summary>
-        public static string Restrict32(string origin) => TextModifier.RestrictLength(origin, 32);
+            var count = strings.Count();
+            var array = new string[count];
+            var added = 0;
+            var hasNull = false;
+            var hasEmpty = false;
+            var hasSpace = false;
+            foreach (var s in strings)
+            {
+                if (s == null)
+                {
+                    if (valid) continue;
+                    if (hasNull) continue;
+                    hasNull = true;
+                    array[added] = s;
+                    added += 1;
+                    continue;
+                }
+                if (s == Empty)
+                {
+                    if (valid) continue;
+                    if (hasEmpty) continue;
+                    hasEmpty = true;
+                    array[added] = s;
+                    added += 1;
+                    continue;
+                }
+                if (s == space)
+                {
+                    if (valid) continue;
+                    if (hasSpace) continue;
+                    hasSpace = true;
+                    array[added] = s;
+                    added += 1;
+                    continue;
+                }
 
-        /// <summary>约束字符串长度为 255，超出的部分将被截取去除。</summary>
-        public static string Restrict255(string origin) => TextModifier.RestrictLength(origin, 255);
+                var exist = false;
+                for (var i = 0; i < added; i++)
+                {
+                    if (array[i] == s)
+                    {
+                        exist = true;
+                        break;
+                    }
+                }
+                if (exist) continue;
 
-        /// <summary>约束字符串长度为 2000，超出的部分将被截取去除。</summary>
-        public static string Restrict2000(string origin) => TextModifier.RestrictLength(origin, 2000);
+                array[added] = s;
+                added += 1;
+            }
 
-        /// <summary>约束字符串中的字符，不允许的字符将被去除。</summary>
-        public static string RestrictCharacters(string origin, params char[] allowable) => TextModifier.RestrictCharacters(origin, new string(allowable));
+            if (added < 1) return new List<string>();
+            var list = new List<string>(added);
+            for (var i = 0; i < added; i++) list.Add(array[i]);
+            return list;
+        }
 
-        /// <summary>约束字符串中的字符，不允许的字符将被去除。</summary>
-        public static string RestrictCharacters(string origin, string allowable) => TextModifier.RestrictCharacters(origin, allowable);
+        /// <summary>约束字符串中的字符，只包含指定的字符。</summary>
+        public static string Restrict(string text, char[] chars)
+        {
+            if (IsEmpty(text)) return Empty;
+            if (chars == null || chars.Length < 1) return Empty;
 
-        /// <summary>约束字符串中的字符，只保留字母。</summary>
-        public static string RestrictLetters(string origin) => TextModifier.RestrictCharacters(origin, Constant.LetterCollection);
+            var total = text.Length;
+            var count = chars.Length;
+            var array = new char[total];
+            var added = 0;
+            for (var i = 0; i < total; i++)
+            {
+                var c = text[i];
+                for (var j = 0; j < count; j++)
+                {
+                    if (c == chars[j])
+                    {
+                        array[added] = c;
+                        added += 1;
+                        break;
+                    }
+                }
+            }
+            if (added < 1) return Empty;
+            return new string(array, 0, added);
+        }
 
-        /// <summary>约束字符串中的字符，只保留数字。</summary>
-        public static string RestrictNumeric(string origin) => TextModifier.RestrictCharacters(origin, Constant.NumberCollection);
+        /// <summary>约束字符串中的字符，只包含指定的字符。</summary>
+        public static string Restrict(string text, string chars) => IsEmpty(text) || IsEmpty(chars) ? Empty : Restrict(text, chars.ToCharArray());
 
-        /// <summary>约束字符串，只保留 GUID 可能出现的字符，根据连字符限定长度为 32 或 36。</summary>
-        public static string RestrictGuid(string origin) => TextModifier.RestrictGuid(origin);
+        /// <summary>约束字符串中的字符，只包含字母。</summary>
+        public static string RestrictLetters(string text) => Restrict(text, LetterChars.ToCharArray());
+
+        /// <summary>约束字符串中的字符，只包含数字。</summary>
+        public static string RestrictNumeric(string text) => Restrict(text, NumericChars.ToCharArray());
 
         /// <summary>返回此字符串的安全键副本，只保留数据记录主键中可能出现的字符，默认限制长度为 255 字符。</summary>
         public static string SafeKey(string text, int maxLength = 255)
         {
             if (string.IsNullOrEmpty(text)) return Constant.EmptyString;
-            var input = ToLower(text);
+            var input = Lower(text);
 
             var max = maxLength;
             if (max < 1 || max > input.Length) max = input.Length;
@@ -399,18 +683,18 @@ namespace Apewer
         }
 
         /// <summary>返回此字符串转换为小写形式的副本。</summary>
-        public static string ToLower(string text)
+        public static string Lower(string text)
         {
             if (text == null) return null;
-            else if (text.Length < 1) return EmptyString;
+            else if (text.Length < 1) return Empty;
             else return text.ToLower();
         }
 
         /// <summary>返回此字符串转换为大写形式的副本。</summary>
-        public static string ToUpper(string text)
+        public static string Upper(string text)
         {
             if (text == null) return null;
-            else if (text.Length < 1) return EmptyString;
+            else if (text.Length < 1) return Empty;
             else return text.ToUpper();
         }
 
@@ -538,7 +822,7 @@ namespace Apewer
         }
 
         /// <summary>转换文本为驼峰形式。</summary>
-        public static string ToCamel(string text)
+        public static string Camel(string text)
         {
             if (string.IsNullOrEmpty(text) || !char.IsUpper(text[0])) return text;
 
@@ -573,6 +857,101 @@ namespace Apewer
             }
 
             return new string(chars);
+        }
+
+        /// <summary>移除参数 chars 中的每一个字符。</summary>
+        public static string RemoveChars(string text, string chars)
+        {
+            if (IsEmpty(text)) return Empty;
+            if (IsEmpty(chars)) return text;
+            return RemoveChar(text, chars.ToCharArray());
+        }
+
+        /// <summary>移除指定的一个或多个字符。</summary>
+        public static string RemoveChar(string text, params char[] chars)
+        {
+            if (IsEmpty(text)) return Empty;
+            if (chars == null || chars.Length < 1) return text;
+
+            var length = text.Length;
+            var array = new char[length];
+            var count = chars.Length;
+
+            var added = 0;
+            for (var i = 0; i < length; i++)
+            {
+                var c = text[i];
+                var removed = false;
+                for (var j = 0; j < count; j++)
+                {
+                    if (c == chars[j])
+                    {
+                        removed = true;
+                        break;
+                    }
+                }
+                if (removed) continue;
+                array[added] = c;
+                added += 1;
+            }
+            if (added < 1) return Empty;
+            return new string(array, 0, added);
+        }
+
+        /// <summary>防注入，去除常见的功能符号。可限定字符串长度。</summary>
+        public static string AntiInject(string text, int length = -1, string chars = "\"'`\b\f\n\r\t\\/:*?<>|@")
+        {
+            if (IsEmpty(text) || length == 0) return Empty;
+
+            var t = Trim(text);
+            t = RemoveChars(t, chars);
+            if (length > 0 && t.Length > length) t = t.Substring(0, length);
+            return t;
+        }
+
+        /// <summary>获取指定长度的字符串片段，可指定 trim 参数对片段再次修剪。</summary>
+        public static string Left(string text, int maxLength, bool trim = false, bool trimBlank = false)
+        {
+            if (IsEmpty(text)) return Empty;
+            if (maxLength > 0 && text.Length > maxLength)
+            {
+                var left = text.Substring(0, maxLength);
+                return trim ? Trim(left, trimBlank) : left;
+            }
+            else return trim ? Trim(text, trimBlank) : text;
+        }
+
+        /// <summary>获取指定长度的字符串片段，可指定 trim 参数对片段再次修剪。</summary>
+        public static string Right(string text, int maxLength, bool trim = false, bool trimBlank = false)
+        {
+            if (IsEmpty(text)) return Empty;
+            if (maxLength > 0 && text.Length > maxLength)
+            {
+                var left = text.Substring(text.Length - maxLength);
+                return trim ? Trim(left, trimBlank) : left;
+            }
+            else return trim ? Trim(text, trimBlank) : text;
+        }
+
+        /// <summary>获取字符串片段，起始位置从 0 开始，可指定 trim 参数对片段再次修剪。</summary>
+        /// <exception cref="ArgumentOutOfRangeException"></exception>
+        public static string Middle(string text, int startIndex, int maxLength = -1, bool trim = false, bool trimBlank = false)
+        {
+            if (IsEmpty(text) || maxLength == 0) return Empty;
+            var total = text.Length;
+            var start = startIndex;
+            var length = maxLength;
+            if (start < 0)
+            {
+                length = length + start;
+                start = 0;
+            }
+            if (maxLength < 0) length = total;
+            if (start + length > total) length = total - start;
+            if (start == 0 && length == total) return trim ? Trim(text, trimBlank) : text;
+
+            var middle = text.Substring(start, length);
+            return trim ? Trim(middle, trimBlank) : middle;
         }
 
     }
