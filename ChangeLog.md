@@ -1,6 +1,16 @@
 ﻿
 ### 最新提交
 
+### 6.4.1
+- Clock：增加 long.DateTime() 方法；
+- Json：引用的 List 现改为数组；
+- Source：SqlServer 重命名为 SqlClient，并支持 .NET Standard；
+- Source：Query 和 Execute 支持 ToJson 方法；
+- Source：TableAttribute 增加 Store 属性，用于 Accessor 匹配；
+- Source：ORM 引用的 List 现改为数组；
+- Source：增加 Begin、Commit 和 Rollback，用于控制事务；
+- Web：不再要求控制器拥有 public 修饰符。
+
 ### 6.4.0
 - 重构项目，减少了主类库的依赖项和文件体积；
 - BytesUtility：新类，由 BinaryUtility 重命名而来；

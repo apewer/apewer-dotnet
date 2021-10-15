@@ -13,15 +13,17 @@ namespace Apewer.Source
 
         #region As
 
-        private static List<T> As<T>(List<IRecord> input) where T : IRecord
+        private static T[] As<T>(IRecord[] input) where T : IRecord
         {
             if (input == null) return null;
-            var output = new List<T>(input.Count);
-            foreach (var record in input)
+            var count = input.Length;
+            var output = new T[count];
+            for (var i = 0; i < count; i++)
             {
+                var record = input[i];
                 if (record == null) continue;
                 var t = (T)record;
-                output.Add(t);
+                output[i] = t;
             }
             return output;
         }
@@ -34,17 +36,14 @@ namespace Apewer.Source
             return new Result<T>(value);
         }
 
-        private static Result<List<T>> As<T>(Result<List<IRecord>> input) where T : class, IRecord, new()
+        private static Result<T[]> As<T>(Result<IRecord[]> input) where T : class, IRecord, new()
         {
             if (input == null) return null;
-            if (!input.HasValue) return new Result<List<T>>(input.Code, input.Message);
-            var list = new List<T>(input.Value.Count);
-            foreach (var inputItem in input.Value)
-            {
-                var value = inputItem as T;
-                list.Add(value);
-            }
-            return new Result<List<T>>(list);
+            if (!input.HasValue) return new Result<T[]>(input.Code, input.Message);
+            var count = input.Value.Length;
+            var output = new T[count];
+            for (var i = 0; i < count; i++) output[i] = input.Value[i] as T;
+            return new Result<T[]>(output);
         }
 
         #endregion
@@ -52,81 +51,84 @@ namespace Apewer.Source
         #region IQuery -> IRecord
 
         /// <summary>读取所有行，生成列表。</summary>
-        public static List<T> Fill<T>(IQuery query) where T : class, IRecord, new() => As<T>(Fill(query, typeof(T)));
+        public static T[] Fill<T>(IQuery query) where T : class, IRecord, new() => As<T>(Fill(query, typeof(T)));
 
-        /// <summary>读取所有行填充到 T，组成 List&lt;T&gt;。</summary>
-        /// <exception cref="Exception"></exception>
-        public static List<IRecord> Fill(IQuery query, Type model)
+        /// <summary>读取所有行填充到 T，组成 T[]。</summary>
+        public static IRecord[] Fill(IQuery query, Type model)
         {
-            if (query == null) return new List<IRecord>();
-            if (model == null) return new List<IRecord>();
+            if (query == null) return new IRecord[0];
+            if (model == null) return new IRecord[0];
 
-            var list = new List<IRecord>(query.Rows);
-            var ts = TableStructure.ParseModel(model);
-            for (int r = 0; r < query.Rows; r++)
-            {
-                var record = Row(query, r, model, ts);
-                if (record != null) list.Add(record);
-            }
-            list.Capacity = list.Count;
-            return list;
+            var ts = TableStructure.Parse(model);
+            var output = new IRecord[query.Rows];
+            for (int r = 0; r < query.Rows; r++) output[r] = Row(query, r, model, ts);
+            return output;
         }
 
         /// <summary>获取指定列的所有值，无效值不加入结果。</summary>
-        /// <exception cref="ArgumentNullException"></exception>
-        public static List<T> Column<T>(IQuery query, Func<int, T> filler)
+        public static T[] Column<T>(IQuery query, Func<int, T> filler)
         {
-            if (query == null) throw new ArgumentNullException(nameof(query));
-            if (filler == null) throw new ArgumentNullException(nameof(filler));
+            if (query == null || filler == null) return new T[0];
 
             var rows = query.Rows;
-            var list = new List<T>(rows);
-            if (rows > 0)
+            var output = new T[rows];
+            var added = 0;
+            for (int r = 0; r < rows; r++)
             {
-                list.Capacity = rows;
-                var added = 0;
-                for (int r = 0; r < rows; r++)
+                var value = filler(r);
+                if (value == null) continue;
+                if (value is string str)
                 {
-                    var value = filler(r);
-                    if (value == null) continue;
-                    if (value is string)
-                    {
-                        var valueString = value as string;
-                        if (string.IsNullOrEmpty(valueString)) continue;
-                    }
-                    list.Add(value);
-                    added++;
+                    if (str == "") continue;
                 }
-                list.Capacity = added;
+                output[added] = value;
+                added++;
             }
-            return list;
+
+            if (added < 1) return new T[0];
+            if (added == rows) return output;
+            var output2 = new T[added];
+            Array.Copy(output, output2, added);
+            return output2;
         }
 
-        /// <summary>填充指定行为记录实体。</summary>
+        /// <summary>将 Query 的行，填充到模型实体。</summary>
         /// <remarks>填充失败时返回 NULL 值。</remarks>
-        /// <exception cref="Exception"></exception>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <exception cref="ArgumentOutOfRangeException"></exception>
         public static IRecord Row(IQuery query, int rowIndex, Type model, TableStructure structure)
         {
-            if (query == null) throw new ArgumentNullException(nameof(query));
-            if (model == null) throw new ArgumentNullException(nameof(model));
-            if (structure == null) throw new ArgumentNullException(nameof(structure));
-            if (rowIndex < 0 || rowIndex >= query.Rows) throw new ArgumentOutOfRangeException(nameof(rowIndex));
-            var record = Activator.CreateInstance(model);
-            var properties = model.GetProperties();
+            // 检查参数。
+            if (query == null || model == null || structure == null) return null;
+            if (rowIndex < 0 || rowIndex >= query.Rows) return null;
+            if (!RuntimeUtility.CanNew(model)) return null;
+
+            // 变量别名。
             var ts = structure;
             var r = rowIndex;
+            var columns = ts.Columns;
+
+            // 检查模型的属性，按属性从表中取相应的列。
+            var record = Activator.CreateInstance(model);
+            var properties = model.GetProperties();
             foreach (var property in properties)
             {
-                if (ts.Columns.ContainsKey(property.Name) == false) continue;
-
+                // 必须有 setter 访问器。
                 var setter = property.GetSetMethod();
                 if (setter == null) continue;
 
-                var attribute = ts.Columns[property.Name];
-                var pt = property.PropertyType;
+                // 在表结构中检查，是否包含此属性，并获取 ColumnAttribute。
+                var attribute = null as ColumnAttribute;
+                for (var j = 0; j < columns.Length; j++)
+                {
+                    if (columns[j].PropertyName == property.Name)
+                    {
+                        attribute = columns[j];
+                        break;
+                    }
+                }
+                if (attribute == null) continue;
 
+                // 根据属性类型设置值。
+                var pt = property.PropertyType;
                 if (pt.Equals(typeof(object)) || pt.Equals(typeof(Nullable<DateTime>)))
                 {
                     setter.Invoke(record, new object[] { query.Value(r, attribute.Field) });
@@ -197,8 +199,7 @@ namespace Apewer.Source
                     catch { }
                 }
             }
-            var iRecord = record as IRecord;
-            return iRecord;
+            return record as IRecord;
         }
 
         #endregion
@@ -209,23 +210,27 @@ namespace Apewer.Source
         /// <param name="database">数据库对象。</param>
         /// <param name="model">记录模型。</param>
         /// <param name="sql">SQL 语句。</param>
-        public static Result<List<IRecord>> Query(IDatabaseQuery database, Type model, string sql)
+        public static Result<IRecord[]> Query(IDbClientAdo database, Type model, string sql)
         {
-            if (database == null) return new Result<List<IRecord>>("数据库无效。");
-            if (model == null) return new Result<List<IRecord>>("模型类型无效。");
-            if (string.IsNullOrEmpty(sql)) return new Result<List<IRecord>>("SQL 语句无效。");
+            if (database == null) return new Result<IRecord[]>("数据库无效。");
+            if (model == null) return new Result<IRecord[]>("模型类型无效。");
+            if (string.IsNullOrEmpty(sql)) return new Result<IRecord[]>("SQL 语句无效。");
             using (var query = database.Query(sql) as Query)
             {
-                if (query == null) return new Result<List<IRecord>>("查询实例无效。");
-                if (query.Exception != null) return new Result<List<IRecord>>(query.Exception);
+                if (query == null) return new Result<IRecord[]>("查询实例无效。");
+                if (query.Table == null)
+                {
+                    if (!string.IsNullOrEmpty(query.Message)) return new Result<IRecord[]>(query.Message);
+                    return new Result<IRecord[]>("查询实例不包含数据表。");
+                }
                 try
                 {
-                    var list = Fill(query, model);
-                    return new Result<List<IRecord>>(list);
+                    var array = Fill(query, model);
+                    return new Result<IRecord[]>(array);
                 }
                 catch (Exception ex)
                 {
-                    return new Result<List<IRecord>>(ex);
+                    return new Result<IRecord[]>(ex);
                 }
             }
         }
@@ -234,24 +239,24 @@ namespace Apewer.Source
         /// <typeparam name="T">记录模型。</typeparam>
         /// <param name="database">数据库对象。</param>
         /// <param name="sql">SQL 语句。</param>
-        public static Result<List<T>> Query<T>(IDatabaseQuery database, string sql) where T : class, IRecord, new() => As<T>(Query(database, typeof(T), sql));
+        public static Result<T[]> Query<T>(IDbClientAdo database, string sql) where T : class, IRecord, new() => As<T>(Query(database, typeof(T), sql));
 
         /// <summary>查询记录。</summary>
         /// <param name="database">数据库对象。</param>
         /// <param name="model">记录模型。</param>
         /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名。</param>
-        public static Result<List<IRecord>> Query(IDatabaseQuery database, Type model, Func<string, string> sqlGetter)
+        public static Result<IRecord[]> Query(IDbClientAdo database, Type model, Func<string, string> sqlGetter)
         {
-            if (sqlGetter == null) return new Result<List<IRecord>>("SQL 语句获取函数无效。");
+            if (sqlGetter == null) return new Result<IRecord[]>("SQL 语句获取函数无效。");
             try
             {
-                var tableName = TableStructure.ParseModel(model).Table;
-                if (string.IsNullOrEmpty(tableName)) return new Result<List<IRecord>>("表名无效。");
+                var tableName = TableStructure.Parse(model).Name;
+                if (string.IsNullOrEmpty(tableName)) return new Result<IRecord[]>("表名无效。");
                 return Query(database, model, sqlGetter(tableName));
             }
             catch (Exception ex)
             {
-                return new Result<List<IRecord>>(ex);
+                return new Result<IRecord[]>(ex);
             }
         }
 
@@ -259,14 +264,14 @@ namespace Apewer.Source
         /// <typeparam name="T">记录模型。</typeparam>
         /// <param name="database">数据库对象。</param>
         /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名。</param>
-        public static Result<List<T>> Query<T>(IDatabaseQuery database, Func<string, string> sqlGetter) where T : class, IRecord, new() => As<T>(Query(database, typeof(T), sqlGetter));
+        public static Result<T[]> Query<T>(IDbClientAdo database, Func<string, string> sqlGetter) where T : class, IRecord, new() => As<T>(Query(database, typeof(T), sqlGetter));
 
         /// <summary>获取具有指定主键的记录。</summary>
         /// <param name="database">数据库对象。</param>
         /// <param name="model">记录模型。</param>
         /// <param name="key">主键。</param>
         /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名和主键值。</param>
-        public static Result<IRecord> Get(IDatabaseQuery database, Type model, string key, Func<string, string, string> sqlGetter)
+        public static Result<IRecord> Get(IDbClientAdo database, Type model, string key, Func<string, string, string> sqlGetter)
         {
             if (sqlGetter == null) return new Result<IRecord>("SQL 语句获取函数无效。");
 
@@ -277,8 +282,8 @@ namespace Apewer.Source
             var record = null as IRecord;
             try
             {
-                var ts = TableStructure.ParseModel(model);
-                var tableName = ts.Table;
+                var ts = TableStructure.Parse(model);
+                var tableName = ts.Name;
                 if (string.IsNullOrEmpty(tableName)) return new Result<IRecord>("表名无效。");
                 var sql = sqlGetter(tableName, safetyKey);
 
@@ -301,30 +306,30 @@ namespace Apewer.Source
         /// <param name="database">数据库对象。</param>
         /// <param name="key">主键。</param>
         /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名和主键值。</param>
-        public static Result<T> Get<T>(IDatabaseQuery database, string key, Func<string, string, string> sqlGetter) where T : class, IRecord, new() => As<T>(Get(database, typeof(T), key, sqlGetter));
+        public static Result<T> Get<T>(IDbClientAdo database, string key, Func<string, string, string> sqlGetter) where T : class, IRecord, new() => As<T>(Get(database, typeof(T), key, sqlGetter));
 
         /// <summary>获取主键。</summary>
         /// <param name="database">数据库对象。</param>
         /// <param name="model">记录模型。</param>
         /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名。</param>
-        public static Result<List<string>> Keys(IDatabaseQuery database, Type model, Func<string, string> sqlGetter)
+        public static Result<string[]> Keys(IDbClientAdo database, Type model, Func<string, string> sqlGetter)
         {
-            if (database == null) return new Result<List<string>>("数据库无效。");
-            if (model == null) return new Result<List<string>>("模型类型无效。");
-            if (sqlGetter == null) return new Result<List<string>>("SQL 语句获取函数无效。");
+            if (database == null) return new Result<string[]>("数据库无效。");
+            if (model == null) return new Result<string[]>("模型类型无效。");
+            if (sqlGetter == null) return new Result<string[]>("SQL 语句获取函数无效。");
 
             var tableStructure = null as TableStructure;
             try
             {
-                tableStructure = TableStructure.ParseModel(model);
+                tableStructure = TableStructure.Parse(model);
             }
             catch (Exception ex)
             {
-                return new Result<List<string>>(ex);
+                return new Result<string[]>(ex);
             }
 
-            var tableName = tableStructure.Table;
-            if (string.IsNullOrEmpty(tableName)) return new Result<List<string>>("表名无效。");
+            var tableName = tableStructure.Name;
+            if (string.IsNullOrEmpty(tableName)) return new Result<string[]>("表名无效。");
 
             // var keyName = null as string;
             // foreach (var column in tableStructure.Columns)
@@ -343,7 +348,7 @@ namespace Apewer.Source
             try
             {
                 query = database.Query(sql);
-                if (query == null) return new Result<List<string>>("查询实例无效。");
+                if (query == null) return new Result<string[]>("查询实例无效。");
 
                 var list = new List<string>(query.Rows);
                 for (var r = 0; r < query.Rows; r++)
@@ -354,12 +359,13 @@ namespace Apewer.Source
                 }
                 query.Dispose();
                 list.Capacity = list.Count;
-                return new Result<List<string>>(list);
+                var array = list.ToArray();
+                return new Result<string[]>(array);
             }
             catch (Exception ex)
             {
                 RuntimeUtility.Dispose(query);
-                return new Result<List<string>>(ex);
+                return new Result<string[]>(ex);
             }
         }
 
@@ -367,7 +373,7 @@ namespace Apewer.Source
         /// <typeparam name="T">记录模型。</typeparam>
         /// <param name="database">数据库对象。</param>
         /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名。</param>
-        public static Result<List<string>> Keys<T>(IDatabaseQuery database, Func<string, string> sqlGetter) where T : IRecord
+        public static Result<string[]> Keys<T>(IDbClientAdo database, Func<string, string> sqlGetter) where T : IRecord
         {
             return Keys(database, typeof(T), sqlGetter);
         }

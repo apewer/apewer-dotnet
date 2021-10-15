@@ -24,59 +24,34 @@ namespace Apewer.Source
 
 #if NETFRAMEWORK
 
-    public partial class Access : IDatabaseBase, IDatabaseQuery, IDatabaseExecute, IDisposable
+    public partial class Access : IDbClientBase, IDbClientAdo, IDisposable
     {
 
-        /// <summary>创建 Access 类的新实例。</summary>
-        public static Access Jet4() => new Access(AccessHelper.JetOleDB4);
+        #region 连接
 
-        /// <summary>创建 Access 类的新实例。</summary>
-        public static Access Ace12() => new Access(AccessHelper.AceOleDB12);
-
-        #region 属性、构造函数和 Dispose。
-
-        private OleDbConnection _connection = null;
-
-        internal string Provider { get; set; }
-
-        /// <summary>构造函数。</summary>
-        internal Access(string provider)
-        {
-            Provider = provider;
-            Timeout = new Timeout();
-        }
-
-        /// <summary>释放资源。</summary>
-        public void Dispose() => Close();
-
-        #endregion
-
-        #region 日志。
+        string _connstr = null;
+        OleDbConnection _connection = null;
+        Timeout _timeout = null;
 
         /// <summary>获取或设置日志记录。</summary>
         public Logger Logger { get; set; }
 
-        private void LogError(string action, Exception ex, string addtion)
+        /// <summary>获取或设置超时。</summary>
+        public Timeout Timeout { get => _timeout; }
+
+        /// <summary>构造函数。</summary>
+        public Access(string connectrionString, Timeout timeout)
         {
-            var logger = Logger;
-            if (logger != null) logger.Error(this, "Access", action, ex.GetType().FullName, ex.Message, addtion);
+            _connstr = connectrionString;
+            _timeout = timeout ?? Timeout.Default;
         }
 
         #endregion
 
-        #region 连接。
+        #region 连接
 
-        /// <summary>获取或设置数据库文件的路径。</summary>
-        public string Path { get; set; }
-
-        /// <summary>Microsoft Access System Database。</summary>
-        public string Josd { get; set; }
-
-        /// <summary>获取或设置用于连接数据库的密码。</summary>
-        public string Pass { get; set; }
-
-        /// <summary>获取或设置超时。</summary>
-        public Timeout Timeout { get; set; }
+        /// <summary>获取当前的 OldDbConnection 对象。</summary>
+        public IDbConnection Connection { get => _connection; }
 
         /// <summary>数据库是否已经连接。</summary>
         public bool Online
@@ -95,11 +70,10 @@ namespace Apewer.Source
         /// <returns>是否已连接。</returns>
         public bool Connect()
         {
-            var cs = GenerateConnectionString();
             if (_connection == null)
             {
                 _connection = new OleDbConnection();
-                _connection.ConnectionString = cs;
+                _connection.ConnectionString = _connstr;
             }
             else
             {
@@ -110,9 +84,9 @@ namespace Apewer.Source
                 _connection.Open();
                 if (_connection.State == ConnectionState.Open) return true;
             }
-            catch (Exception argException)
+            catch (Exception ex)
             {
-                LogError("Connect", argException, cs);
+                Logger.Error(nameof(Access), "Connect", ex, _connstr);
                 Close();
             }
             return false;
@@ -123,35 +97,91 @@ namespace Apewer.Source
         {
             if (_connection != null)
             {
+                if (_transaction != null)
+                {
+                    if (_autocommit) Commit();
+                    else Rollback();
+                }
                 _connection.Close();
                 _connection.Dispose();
                 _connection = null;
             }
         }
 
-        /// <summary>获取或设置连接字符串。</summary>
-        private string GenerateConnectionString()
+        /// <summary>释放资源。</summary>
+        public void Dispose() => Close();
+
+        #endregion
+
+        #region Transaction
+
+        private IDbTransaction _transaction = null;
+        private bool _autocommit = false;
+
+        /// <summary>启动事务。</summary>
+        public string Begin(bool commit = true) => Begin(commit, null);
+
+        /// <summary>启动事务。</summary>
+        public string Begin(bool commit, Class<IsolationLevel> isolation)
         {
-            if (!File.Exists(Path)) return null;
+            if (!Connect()) return "未连接。";
+            if (_transaction != null) return "存在已启动的事务，无法再次启动。";
+            try
+            {
+                _transaction = isolation ? _connection.BeginTransaction(isolation.Value) : _connection.BeginTransaction();
+                _autocommit = commit;
+                return null;
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(nameof(Access), "Begin", ex.Message());
+                return ex.Message();
+            }
+        }
 
-            var sb = new StringBuilder();
+        /// <summary>提交事务。</summary>
+        public string Commit()
+        {
+            if (_transaction == null) return "事务不存在。";
+            try
+            {
+                _transaction.Commit();
+                RuntimeUtility.Dispose(_transaction);
+                _transaction = null;
+                return null;
+            }
+            catch (Exception ex)
+            {
+                RuntimeUtility.Dispose(_transaction);
+                _transaction = null;
+                Logger.Error(nameof(Access), "Commit", ex.Message());
+                return ex.Message();
+            }
+        }
 
-            sb.Append("provider=", Provider, "; ");
-
-            if (!string.IsNullOrEmpty(Path)) sb.Append("data source=", Path, "; ");
-
-            if (string.IsNullOrEmpty(Pass)) sb.Append("persist security info=false; ");
-            else sb.Append("jet oledb:database password=\"", Pass, "\"; ");
-
-            // Microsoft Access Workgroup Information
-            if (!string.IsNullOrEmpty(Josd)) sb.Append("jet oledb:system database=", Josd, "; ");
-
-            return sb.ToString();
+        /// <summary>从挂起状态回滚事务。</summary>
+        public string Rollback()
+        {
+            if (_transaction == null) return "事务不存在。";
+            try
+            {
+                _transaction.Rollback();
+                RuntimeUtility.Dispose(_transaction);
+                _transaction = null;
+                return null;
+            }
+            catch (Exception ex)
+            {
+                RuntimeUtility.Dispose(_transaction);
+                _transaction = null;
+                Logger.Error(nameof(Access), "Rollback", ex.Message);
+                return ex.Message();
+            }
         }
 
         #endregion
 
-        #region 查询和执行。
+        #region 查询和执行
 
         /// <summary>使用 SQL 语句进行查询。</summary>
         public IQuery Query(string sql) => Query(sql, null);
@@ -161,43 +191,40 @@ namespace Apewer.Source
         {
             if (sql.IsBlank()) return Example.InvalidQueryStatement;
 
-            const string table = "queryresult";
-
             var connected = Connect();
             if (!connected) return Example.InvalidQueryConnection;
 
-            var query = new Query();
             try
             {
-                var command = new OleDbCommand();
-                command.Connection = _connection;
-                command.CommandTimeout = Timeout.Query;
-                command.CommandText = sql;
-                if (parameters != null)
+                using (var command = new OleDbCommand())
                 {
-                    foreach (var p in parameters)
+                    command.Connection = _connection;
+                    command.CommandTimeout = Timeout.Query;
+                    command.CommandText = sql;
+                    if (parameters != null)
                     {
-                        if (p != null) command.Parameters.Add(p);
+                        foreach (var p in parameters)
+                        {
+                            if (p != null) command.Parameters.Add(p);
+                        }
+                    }
+                    using (var ds = new DataSet())
+                    {
+                        using (var da = new OleDbDataAdapter(sql, _connection))
+                        {
+                            const string name = "result";
+                            da.Fill(ds, name);
+                            var table = ds.Tables[name];
+                            return new Query(table);
+                        }
                     }
                 }
-                using (var ds = new DataSet())
-                {
-                    using (var da = new OleDbDataAdapter(sql, _connection))
-                    {
-                        da.Fill(ds, table);
-                        query.Table = ds.Tables[table];
-                    }
-                }
-                command.Dispose();
-                query.Success = true;
             }
             catch (Exception exception)
             {
-                LogError("Query", exception, sql);
-                query.Success = false;
-                query.Exception = exception;
+                Logger.Error(nameof(Access), "Query", exception, sql);
+                return new Query(exception);
             }
-            return query;
         }
 
         /// <summary>执行 SQL 语句。</summary>
@@ -211,40 +238,35 @@ namespace Apewer.Source
             var connected = Connect();
             if (!connected) return Example.InvalidExecuteConnection;
 
-            var execute = new Execute();
-            using (var transaction = _connection.BeginTransaction())
+            var inTransaction = _transaction != null;
+            if (!inTransaction) Begin();
+            try
             {
-                try
+                using (var command = new OleDbCommand())
                 {
-                    using (var command = new OleDbCommand())
+                    command.Connection = _connection;
+                    command.Transaction = (OleDbTransaction)_transaction;
+                    command.CommandTimeout = Timeout.Execute;
+                    command.CommandText = sql;
+                    if (parameters != null)
                     {
-                        command.Connection = _connection;
-                        command.Transaction = transaction;
-                        command.CommandTimeout = Timeout.Execute;
-                        command.CommandText = sql;
-                        if (parameters != null)
+                        foreach (var parameter in parameters)
                         {
-                            foreach (var parameter in parameters)
-                            {
-                                if (parameter == null) continue;
-                                command.Parameters.Add(parameter);
-                            }
+                            if (parameter == null) continue;
+                            command.Parameters.Add(parameter);
                         }
-                        execute.Rows += command.ExecuteNonQuery();
-                        transaction.Commit();
                     }
-                    execute.Success = true;
-                }
-                catch (Exception exception)
-                {
-                    LogError("Execute", exception, sql);
-                    try { transaction.Rollback(); } catch { }
-                    execute.Success = false;
-                    execute.Exception = exception;
+                    var rows = command.ExecuteNonQuery();
+                    if (!inTransaction) Commit(); // todo 此处应该检查事务提交产生的错误。
+                    return new Execute(true, rows);
                 }
             }
-
-            return execute;
+            catch (Exception exception)
+            {
+                Logger.Error(nameof(Access), "Execute", exception, sql);
+                if (!inTransaction) Rollback();
+                return new Execute(exception);
+            }
         }
 
         #endregion
@@ -280,20 +302,41 @@ namespace Apewer.Source
 
         #endregion
 
+        #region protected
+
+        /// <summary>获取或设置连接字符串。</summary>
+        internal protected static string GenerateCS(string provider, string path, string pass, string jo)
+        {
+            if (!File.Exists(path)) return null;
+
+            var sb = new StringBuilder();
+
+            sb.Append("provider=", provider, "; ");
+
+            if (!string.IsNullOrEmpty(path)) sb.Append("data source=", path, "; ");
+
+            if (string.IsNullOrEmpty(pass)) sb.Append("persist security info=false; ");
+            else sb.Append("jet oledb:database password=\"", pass, "\"; ");
+
+            // Microsoft Access Workgroup Information
+            if (!string.IsNullOrEmpty(jo)) sb.Append("jet oledb:system database=", jo, "; ");
+
+            return sb.ToString();
+        }
+
+        #endregion
+
     }
 
     /// <summary>使用 Microsoft.Jet.OLEDB.4.0 访问 Access 97 - 2003 数据库文件。</summary>
     public class AccessJet4 : Access
     {
 
-        /// <summary>创建 Access 类的新实例。</summary>
-        public AccessJet4() : base(AccessHelper.JetOleDB4) { }
+        const string JetOleDB4 = "microsoft.jet.oledb.4.0";
 
         /// <summary>创建 Access 类的新实例。</summary>
-        public AccessJet4(string path) : base(AccessHelper.JetOleDB4)
-        {
-            Path = path;
-        }
+        public AccessJet4(string path, string pass = null, string jo = null, Timeout timeout = null)
+            : base(GenerateCS(JetOleDB4, path, pass, jo), timeout) { }
 
     }
 
@@ -301,14 +344,11 @@ namespace Apewer.Source
     public class AccessAce12 : Access
     {
 
-        /// <summary>创建 Access 类的新实例。</summary>
-        public AccessAce12() : base(AccessHelper.AceOleDB12) { }
+        const string AceOleDB12 = "microsoft.ace.oledb.12.0";
 
         /// <summary>创建 Access 类的新实例。</summary>
-        public AccessAce12(string path) : base(AccessHelper.AceOleDB12)
-        {
-            Path = path;
-        }
+        public AccessAce12(string path, string pass = null, string jo = null, Timeout timeout = null)
+            : base(GenerateCS(AceOleDB12, path, pass, jo), timeout) { }
 
     }
 

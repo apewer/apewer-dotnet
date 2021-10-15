@@ -351,7 +351,7 @@ namespace Apewer
             // 忽略 System.Object。
             var quantum = typeof(object);
             if (@base.Equals(quantum)) return true;
-            if (child.Equals(quantum)) return true;
+            if (child.Equals(quantum)) return false;
 
             // 循环判断基类。
             var current = child;
@@ -368,12 +368,12 @@ namespace Apewer
         }
 
         /// <summary></summary>
-        public static Type[] GetTypes(Assembly assembly, bool onlyExperted = false)
+        public static Type[] GetTypes(Assembly assembly, bool onlyExported = false)
         {
             if (assembly == null) return null;
             try
             {
-                return onlyExperted ? assembly.GetExportedTypes() : assembly.GetTypes();
+                return onlyExported ? assembly.GetExportedTypes() : assembly.GetTypes();
             }
             catch { }
             return new Type[0];
@@ -419,6 +419,22 @@ namespace Apewer
             var type = value.GetType();
             if (type.IsValueType) return value.Equals(Activator.CreateInstance(type));
             return false;
+        }
+
+        /// <summary>在程序集中枚举派生类型，可自定义检查器。</summary>
+        public static Type[] DerivedTypes(Type baseType, Assembly assembly, Func<Type, bool> checker)
+        {
+            if (baseType == null) return new Type[0];
+            if (assembly == null) return new Type[0];
+            var types = GetTypes(assembly);
+            var list = new List<Type>(types.Length);
+            foreach (var type in types)
+            {
+                if (!IsInherits(type, baseType)) continue;
+                if (checker != null && !checker(type)) continue;
+                list.Add(type);
+            }
+            return list.ToArray();
         }
 
         #endregion
@@ -759,6 +775,29 @@ namespace Apewer
             action.Invoke();
             stopwatch.Stop();
             return stopwatch.ElapsedMilliseconds;
+        }
+
+        #endregion
+
+        #region Exception
+
+        internal static string Message(Exception ex)
+        {
+            if (ex == null) return null;
+            try
+            {
+                var message = ex.Message;
+                if (!string.IsNullOrEmpty(message)) return message;
+
+                var typeName = ex.GetType().FullName;
+                message = $"异常 <{typeName}> 包含空消息。";
+                return message;
+            }
+            catch
+            {
+                var typeName = ex.GetType().FullName;
+                return $"获取 <{typeName}> 的消息时再次发生了异常。";
+            }
         }
 
         #endregion

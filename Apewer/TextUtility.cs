@@ -513,17 +513,20 @@ namespace Apewer
         public static double Similarity(string arg1, string arg2) => Levenshtein.Compute(arg1, arg2).Rate;
 
         /// <summary>生成新的 GUID，默认为小写，且不包含连字符，长度为 32 位。</summary>
-        public static string NewGuid(bool hyphenation = false, bool lower = true)
+        public static string Guid(bool hyphenation = false, bool lower = true)
         {
-            var guid = Guid.NewGuid();
+            var guid = System.Guid.NewGuid();
             if (!hyphenation && lower) return guid.ToString("n");
 
-            var text = Guid.NewGuid().ToString();
+            var text = System.Guid.NewGuid().ToString();
             if (lower) text = text.ToLower();
             else text = text.ToUpper();
             if (!hyphenation) text = text.Replace("-", "");
             return text;
         }
+
+        /// <summary>生成新主键。</summary>
+        public static string Key() => System.Guid.NewGuid().ToString().ToLower().Replace("-", "");
 
         /// <summary>生成随机字符串，出现的字符由字符池指定，默认池包含数字和字母。</summary>
         /// <param name="length">随机字符串的长度。</param>

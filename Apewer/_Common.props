@@ -5,15 +5,16 @@
 	<!-- 生成 -->
 	<PropertyGroup>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<!-- <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath> -->
 		<DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
 		<LangVersion>latest</LangVersion>
-		<!--<NoWarn>CS0108,CS0162,CS0414,CS0612,CS0618,CS0649,CS1589,CS1570,CS1572,CS1573,CS3019,CS3021</NoWarn>-->
+		<!-- <NoWarn>CS0108,CS0162,CS0414,CS0612,CS0618,CS0649,CS1589,CS1570,CS1572,CS1573,CS3019,CS3021</NoWarn> -->
 	</PropertyGroup>
 
 	<!-- 程序集信息 -->
 	<PropertyGroup>
 		<Product>Apewer Libraries</Product>
-		<Version>6.4.0</Version>
+		<Version>6.4.1</Version>
 	</PropertyGroup>
 
 	<!-- NuGet -->

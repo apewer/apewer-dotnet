@@ -1,74 +1,60 @@
 ﻿#if MYSQL_6_9 || MYSQL_6_10
 
-/* 2021.09.23 */
+/* 2021.10.14 */
 
 using Externals.MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Net;
 using System.Text;
+using System.Transactions;
 
 namespace Apewer.Source
 {
 
     /// <summary></summary>
-    public class MySql : IDatabase
+    public class MySql : IDbClient
     {
 
-        #region fields & properties
+        #region 基础
 
-        private const string EmptyString = TextUtility.Empty;
+        private Timeout _timeout = null;
+        private string _connectionstring = null;
 
-        private MySqlConnection _connection = null;
-        private Timeout _timeout = new Timeout();
-        private string _address = EmptyString;
-        private string _store = EmptyString;
-        private string _user = "root";
-        private string _pass = EmptyString;
+        /// <summary>获取或设置日志记录。</summary>
+        public Logger Logger { get; set; }
 
-        /// <summary></summary>
-        public string Address { get { return _address; } set { _address = TextUtility.AntiInject(value); } }
+        /// <summary>超时设定。</summary>
+        public Timeout Timeout { get => _timeout; }
 
-        /// <summary></summary>
-        public string Store { get { return _store; } set { _store = TextUtility.AntiInject(value); } }
-
-        /// <summary></summary>
-        public string User { get { return _user; } set { _user = TextUtility.AntiInject(value); } }
-
-        /// <summary></summary>
-        public string Pass { get { return _pass; } set { _pass = TextUtility.AntiInject(value); } }
-
-        /// <summary></summary>
-        public Timeout Timeout { get { return _timeout; } set { _timeout = value; } }
-
-        /// <summary></summary>
-        public bool Online
+        /// <summary>创建实例。</summary>
+        public MySql(string connnectionString, Timeout timeout = default)
         {
-            get
-            {
-                if (_connection == null) return false;
-                return _connection.State == ConnectionState.Open;
-            }
+            _connectionstring = connnectionString;
+            _timeout = timeout ?? Timeout.Default;
         }
 
-        /// <summary></summary>
-        public MySql() { }
+        /// <summary>获取当前的 MySqlConnection 对象。</summary>
+        public IDbConnection Connection { get => _connection; }
 
-        /// <summary></summary>
-        public MySql(string address, string store, string user, string pass = null)
+        /// <summary>构建连接字符串以创建实例。</summary>
+        public MySql(string address, string store, string user, string pass, Timeout timeout = null)
         {
-            Address = address;
-            Store = store;
-            User = user;
-            Pass = pass;
+            _timeout = timeout ?? Timeout.Default;
+
+            var a = TextUtility.AntiInject(address);
+            var s = TextUtility.AntiInject(store);
+            var u = TextUtility.AntiInject(user);
+            var p = TextUtility.AntiInject(pass);
+            var cs = $"server={a}; database={s}; uid={u}; pwd={p}; ";
+            _connectionstring = cs;
+            _storename = new Class<string>(s);
         }
 
         #endregion
 
         #region 日志。
-
-        /// <summary>获取或设置日志记录。</summary>
-        public Logger Logger { get; set; }
 
         private void LogError(string action, Exception ex, string addtion)
         {
@@ -78,12 +64,15 @@ namespace Apewer.Source
 
         #endregion
 
-        #region methods
+        #region Connection
 
-        private string CombineString()
-        {
-            return TextUtility.Merge("server=", _address, "; database=", _store, "; uid=", _user, "; pwd=", _pass, ";");
-        }
+        private MySqlConnection _connection = null;
+
+        /// <summary></summary>
+        public bool Online { get => _connection == null ? false : (_connection.State == ConnectionState.Open); }
+
+        /// <summary>连接字符串。</summary>
+        public string ConnectionString { get => _connectionstring; }
 
         /// <summary></summary>
         public bool Connect()
@@ -91,7 +80,7 @@ namespace Apewer.Source
             if (_connection == null)
             {
                 _connection = new MySqlConnection();
-                _connection.ConnectionString = CombineString();
+                _connection.ConnectionString = _connectionstring;
             }
             else
             {
@@ -120,6 +109,11 @@ namespace Apewer.Source
         {
             if (_connection != null)
             {
+                if (_transaction != null)
+                {
+                    if (_autocommit) Commit();
+                    else Rollback();
+                }
                 _connection.Close();
                 _connection.Dispose();
                 _connection = null;
@@ -129,48 +123,117 @@ namespace Apewer.Source
         /// <summary></summary>
         public void Dispose() { Close(); }
 
+        #endregion
+
+        #region Transaction
+
+        private IDbTransaction _transaction = null;
+        private bool _autocommit = false;
+
+        /// <summary>启动事务。</summary>
+        public string Begin(bool commit = true) => Begin(commit, null);
+
+        /// <summary>启动事务。</summary>
+        public string Begin(bool commit, Class<System.Data.IsolationLevel> isolation)
+        {
+            if (!Connect()) return "未连接。";
+            if (_transaction != null) return "存在已启动的事务，无法再次启动。";
+            try
+            {
+                _transaction = isolation ? _connection.BeginTransaction(isolation.Value) : _connection.BeginTransaction();
+                _autocommit = commit;
+                return null;
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(nameof(MySql), "Commit", ex.Message());
+                return ex.Message();
+            }
+        }
+
+        /// <summary>提交事务。</summary>
+        public string Commit()
+        {
+            if (_transaction == null) return "事务不存在。";
+            try
+            {
+                _transaction.Commit();
+                RuntimeUtility.Dispose(_transaction);
+                _transaction = null;
+                return null;
+            }
+            catch (Exception ex)
+            {
+                RuntimeUtility.Dispose(_transaction);
+                _transaction = null;
+                Logger.Error(nameof(MySql), "Commit", ex.Message());
+                return ex.Message();
+            }
+        }
+
+        /// <summary>从挂起状态回滚事务。</summary>
+        public string Rollback()
+        {
+            if (_transaction == null) return "事务不存在。";
+            try
+            {
+                _transaction.Rollback();
+                RuntimeUtility.Dispose(_transaction);
+                _transaction = null;
+                return null;
+            }
+            catch (Exception ex)
+            {
+                RuntimeUtility.Dispose(_transaction);
+                _transaction = null;
+                Logger.Error(nameof(MySql), "Rollback", ex.Message());
+                return ex.Message();
+            }
+        }
+
+        #endregion
+
+        #region SQL
+
         /// <summary></summary>
         public IQuery Query(string sql, IEnumerable<IDataParameter> parameters)
         {
             if (sql.IsBlank()) return Example.InvalidQueryStatement;
 
-            const string table = "queryresult";
-
             var connected = Connect();
             if (!connected) return Example.InvalidQueryConnection;
 
-            var query = new Query();
             try
             {
-                var command = new MySqlCommand();
-                command.Connection = _connection;
-                command.CommandTimeout = _timeout.Query;
-                command.CommandText = sql;
-                if (parameters != null)
+                using (var command = new MySqlCommand())
                 {
-                    foreach (var p in parameters)
+                    command.Connection = _connection;
+                    command.CommandTimeout = _timeout.Query;
+                    command.CommandText = sql;
+                    if (parameters != null)
                     {
-                        if (p != null) command.Parameters.Add(p);
+                        foreach (var p in parameters)
+                        {
+                            if (p != null) command.Parameters.Add(p);
+                        }
+                    }
+                    using (var ds = new DataSet())
+                    {
+                        using (var da = new MySqlDataAdapter(sql, _connection))
+                        {
+                            const string name = "result";
+                            da.Fill(ds, name);
+                            var table = ds.Tables[name];
+                            return new Query(table);
+                        }
                     }
                 }
-                using (var ds = new DataSet())
-                {
-                    using (var da = new MySqlDataAdapter(sql, _connection))
-                    {
-                        da.Fill(ds, table);
-                        query.Table = ds.Tables[table];
-                    }
-                }
-                command.Dispose();
-                query.Success = true;
             }
             catch (Exception exception)
             {
-                LogError("Query", exception, sql);
-                query.Success = false;
-                query.Exception = exception;
+                Logger.Error(nameof(MySql), "Query", exception, sql);
+                return new Query(exception);
             }
-            return query;
         }
 
         /// <summary></summary>
@@ -181,37 +244,35 @@ namespace Apewer.Source
             var connected = Connect();
             if (!connected) return Example.InvalidExecuteConnection;
 
-            var transaction = _connection.BeginTransaction();
-            var execute = new Execute();
+            var inTransaction = _transaction != null;
+            if (!inTransaction) Begin();
             try
             {
-                var command = new MySqlCommand();
-                command.Connection = _connection;
-                command.Transaction = transaction;
-                command.CommandTimeout = _timeout.Execute;
-                command.CommandText = sql;
-                if (parameters != null)
+                using (var command = new MySqlCommand())
                 {
-                    foreach (var parameter in parameters)
+                    command.Connection = _connection;
+                    command.Transaction = (MySqlTransaction)_transaction;
+                    command.CommandTimeout = _timeout.Execute;
+                    command.CommandText = sql;
+                    if (parameters != null)
                     {
-                        if (parameter == null) continue;
-                        command.Parameters.Add(parameter);
+                        foreach (var parameter in parameters)
+                        {
+                            if (parameter == null) continue;
+                            command.Parameters.Add(parameter);
+                        }
                     }
+                    var rows = command.ExecuteNonQuery();
+                    if (!inTransaction) Commit(); // todo 此处应该检查事务提交产生的错误。
+                    return new Execute(true, rows);
                 }
-                execute.Rows += command.ExecuteNonQuery();
-                transaction.Commit();
-                command.Dispose();
-                execute.Success = true;
             }
             catch (Exception exception)
             {
-                LogError("Execute", exception, sql);
-                try { transaction.Rollback(); } catch { }
-                execute.Success = false;
-                execute.Exception = exception;
+                Logger.Error(nameof(MySql), "Execute", exception, sql);
+                if (!inTransaction) Rollback();
+                return new Execute(exception);
             }
-            try { transaction.Dispose(); } catch { }
-            return execute;
         }
 
         /// <summary></summary>
@@ -241,29 +302,38 @@ namespace Apewer.Source
 
         #region ORM
 
-        private List<string> FirstColumn(string sql)
+        private Class<string> _storename = null;
+
+        private string StoreName()
+        {
+            if (_storename) return _storename.Value;
+            _storename = new Class<string>(Internals.TextHelper.ParseConnectionString(_connectionstring).GetValue("database"));
+            return _storename.Value ?? "";
+        }
+
+        private string[] FirstColumn(string sql)
         {
             using (var query = Query(sql) as Query) return query.ReadColumn();
         }
 
         /// <summary></summary>
-        public List<string> TableNames()
+        public string[] TableNames()
         {
-            var sql = TextUtility.Merge("select table_name from information_schema.tables where table_schema='", _store, "' and table_type='base table';");
+            var sql = TextUtility.Merge("select table_name from information_schema.tables where table_schema='", StoreName(), "' and table_type='base table';");
             return FirstColumn(sql);
         }
 
         /// <summary></summary>
-        public List<string> ViewNames()
+        public string[] ViewNames()
         {
-            var sql = TextUtility.Merge("select table_name from information_schema.tables where table_schema='", _store, "' and table_type='view';");
+            var sql = TextUtility.Merge("select table_name from information_schema.tables where table_schema='", StoreName(), "' and table_type='view';");
             return FirstColumn(sql);
         }
 
         /// <summary></summary>
-        public List<string> ColumnNames(string table)
+        public string[] ColumnNames(string table)
         {
-            var sql = TextUtility.Merge("select column_name from information_schema.columns where table_schema='", _store, "' and table_name='", TextUtility.AntiInject(table), "';");
+            var sql = TextUtility.Merge("select column_name from information_schema.columns where table_schema='", StoreName(), "' and table_name='", TextUtility.AntiInject(table), "';");
             return FirstColumn(sql);
         }
 
@@ -273,9 +343,9 @@ namespace Apewer.Source
             // 检查现存表。
             var exists = false;
             var tables = TableNames();
-            if (tables.Count > 0)
+            if (tables.Length > 0)
             {
-                var lower = structure.Table.ToLower();
+                var lower = structure.Name.ToLower();
                 foreach (var table in tables)
                 {
                     if (TextUtility.IsBlank(table)) continue;
@@ -289,10 +359,10 @@ namespace Apewer.Source
 
             if (exists)
             {
-                var columns = ColumnNames(structure.Table);
-                if (columns.Count > 0)
+                var columns = ColumnNames(structure.Name);
+                if (columns.Length > 0)
                 {
-                    var lower = new List<string>(columns.Count);
+                    var lower = new List<string>(columns.Length);
                     var added = 0;
                     foreach (var column in columns)
                     {
@@ -301,10 +371,10 @@ namespace Apewer.Source
                         added++;
                     }
                     lower.Capacity = added;
-                    columns = lower;
+                    columns = lower.ToArray();
                 }
                 var sqlsb = new StringBuilder();
-                foreach (var column in structure.Columns.Values)
+                foreach (var column in structure.Columns)
                 {
                     // 检查 Independent 特性。
                     if (structure.Independent && column.Independent) continue;
@@ -317,7 +387,7 @@ namespace Apewer.Source
                     if (type.IsEmpty()) return TextUtility.Merge("类型 ", column.Type.ToString(), " 不受支持。");
 
                     // alter table `_record` add column `_index` bigint;
-                    sqlsb.Append("alter table `", structure.Table, "` add column ", type, "; ");
+                    sqlsb.Append("alter table `", structure.Name, "` add column ", type, "; ");
                 }
                 var sql = sqlsb.ToString();
                 return sql;
@@ -326,14 +396,11 @@ namespace Apewer.Source
             {
                 // create table _record (`_index` bigint, `_key` varchar(255),  `_text` longtext) engine=innodb default charset=utf8mb4
 
-                var columns = new List<string>(structure.Columns.Count);
+                var columns = new List<string>(structure.Columns.Length);
                 var columnsAdded = 0;
                 var primarykey = null as string;
-                foreach (var kvp in structure.Columns)
+                foreach (var column in structure.Columns)
                 {
-                    var property = kvp.Key;
-                    var column = kvp.Value;
-
                     // 检查 Independent 特性。
                     if (structure.Independent && column.Independent) continue;
 
@@ -344,10 +411,10 @@ namespace Apewer.Source
                     columnsAdded++;
 
                     // 主键。
-                    if (property == "Key") primarykey = column.Field;
+                    if (column.Property.Name == "Key") primarykey = column.Field;
                 }
                 columns.Capacity = columnsAdded;
-                var table = structure.Table;
+                var table = structure.Name;
                 var joined = string.Join(", ", columns);
 
                 // 设置主键。
@@ -370,22 +437,21 @@ namespace Apewer.Source
         {
             if (model == null)
             {
-                sql = "";
+                sql = null;
                 return "指定的类型无效。";
             }
 
-            var structure = null as TableStructure;
-            try { structure = TableStructure.ParseModel(model); }
-            catch (Exception exception)
+            var structure = TableStructure.Parse(model);
+            if (structure == null)
             {
-                sql = "";
-                return exception.Message;
+                sql = null;
+                return "无法解析记录模型。";
             }
 
             // 连接数据库。
             if (!Connect())
             {
-                sql = "";
+                sql = null;
                 return "连接数据库失败。";
             }
 
@@ -393,7 +459,7 @@ namespace Apewer.Source
             if (sql.NotEmpty())
             {
                 var execute = Execute(sql);
-                if (!execute.Success) return execute.Error;
+                if (!execute.Success) return execute.Message;
             }
             return null;
         }
@@ -407,62 +473,56 @@ namespace Apewer.Source
         /// <summary></summary>
         public string Initialize(Record model) => (model == null) ? "参数无效。" : Initialize(model.GetType());
 
-        /// <summary>插入记录。成功时候返回空字符串，发生异常时返回异常信息。</summary>
+        /// <summary>插入记录。返回错误信息。</summary>
         public string Insert(IRecord record)
         {
             if (record == null) return "参数无效。";
             record.FixProperties();
 
-            var structure = null as TableStructure;
-            try { structure = TableStructure.ParseModel(record); }
-            catch (Exception exception) { return exception.Message; }
+            var structure = TableStructure.Parse(record.GetType());
+            if (structure == null) return "无法解析记录模型。";
 
-            var parameters = structure.CreateDataParameters(record, CreateDataParameter);
-            var sql = GenerateInsertStatement(structure.Table, parameters);
+            var parameters = structure.CreateParameters(record, CreateDataParameter);
+            var sql = GenerateInsertStatement(structure.Name, parameters);
             var execute = Execute(sql, parameters);
             if (execute.Success) return TextUtility.Empty;
-            return execute.Error;
+            return execute.Message;
         }
 
-        /// <summary>
-        /// <para>更新记录，实体中的 Created 和 Key 属性不被更新。成功时返回空字符串，发生异常时返回异常信息。</para>
-        /// <para>无法更新拥有 Independent 特性的模型。</para>
-        /// </summary>
+        /// <summary>更新记录，实体中的 Key 属性不被更新。返回错误信息。</summary>
+        /// <remarks>无法更新带有 Independent 特性的模型（缺少 Key 属性）。</remarks>
         public string Update(IRecord record)
         {
             if (record == null) return "参数无效。";
             record.FixProperties();
             record.SetUpdated();
 
-            var structure = null as TableStructure;
-            try { structure = TableStructure.ParseModel(record); }
-            catch (Exception exception) { return exception.Message; }
+            var structure = TableStructure.Parse(record.GetType());
+            if (structure == null) return "无法解析记录模型。";
+            if (structure.Independent) return "无法更新带有 Independent 特性的模型。";
 
-            // 检查 Independent 特性。
-            if (structure.Independent) return "无法更新拥有 Independent 特性的模型。";
-
-            var parameters = structure.CreateDataParameters(record, CreateDataParameter, "_created", "_key");
+            var parameters = structure.CreateParameters(record, CreateDataParameter, "_key");
             var sql = GenerateUpdateStatement(structure, record.Key, parameters);
             var execute = Execute(sql, parameters);
             if (execute.Success) return TextUtility.Empty;
-            return execute.Error;
+            return execute.Message;
         }
 
         /// <summary></summary>
-        public Result<List<IRecord>> Query(Type model, string sql) => OrmHelper.Query(this, model, sql);
+        public Result<IRecord[]> Query(Type model, string sql) => OrmHelper.Query(this, model, sql);
 
         /// <summary></summary>
-        public Result<List<T>> Query<T>(string sql) where T : class, IRecord, new() => OrmHelper.Query<T>(this, sql);
+        public Result<T[]> Query<T>(string sql) where T : class, IRecord, new() => OrmHelper.Query<T>(this, sql);
 
         /// <summary>获取所有记录。Flag 为 0 时将忽略 Flag 条件。</summary>
-        public Result<List<IRecord>> Query(Type model, long flag = 0) => OrmHelper.Query(this, model, (tn) =>
+        public Result<IRecord[]> Query(Type model, long flag = 0) => OrmHelper.Query(this, model, (tn) =>
         {
             if (flag == 0) return $"select * from `{tn}`; ";
             return $"select * from `{tn}` where `_flag`={flag}; ";
         });
 
         /// <summary>获取所有记录。Flag 为 0 时将忽略 Flag 条件。</summary>
-        public Result<List<T>> Query<T>(long flag = 0) where T : class, IRecord, new() => OrmHelper.Query<T>(this, (tn) =>
+        public Result<T[]> Query<T>(long flag = 0) where T : class, IRecord, new() => OrmHelper.Query<T>(this, (tn) =>
         {
             if (flag == 0) return $"select * from `{tn}`; ";
             return $"select * from `{tn}` where `_flag`={flag}; ";
@@ -472,22 +532,20 @@ namespace Apewer.Source
         /// <param name="model">填充的记录模型。</param>
         /// <param name="skip">要跳过的记录数，可用最小值为 0。</param>
         /// <param name="count">要获取的记录数，可用最小值为 1。</param>
-        /// <exception cref="ArgumentOutOfRangeException"></exception>
-        public Result<List<IRecord>> Query(Type model, int skip, int count)
+        public Result<IRecord[]> Query(Type model, int skip, int count)
         {
-            if (skip < 0) return new Result<List<IRecord>>(new ArgumentOutOfRangeException(nameof(skip)));
-            if (count < 1) return new Result<List<IRecord>>(new ArgumentOutOfRangeException(nameof(count)));
+            if (skip < 0) return new Result<IRecord[]>("参数 skip 超出了范围。");
+            if (count < 1) return new Result<IRecord[]>("参数 count 超出了范围。");
             return OrmHelper.Query(this, model, (tn) => $"select * from `{tn}` limit {skip}, {count}; ");
         }
 
         /// <summary>获取记录。</summary>
         /// <param name="skip">要跳过的记录数，可用最小值为 0。</param>
         /// <param name="count">要获取的记录数，可用最小值为 1。</param>
-        /// <exception cref="ArgumentOutOfRangeException"></exception>
-        public Result<List<T>> Query<T>(int skip, int count) where T : class, IRecord, new()
+        public Result<T[]> Query<T>(int skip, int count) where T : class, IRecord, new()
         {
-            if (skip < 0) return new Result<List<T>>(new ArgumentOutOfRangeException(nameof(skip)));
-            if (count < 1) return new Result<List<T>>(new ArgumentOutOfRangeException(nameof(count)));
+            if (skip < 0) return new Result<T[]>("参数 skip 超出了范围。");
+            if (count < 1) return new Result<T[]>("参数 count 超出了范围。");
             return OrmHelper.Query<T>(this, (tn) => $"select * from `{tn}` limit {skip}, {count}; ");
         }
 
@@ -506,14 +564,14 @@ namespace Apewer.Source
         });
 
         /// <summary>>获取指定类型的主键，按 Flag 属性筛选。</summary>
-        public Result<List<string>> Keys(Type model, long flag = 0) => OrmHelper.Keys(this, model, (tn) =>
+        public Result<string[]> Keys(Type model, long flag = 0) => OrmHelper.Keys(this, model, (tn) =>
         {
             if (flag == 0) return $"select `_key` from `{tn}`;";
             return $"select `_key` from `{tn}` where `_flag`={flag};";
         });
 
         /// <summary>>获取指定类型的主键，按 Flag 属性筛选。</summary>
-        public Result<List<string>> Keys<T>(long flag = 0) where T : class, IRecord, new() => Keys(typeof(T), flag);
+        public Result<string[]> Keys<T>(long flag = 0) where T : class, IRecord, new() => Keys(typeof(T), flag);
 
         /// <summary>对表添加列，返回错误信息。</summary>
         /// <typeparam name="T">记录类型。</typeparam>
@@ -521,12 +579,14 @@ namespace Apewer.Source
         /// <param name="type">字段类型。</param>
         /// <param name="length">字段长度，仅对 VarChar 和 NVarChar 类型有效。</param>
         /// <returns></returns>
-        public string AddColumn<T>(string column, ColumnType type, int length = 0) where T : Record
+        public string AddColumn<T>(string column, ColumnType type, int length = 0) where T : class, IRecord
         {
             var columnName = SafeColumn(column);
             if (columnName.IsEmpty()) return "列名无效。";
 
-            var tableName = TableStructure.ParseTable(typeof(T)).Name;
+            var ta = TableAttribute.Parse(typeof(T));
+            if (ta == null) return "无法解析记录模型。";
+            var tableName = ta.Name;
 
             var columeType = "";
             switch (type)
@@ -547,9 +607,9 @@ namespace Apewer.Source
                 case ColumnType.NVarChar:
                     columeType = $"varchar({length})";
                     break;
-                case ColumnType.VarChar255:
-                case ColumnType.NVarChar255:
-                    columeType = "varchar(255)";
+                case ColumnType.VarChar191:
+                case ColumnType.NVarChar191:
+                    columeType = "varchar(191)";
                     break;
                 case ColumnType.VarCharMax:
                 case ColumnType.NVarCharMax:
@@ -563,7 +623,7 @@ namespace Apewer.Source
 
             var sql = $"alter table `{tableName}` add {columnName} {columeType}; ";
             var execute = Execute(sql) as Execute;
-            var error = execute.Error;
+            var error = execute.Message;
             return error;
         }
 
@@ -650,10 +710,10 @@ namespace Apewer.Source
                     dbtype = MySqlDbType.DateTime;
                     break;
                 case ColumnType.VarChar:
-                case ColumnType.VarChar255:
+                case ColumnType.VarChar191:
                 case ColumnType.VarCharMax:
                 case ColumnType.NVarChar:
-                case ColumnType.NVarChar255:
+                case ColumnType.NVarChar191:
                 case ColumnType.NVarCharMax:
                     dbtype = MySqlDbType.VarChar;
                     break;
@@ -671,9 +731,9 @@ namespace Apewer.Source
                 case ColumnType.NVarChar:
                     size = NumberUtility.Restrict(size, 0, 65535);
                     break;
-                case ColumnType.VarChar255:
-                case ColumnType.NVarChar255:
-                    size = NumberUtility.Restrict(size, 0, 255);
+                case ColumnType.VarChar191:
+                case ColumnType.NVarChar191:
+                    size = NumberUtility.Restrict(size, 0, 191);
                     break;
                 default:
                     size = 0;
@@ -725,8 +785,8 @@ namespace Apewer.Source
                 case ColumnType.VarChar:
                     type = TextUtility.Merge("varchar(", Math.Max(65535, length).ToString(), ")");
                     break;
-                case ColumnType.VarChar255:
-                    type = TextUtility.Merge("varchar(255)");
+                case ColumnType.VarChar191:
+                    type = TextUtility.Merge("varchar(191)");
                     break;
                 case ColumnType.VarCharMax:
                     type = TextUtility.Merge("varchar(max)");
@@ -737,8 +797,8 @@ namespace Apewer.Source
                 case ColumnType.NVarChar:
                     type = TextUtility.Merge("varchar(", Math.Min(65535, length).ToString(), ")");
                     break;
-                case ColumnType.NVarChar255:
-                    type = TextUtility.Merge("varchar(255)");
+                case ColumnType.NVarChar191:
+                    type = TextUtility.Merge("varchar(191)");
                     break;
                 case ColumnType.NVarCharMax:
                     type = TextUtility.Merge("varchar(65535)");
@@ -844,7 +904,7 @@ namespace Apewer.Source
         {
             var result = TextUtility.Empty;
 
-            var table = TextUtility.AntiInject(structure.Table, 255);
+            var table = TextUtility.AntiInject(structure.Name, 255);
             if (TextUtility.IsEmpty(table)) return result;
 
             var safekey = TextUtility.AntiInject(key, 255);
@@ -885,7 +945,7 @@ namespace Apewer.Source
             if (structure == null) throw new ArgumentNullException("structure");
             if (key == null) throw new ArgumentNullException("key");
 
-            var table = TextUtility.AntiInject(structure.Table, 255);
+            var table = TextUtility.AntiInject(structure.Name, 255);
             if (TextUtility.IsBlank(table)) throw new ArgumentException("表名无效。", "structure");
 
             var safekey = TextUtility.AntiInject(key, 255);

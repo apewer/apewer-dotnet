@@ -9,290 +9,136 @@ using System.Text;
 namespace Apewer.Source
 {
 
-    /// <summary></summary>
+    /// <summary>表结构。</summary>
     [Serializable]
     public sealed class TableStructure
     {
 
-        private string _tablename = Constant.EmptyString;
-        private bool _independent = false;
+        #region Instance
 
-        private Dictionary<string, ColumnAttribute> _columns = new Dictionary<string, ColumnAttribute>();
+        TableAttribute _attribute = null;
+        bool _independent = false;
+        string _name = null;
+        string _description = null;
+        bool _allprops = false;
+        ColumnAttribute _key = null;
+        ColumnAttribute _flag = null;
+        ColumnAttribute[] _columns = null;
+        Type _model = null;
 
-        internal TableStructure() { }
+        private TableStructure() { }
 
         /// <summary>不依赖 Record 公共属性。</summary>
-        public bool Independent
-        {
-            get => _independent;
-            private set => _independent = value;
-        }
+        public bool Independent { get => _independent; }
 
         /// <summary>表名称。</summary>
-        public string Table
-        {
-            get => _tablename;
-            private set => _tablename = value ?? "";
-        }
+        public string Name { get => _name; }
+
+        /// <summary>表的说明信息。</summary>
+        public string Description { get => _description; }
+
+        /// <summary>使用模型的所有属性，自动对属性添加缺少的 Column 特性。</summary>
+        public bool AllProperties { get => _allprops; }
+
+        /// <summary>此结构的特性。</summary>
+        public TableAttribute Attribute { get => _attribute; }
+
+        /// <summary>使用此结构的记录模型。</summary>
+        public Type Model { get => _model; }
+
+        /// <summary>主键。</summary>
+        public ColumnAttribute Key { get => _key; }
 
         /// <summary>列信息。</summary>
-        public Dictionary<string, ColumnAttribute> Columns
-        {
-            get => _columns;
-            private set => _columns = value;
-        }
-
-        #region cache
-
-        private static Dictionary<string, TableStructure> _tsc = new Dictionary<string, TableStructure>();
-
-        private static Dictionary<string, TableAttribute> _tac = new Dictionary<string, TableAttribute>();
+        public ColumnAttribute[] Columns { get => _columns; }
 
         #endregion
 
-        #region static
+        #region TableStructure
 
-        /// <summary></summary>
-        /// <exception cref="System.Exception"></exception>
-        /// <exception cref="System.ArgumentNullException"></exception>
-        public static TableStructure ParseModel(object entity, bool useCache = true)
-        {
-            if (entity == null) throw new ArgumentNullException("参数无效");
-            return ParseModel(entity.GetType(), useCache);
-        }
+        private static Dictionary<string, TableStructure> _tsc = new Dictionary<string, TableStructure>();
 
-        /// <summary></summary>
-        /// <exception cref="System.Exception"></exception>
-        /// <exception cref="System.ArgumentNullException"></exception>
-        public static TableStructure ParseModel<T>(bool useCache = true) where T : IRecord => ParseModel(typeof(T), useCache);
+        /// <summary>解析表结构。</summary>
+        public static TableStructure Parse<T>(bool useCache = true) where T : IRecord => Parse(typeof(T), useCache);
 
-        /// <summary></summary>
-        /// <exception cref="System.Exception"></exception>
-        /// <exception cref="System.ArgumentNullException"></exception>
-        public static TableStructure ParseModel(Type model, bool useCache = true)
+        /// <summary>解析表结构。</summary>
+        public static TableStructure Parse(Type model, bool useCache = true)
         {
             var type = model;
-            if (type == null) throw new ArgumentNullException("参数无效");
+            if (type == null || !type.IsClass || type.IsAbstract) return null;
 
             // 使用缓存。
             var cacheKey = type.FullName;
             if (useCache)
             {
-                var hint = null as TableStructure;
                 lock (_tsc)
                 {
-                    if (_tsc.ContainsKey(cacheKey))
-                    {
-                        hint = _tsc[cacheKey];
-                    }
+                    TableStructure cached;
+                    if (_tsc.TryGetValue(cacheKey, out cached)) return cached;
                 }
-                if (hint != null) return hint;
             }
 
-            // 检查基类。
-            // if (type.BaseType.FullName.Equals(typeof(DatabaseRecord).FullName) == false) return "基类不受支持。";
+            // 获取 Table Attribute。
+            var ta = TableAttribute.Parse(type);
 
-            // 检查 Attribute。
-            var ta = ParseTable(type);
-
-            // 获取所有属性。
+            // 遍历所有属性。
             var properties = type.GetProperties();
-            if (properties.LongLength < 1L) throw new Exception(TextUtility.Merge("类 ", type.FullName, " 不包含属性。"));
-
-            // Record 根类属性名。
-            var roots = GetRootProperties();
-
-            // 检查字段定义。键：属性名称。
-            var columns = new Dictionary<string, ColumnAttribute>();
-            foreach (var property in properties)
+            var key = null as ColumnAttribute;
+            var flag = null as ColumnAttribute;
+            var columns = new ColumnAttribute[properties.Length];
+            var columnsCount = 0;
+            if (properties.Length > 0)
             {
-                var ca = ParseColumn(type, property, ta);
-                if (ca == null) continue;
-
-                // 检查冗余。
-                foreach (var column in columns)
+                var addedFields = new List<string>(properties.Length);
+                foreach (var property in properties)
                 {
-                    if (column.Value.Field == ca.Field)
-                    {
-                        throw new Exception(TextUtility.Merge("类 ", type.FullName, " 中，属性 ", property.Name, " 的列名称存在冗余。"));
-                    }
+                    // 解析 ColumnAttribute，抛弃无效。
+                    var ca = ColumnAttribute.Parse(type, property, ta);
+                    if (ca == null) continue;
+
+                    // 检查 field 重复，只保留第一个。
+                    var field = ca.Field;
+                    if (addedFields.Contains(field)) continue;
+                    addedFields.Add(field);
+
+                    if (property.Name == "Key") key = ca;
+                    if (property.Name == "Flag") flag = ca;
+                    columns[columnsCount] = ca;
+                    columnsCount += 1;
                 }
-
-                // 检查基类。
-                if (roots.Contains(ca.Property.Name)) ca.Independent = true;
-
-                columns.Add(property.Name, ca);
             }
-            // if (columns.Count < 1) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 不包含可用的列。"));
+            if (columnsCount > 0 && columnsCount != columns.Length) columns = columns.Slice(0, columnsCount);
 
-            // 排序。
-            columns = SortColumns(columns);
+            // 排序，将 Key 和 Flag 排在最前。
+            columns = ColumnAttribute.Sort(columns);
 
             // 返回结果。
             var ts = new TableStructure();
-            ts.Table = ta.Name;
-            ts.Independent = ta.Independent;
-            ts.Columns = columns;
+            ts._attribute = ta;
+            ts._key = key;
+            ts._flag = flag;
+            ts._name = ta.Name;
+            ts._description = ta.Description;
+            ts._allprops = ta.AllProperties;
+            ts._independent = ta.Independent;
+            ts._columns = columns;
+            ts._model = model;
 
             // 加入缓存。
             if (useCache)
             {
                 lock (_tsc)
                 {
-                    if (!_tsc.ContainsKey(cacheKey))
-                    {
-                        _tsc.Add(cacheKey, ts);
-                    }
+                    if (!_tsc.ContainsKey(cacheKey)) _tsc.Add(cacheKey, ts);
                 }
             }
 
             return ts;
         }
 
-        /// <summary></summary>
-        /// <exception cref="Exception"></exception>"
-        public static TableAttribute ParseTable<T>(bool useCache = true) where T : IRecord => ParseTable(typeof(T), useCache);
+        #endregion
 
-        /// <summary></summary>
-        /// <exception cref="Exception"></exception>"
-        public static TableAttribute ParseTable(Type type, bool useCache = true)
-        {
-            // 使用缓存。
-            var cacheKey = type.FullName;
-            if (useCache)
-            {
-                var hint = null as TableAttribute;
-                lock (_tac)
-                {
-                    if (_tac.ContainsKey(cacheKey))
-                    {
-                        hint = _tac[cacheKey];
-                    }
-                }
-                if (hint != null) return hint;
-            }
-
-            var tas = type.GetCustomAttributes(typeof(TableAttribute), false);
-            if (tas.LongLength < 1L) throw new Exception(TextUtility.Merge("类 ", type.FullName, " 不包含 ", typeof(TableAttribute).FullName, "。"));
-            if (tas.LongLength > 1L) throw new Exception(TextUtility.Merge("类 ", type.FullName, " 包含多个 ", typeof(TableAttribute).FullName, "。"));
-
-            var ta = (TableAttribute)tas[0];
-            if (TextUtility.IsBlank(ta.Name))
-            {
-                ta = new TableAttribute("_" + type.Name);
-                if (TextUtility.IsBlank(ta.Name)) throw new Exception(TextUtility.Merge("类 ", type.FullName, " 的表名称无效。"));
-            }
-
-            ta.Independent = RuntimeUtility.Contains<IndependentAttribute>(type, true);
-
-            // 加入缓存。
-            if (useCache)
-            {
-                lock (_tac)
-                {
-                    if (!_tac.ContainsKey(cacheKey))
-                    {
-                        _tac.Add(cacheKey, ta);
-                    }
-                }
-            }
-
-            return ta;
-        }
-
-        /// <summary></summary>
-        /// <exception cref="Exception">Exception</exception>"
-        static ColumnAttribute ParseColumn(Type type, PropertyInfo property, TableAttribute ta)
-        {
-            // 检查 ColumnAttribute。
-            ColumnAttribute ca;
-            {
-                var cas = property.GetCustomAttributes(typeof(ColumnAttribute), false);
-                if (cas.LongLength < 1L)
-                {
-                    if (!ta.AllProperties) return null;
-                    ca = new ColumnAttribute();
-                }
-                else ca = (ColumnAttribute)cas[0];
-            }
-
-            // 检查属性方法。
-            var getter = property.GetGetMethod(false);
-            var setter = property.GetSetMethod(false);
-            if (getter == null || getter.IsStatic) return null;
-            if (setter == null || setter.IsStatic) return null;
-            // getter 或 setter 存在异常时忽略此属性，而不是抛出异常。
-            // if (getter == null) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 中，属性 ", property.Name, " 不支持获取。"));
-            // if (setter == null) throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 中，属性 ", property.Name, " 不支持设置。"));
-
-            // 检查列名称。
-            if (TextUtility.IsBlank(ca.Field))
-            {
-                ca = new ColumnAttribute("_" + property.Name, ca.Type, ca.Length, true);
-                if (TextUtility.IsBlank(ca.Field)) throw new Exception(TextUtility.Merge("类 ", type.FullName, "中，属性 ", property.Name, " 的列名称无效。"));
-            }
-
-            // 类型兼容。
-            var pt = property.PropertyType;
-            if (pt.Equals(typeof(byte[]).FullName)) ca.Type = ColumnType.Bytes;
-            else if (pt.Equals(typeof(Byte))) ca.Type = ColumnType.Integer;
-            else if (pt.Equals(typeof(SByte))) ca.Type = ColumnType.Integer;
-            else if (pt.Equals(typeof(Int16))) ca.Type = ColumnType.Integer;
-            else if (pt.Equals(typeof(UInt16))) ca.Type = ColumnType.Integer;
-            else if (pt.Equals(typeof(Int32))) ca.Type = ColumnType.Integer;
-            else if (pt.Equals(typeof(UInt32))) ca.Type = ColumnType.Integer;
-            else if (pt.Equals(typeof(Int64))) ca.Type = ColumnType.Integer;
-            else if (pt.Equals(typeof(Single))) ca.Type = ColumnType.Float;
-            else if (pt.Equals(typeof(Double))) ca.Type = ColumnType.Float;
-            else if (pt.Equals(typeof(Decimal))) ca.Type = ColumnType.Float;
-            else if (pt.Equals(typeof(DateTime))) ca.Type = ColumnType.DateTime;
-            else if (pt.Equals(typeof(String)))
-            {
-                switch (ca.Type)
-                {
-                    case ColumnType.Bytes:
-                    case ColumnType.Integer:
-                    case ColumnType.Float:
-                    case ColumnType.DateTime:
-                        //throw new Exception(TextGenerator.Merge("类 ", type.FullName, " 中，属性 ", property.Name, " 的类型不受支持。"));
-                        ca.Type = ColumnType.NText;
-                        break;
-                }
-            }
-            else
-            {
-                ca.Type = ColumnType.NText;
-            }
-
-            ca.Property = property;
-
-            return ca;
-        }
-
-        /// <summary>排序。</summary>
-        static Dictionary<string, ColumnAttribute> SortColumns(Dictionary<string, ColumnAttribute> columns)
-        {
-            // if (type.BaseType.FullName.Equals(typeof(Record).FullName)) // 仅当使用基类时排序。
-
-            var sorted = new Dictionary<string, ColumnAttribute>();
-
-            if (columns.ContainsKey("Key")) sorted.Add("Key", columns["Key"]);
-            if (columns.ContainsKey("Flag")) sorted.Add("Flag", columns["Flag"]);
-            if (columns.ContainsKey("Created")) sorted.Add("Created", columns["Created"]);
-            if (columns.ContainsKey("Updated")) sorted.Add("Updated", columns["Updated"]);
-
-            foreach (var property in columns.Keys)
-            {
-                if (property == "Key") continue;
-                if (property == "Flag") continue;
-                if (property == "Created") continue;
-                if (property == "Updated") continue;
-
-                sorted.Add(property, columns[property]);
-            }
-
-            return sorted;
-        }
+        #region TableAttribute
 
         /// <summary>限定表名称/列名称。</summary>
         /// <param name="name">名称。</param>
@@ -315,110 +161,84 @@ namespace Apewer.Source
             return lower;
         }
 
-        static IDataParameter GenerateDataParameter(IRecord entity, ColumnAttribute attribute, CreateDataParameterCallback callback)
+        static IDataParameter CreateParameter(IRecord record, ColumnAttribute ca, Func<Parameter, IDataParameter> callback)
         {
-            var property = attribute.Property;
+            var property = ca.Property;
             if (property == null) return null;
 
             var getter = property.GetGetMethod();
             if (getter == null) return null;
 
-            var parameter = null as IDataParameter;
-            var value = getter.Invoke(entity, null);
+            var value = getter.Invoke(record, null);
 
-            // 
-            if (attribute.Type == ColumnType.Bytes || attribute.Type == ColumnType.Integer || attribute.Type == ColumnType.Float)
+            if (ca.Type == ColumnType.Bytes || ca.Type == ColumnType.Integer || ca.Type == ColumnType.Float)
             {
-                var temp = value;
-                if (property.PropertyType.FullName == typeof(Decimal).FullName)
-                {
-                    temp = NumberUtility.Double(temp.ToString());
-                }
-                parameter = callback(new Parameter(attribute.Field, temp, attribute.Type, attribute.Length));
+                return callback(new Parameter(ca.Field, value, ca.Type, ca.Length));
             }
-            else if (attribute.Type == ColumnType.DateTime)
+
+            if (ca.Type == ColumnType.DateTime)
             {
-                parameter = callback(new Parameter(attribute.Field, value, attribute.Type, 0));
+                return callback(new Parameter(ca.Field, value, ca.Type, 0));
             }
-            else if (property.PropertyType.Equals(typeof(String)))
+
+            if (property.PropertyType.Equals(typeof(String)))
             {
                 var text = value as string;
                 if (text == null) text = "";
-                if (attribute.Length > 0)
+                if (ca.Length > 0)
                 {
-                    switch (attribute.Type)
+                    switch (ca.Type)
                     {
                         case ColumnType.VarChar:
                         case ColumnType.NVarChar:
-                            text = TextUtility.Left(text, attribute.Length);
+                            text = TextUtility.Left(text, ca.Length);
                             break;
-                        case ColumnType.VarChar255:
-                        case ColumnType.NVarChar255:
-                            text = TextUtility.Left(text, 255);
+                        case ColumnType.VarChar191:
+                        case ColumnType.NVarChar191:
+                            text = TextUtility.Left(text, 191);
                             break;
                     }
                 }
-                parameter = callback(new Parameter(attribute.Field, text, attribute.Type, attribute.Length));
+                return callback(new Parameter(ca.Field, text, ca.Type, ca.Length));
             }
-            else
-            {
-                var text = (value == null) ? TextUtility.Empty : value.ToString();
-                parameter = callback(new Parameter(attribute.Field, text, attribute.Type, attribute.Length));
-            }
-            return parameter;
+
+            var defaultText = (value == null) ? TextUtility.Empty : value.ToString();
+            return callback(new Parameter(ca.Field, defaultText, ca.Type, ca.Length));
         }
 
-        /// <summary>生成 IDataParameter 列表，用于 Insert 或 Update。</summary>
-        /// <exception cref="ArgumentNullException"></exception>
-        public List<IDataParameter> CreateDataParameters(IRecord entity, CreateDataParameterCallback callback, params string[] excluded)
+        /// <summary>生成 IDataParameter 列表，用于 Insert 和 Update 方法。</summary>
+        public IDataParameter[] CreateParameters(IRecord record, Func<Parameter, IDataParameter> callback, params string[] excludeds)
         {
-            if (entity == null) throw new ArgumentNullException(nameof(entity));
-            if (callback == null) throw new ArgumentNullException(nameof(excluded));
+            if (record == null || callback == null) return null;
+            record.FixProperties();
 
-            entity.FixProperties();
-
-            var list = new List<IDataParameter>();
-            foreach (var column in Columns)
+            var list = new List<IDataParameter>(_columns.Length);
+            foreach (var ca in Columns)
             {
-                var attribute = column.Value;
-                if (ParseTable(entity.GetType()).Independent && attribute.Independent) continue;
+                if (ca == null) continue;
 
-                var parameter = GenerateDataParameter(entity, attribute, callback);
+                var parameter = CreateParameter(record, ca, callback);
                 if (parameter == null) continue;
 
                 var add = true;
-                foreach (var exclude in excluded)
+                if (excludeds != null)
                 {
                     var lower = parameter.ParameterName.ToLower();
-                    if (lower == exclude.ToLower())
+                    foreach (var excluded in excludeds)
                     {
-                        add = false;
+                        if (string.IsNullOrEmpty(excluded)) continue;
+                        if (lower == excluded.ToLower())
+                        {
+                            add = false;
+                            break;
+                        }
                     }
                 }
+
                 if (add) list.Add(parameter);
             }
 
-            return list;
-        }
-
-        #endregion
-
-        #region
-
-        /// <summary>获取 Record 根类中的属性名称。</summary>
-        static List<string> GetRootProperties()
-        {
-            var list = new List<string>();
-            var type = typeof(Record);
-            var properties = type.GetProperties();
-            foreach (var property in properties)
-            {
-                if (RuntimeUtility.Contains<ColumnAttribute>(property, false))
-                {
-                    list.Add(property.Name);
-                }
-            }
-            return list;
+            return list.ToArray();
         }
 
         #endregion

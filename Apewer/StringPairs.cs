@@ -18,6 +18,12 @@ namespace Apewer
         /// <summary></summary>
         public StringPairs(int capacity) : base(capacity) { }
 
+        /// <summary></summary>
+        public string this[string key]
+        {
+            get { return GetValue(key); }
+        }
+
         /// <summary>添加项。返回错误信息。</summary>
         public string Add(string key, string value)
         {

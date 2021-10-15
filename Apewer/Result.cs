@@ -87,27 +87,15 @@ namespace Apewer
         public Result(int code, string message = null) : base(code, message) { }
 
         /// <summary>创建实例：Value = Default。</summary>
-        public Result(Exception exception, int code = 0) : base(Stringify(exception), code) { }
+        public Result(Exception exception, int code = 0) : base(RuntimeUtility.Message(exception), code) { }
 
         /// <summary>创建实例：Value = Default。</summary>
-        public Result(int code, Exception exception = null) : base(code, Stringify(exception)) { }
+        public Result(int code, Exception exception = null) : base(code, RuntimeUtility.Message(exception)) { }
 
         private void Set(T value)
         {
             _value = value;
             _has = typeof(T).IsValueType ? true : (value != null);
-        }
-
-        private static string Stringify(Exception exception)
-        {
-            if (exception == null) return null;
-            var message = exception.Message;
-            if (string.IsNullOrEmpty(message))
-            {
-                var type = exception.GetType().FullName;
-                message = $"包含了无效消息的 {type}。";
-            }
-            return message;
         }
 
         #region 运算符。

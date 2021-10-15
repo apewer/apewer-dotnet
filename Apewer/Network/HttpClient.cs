@@ -16,7 +16,7 @@ namespace Apewer.Network
     public class HttpClient
     {
 
-        private string _key = TextUtility.NewGuid();
+        private string _key = TextUtility.Guid();
         internal bool _locked = false;
 
         private TextSet _properties = new TextSet(true);

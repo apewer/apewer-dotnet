@@ -208,7 +208,7 @@ namespace Apewer.Web
             if (url.IsEmpty()) return "ApiController 无效。";
 
             var s = Json.NewObject();
-            s.SetProperty("random", TextUtility.NewGuid());
+            s.SetProperty("random", TextUtility.Guid());
             s.SetProperty("application", application.IsEmpty() ? controller.Request.Application : application);
             s.SetProperty("function", function.IsEmpty() ? controller.Request.Function : function);
             s.SetProperty("data", controller.Request.Data);
@@ -379,13 +379,11 @@ namespace Apewer.Web
         public static string Respond(ApiResponse response, Json data, bool lower = true)
         {
             if (response == null) return "Response 对象无效。";
-
             if (data != null)
             {
                 if (lower) data = Json.Lower(data);
-                response.Data.Reset(data);
+                response.Data = data;
             }
-
             return null;
         }
 

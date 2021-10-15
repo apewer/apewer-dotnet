@@ -34,6 +34,10 @@ namespace Apewer.Web
         /// <remarks>默认值：不缩进。</remarks>
         public bool JsonIndent { get; set; } = false;
 
+        /// <summary>在响应头中设置 Content-Security-Policy，要求浏览器升级资源链接，使用 HTTPS。</summary>
+        /// <remarks>默认值：不要求。在 HTTPS 页面中，不自动升级 HTTP 资源。</remarks>
+        public bool UpgradeHttps { get; set; } = false;
+
         /// <summary>允许响应中包含 Exception 对象的属性。</summary>
         /// <remarks>默认值：不允许。</remarks>
         public bool WithException { get; set; } = false;

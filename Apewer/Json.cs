@@ -276,32 +276,32 @@ namespace Apewer
 
         #region Private Get
 
-        private List<Json> PrivateGetProperties { get { return GetProperties(); } }
+        private Json[] PrivateGetProperties { get { return GetProperties(); } }
 
-        private List<Json> PrivateGetValues { get { return GetValues(); } }
+        private Json[] PrivateGetValues { get { return GetValues(); } }
 
-        private List<Json> PrivateGetObjects { get { return GetObjects(); } }
+        private Json[] PrivateGetObjects { get { return GetObjects(); } }
 
-        private List<Json> PrivateGetItems { get { return GetItems(); } }
+        private Json[] PrivateGetItems { get { return GetItems(); } }
 
         #endregion
 
         #region Object : Get/Set
 
         /// <summary>获取所有类型为 Property 的子项。</summary>
-        public List<Json> GetProperties()
+        public Json[] GetProperties()
         {
-            var list = new List<Json>();
+            var ab = new ArrayBuilder<Json>();
             if (_jobject != null)
             {
                 var children = _jobject.Children();
                 foreach (var child in children)
                 {
                     var json = new Json(child);
-                    list.Add(json);
+                    ab.Add(json);
                 }
             }
-            return list;
+            return ab.Export();
         }
 
         /// <summary>当前实例类型为 Object 时搜索属性，失败时返回 Null。</summary>
@@ -690,51 +690,51 @@ namespace Apewer
         #region Array
 
         /// <summary>获取所有类型为 Value 的子项。</summary>
-        public List<Json> GetValues()
+        public Json[] GetValues()
         {
-            var list = new List<Json>();
+            var ab = new ArrayBuilder<Json>();
             if (_jarray != null)
             {
                 var children = _jarray.Children<JValue>();
                 foreach (var child in children)
                 {
                     var json = new Json(child);
-                    list.Add(json);
+                    ab.Add(json);
                 }
             }
-            return list;
+            return ab.Export();
         }
 
         /// <summary>获取所有类型为 Object 的子项。</summary>
-        public List<Json> GetObjects()
+        public Json[] GetObjects()
         {
-            var list = new List<Json>();
+            var ab = new ArrayBuilder<Json>();
             if (_jarray != null)
             {
                 var children = _jarray.Children<JObject>();
                 foreach (var child in children)
                 {
                     var json = new Json(child);
-                    list.Add(json);
+                    ab.Add(json);
                 }
             }
-            return list;
+            return ab.Export();
         }
 
         /// <summary>获取 Array 中的所有元素。</summary>
-        public List<Json> GetItems()
+        public Json[] GetItems()
         {
-            var list = new List<Json>();
+            var ab = new ArrayBuilder<Json>();
             if (_jarray != null)
             {
                 var children = _jarray.Children();
                 foreach (var child in children)
                 {
                     var json = new Json(child);
-                    list.Add(json);
+                    ab.Add(json);
                 }
             }
-            return list;
+            return ab.Export();
         }
 
         /// <summary>当前实例类型为 Array 时添加 Null 元素。</summary>
@@ -1116,8 +1116,7 @@ namespace Apewer
         public static Json From(IList entity, bool lower = false, int depth = -1, bool force = false)
         {
             if (entity == null) return null;
-            var recursive = new List<object>();
-            recursive.Add(entity);
+            var recursive = new object[] { entity };
             return From(entity, lower, recursive, depth, force);
         }
 
@@ -1129,8 +1128,7 @@ namespace Apewer
         public static Json From(IDictionary entity, bool lower = false, int depth = -1, bool force = false)
         {
             if (entity == null) return null;
-            var recursive = new List<object>();
-            recursive.Add(entity);
+            var recursive = new object[] { entity };
             return From(entity, lower, recursive, depth, force);
         }
 
@@ -1146,12 +1144,11 @@ namespace Apewer
         public static Json From(object entity, bool lower = false, int depth = -1, bool force = false)
         {
             if (entity == null) return null;
-            var recursive = new List<object>();
-            recursive.Add(entity);
+            var recursive = new object[] { entity };
             return From(entity, lower, recursive, depth, force);
         }
 
-        private static Json From(IList list, bool lower, List<object> previous, int depth, bool force)
+        private static Json From(IList list, bool lower, object[] previous, int depth, bool force)
         {
             if (list == null) return null;
             if (list is IToJson) return ((IToJson)list).ToJson();
@@ -1187,13 +1184,13 @@ namespace Apewer
                     if (recursively) continue;
 
                     // 处理 Type 对象。
-                    if (value.GetType().Equals(typeof(Type)) && (previous.Count > 2))
+                    if (value.GetType().Equals(typeof(Type)) && (previous.Length > 2))
                     {
                         value = ((Type)value).FullName;
                     }
 
                     // 处理 Assembly 对象。
-                    if (value.GetType().Equals(typeof(Assembly)) && (previous.Count > 2))
+                    if (value.GetType().Equals(typeof(Assembly)) && (previous.Length > 2))
                     {
                         value = ((Assembly)value).FullName;
                     }
@@ -1210,10 +1207,10 @@ namespace Apewer
                     else if (value is Json) { json.AddItem(value as Json); }
                     else
                     {
-                        if ((depth < 0) || (0 < depth && previous.Count < depth))
+                        if ((depth < 0) || (0 < depth && previous.Length < depth))
                         {
-                            var recursive = new List<object>();
-                            recursive.AddRange(previous);
+                            var recursive = new ArrayBuilder<object>();
+                            recursive.Add(previous);
                             recursive.Add(value);
 
                             if (value is IDictionary) { json.AddItem(From(value as IDictionary, lower, recursive, depth, force)); }
@@ -1231,7 +1228,7 @@ namespace Apewer
             return json;
         }
 
-        private static Json From(IDictionary dictionary, bool lower, List<object> previous, int depth, bool force)
+        private static Json From(IDictionary dictionary, bool lower, object[] previous, int depth, bool force)
         {
             if (dictionary == null) return null;
             if (dictionary is IToJson) return ((IToJson)dictionary).ToJson();
@@ -1286,13 +1283,13 @@ namespace Apewer
                         if (value != null)
                         {
                             // 处理 Type 对象。
-                            if (value.GetType().Equals(typeof(Type)) && (previous.Count > 2))
+                            if (value.GetType().Equals(typeof(Type)) && (previous.Length > 2))
                             {
                                 value = ((Type)value).FullName;
                             }
 
                             // 处理 Assembly 对象。
-                            if (value.GetType().Equals(typeof(Assembly)) && (previous.Count > 2))
+                            if (value.GetType().Equals(typeof(Assembly)) && (previous.Length > 2))
                             {
                                 value = ((Assembly)value).FullName;
                             }
@@ -1310,10 +1307,10 @@ namespace Apewer
                         else if (value is Json) { json.SetProperty(field, value as Json); }
                         else
                         {
-                            if ((depth < 0) || (0 < depth && previous.Count < depth))
+                            if ((depth < 0) || (0 < depth && previous.Length < depth))
                             {
-                                var recursive = new List<object>();
-                                recursive.AddRange(previous);
+                                var recursive = new ArrayBuilder<object>();
+                                recursive.Add(previous);
                                 recursive.Add(value);
 
                                 if (value is IDictionary) { json.SetProperty(field, From(value as IDictionary, lower, recursive, depth, force)); }
@@ -1333,7 +1330,7 @@ namespace Apewer
             return json;
         }
 
-        private static Json From(object entity, bool lower, List<object> previous, int depth, bool force)
+        private static Json From(object entity, bool lower, object[] previous, int depth, bool force)
         {
             if (entity == null) return null;
             if (entity is IToJson) return ((IToJson)entity).ToJson();
@@ -1348,7 +1345,7 @@ namespace Apewer
             }
 
             if (entity is Json) { if (lower) Lower(entity as Json); return entity as Json; }
-            else if (entity is String) { return From((String)entity, lower); }
+            else if (entity is String) { return From((String)entity); }
             else if (entity is IDictionary) { return From(entity as IDictionary, (bool)lower); }
             else if (entity is IList) { return From(entity as IList, (bool)lower); }
 
@@ -1395,13 +1392,13 @@ namespace Apewer
                         if (checker != null && !checker.WithPropertyInJson(entity, property, value)) continue;
 
                         // 处理 Type 对象。
-                        if (getter.ReturnType.Equals(typeof(Type)) && (previous.Count > 2))
+                        if (getter.ReturnType.Equals(typeof(Type)) && (previous.Length > 2))
                         {
                             value = ((Type)value).FullName;
                         }
 
                         // 处理 Assembly 对象。
-                        if (getter.ReturnType.Equals(typeof(Assembly)) && (previous.Count > 2))
+                        if (getter.ReturnType.Equals(typeof(Assembly)) && (previous.Length > 2))
                         {
                             value = ((Assembly)value).FullName;
                         }
@@ -1461,8 +1458,8 @@ namespace Apewer
             return (T)entity;
         }
 
-        /// <summary>将 Json 数组填充到列表，失败时返回 NULL 值。</summary>
-        internal static List<T> Array<T>(Json json, bool ignoreCase = true, string ignoreCharacters = null, bool force = false) where T : class, new()
+        /// <summary>将 Json 填充到数组列表，失败时返回 NULL 值。</summary>
+        internal static T[] Array<T>(Json json, bool ignoreCase = true, string ignoreCharacters = null, bool force = false) where T : class, new()
         {
             if (json == null) return null;
             if (json._jtoken == null) return null;
@@ -1470,7 +1467,7 @@ namespace Apewer
 
             var list = new List<T>();
             Array(list, json, ignoreCase, ignoreCharacters, force);
-            return list;
+            return list.ToArray();
         }
 
         /// <summary></summary>
@@ -1480,7 +1477,7 @@ namespace Apewer
             if (json.TokenType != JTokenType.Object) return;
 
             var jps = json.GetProperties();
-            if (jps.Count < 1) return;
+            if (jps.Length < 1) return;
 
             var etype = entity.GetType();
             var eps = etype.GetProperties();
@@ -1998,6 +1995,7 @@ namespace Apewer
         {
             if (type == null) return false;
 
+            if (type.Equals(typeof(object))) return false;
             var sas = type.GetCustomAttributes(typeof(SerializableAttribute), inherit);
             if (sas != null && sas.Length > 0) return true;
 
@@ -2055,7 +2053,7 @@ namespace Apewer
         /// <param name="json">将要反序列化的 JSON 字符串。</param>
         /// <param name="returnNullOnError">发生错误时返回 NULL 值，设置为 FALSE 时返回空 List&lt;<typeparamref name="T"/>&gt; 对象。</param>
         /// <returns></returns>
-        public static List<T> DeserializeList<T>(string json, bool returnNullOnError = false) where T : class
+        public static T[] DeserializeArray<T>(string json, bool returnNullOnError = false) where T : class
         {
             try
             {
@@ -2065,14 +2063,12 @@ namespace Apewer
                 {
                     using (var jtr = new JsonTextReader(sr))
                     {
-                        @object = serializer.Deserialize(jtr, typeof(List<T>));
+                        @object = serializer.Deserialize(jtr, typeof(T[]));
                     }
                 }
-                var list = @object as List<T>;
-                if (list == null) list = new List<T>();
-                return list;
+                return (@object as T[]) ?? new T[0];
             }
-            catch { return returnNullOnError ? null : new List<T>(); }
+            catch { return returnNullOnError ? null : new T[0]; }
         }
 
 #endif

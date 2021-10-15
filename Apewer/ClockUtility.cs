@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 
 namespace Apewer
@@ -104,7 +105,7 @@ namespace Apewer
 
         /// <summary>从毫秒时间戳获取 DateTime 对象。发生异常且不允许异常时将返回 1970-01-01 00:00:00.000。</summary>
         /// <exception cref="ArgumentOutOfRangeException"></exception>
-        public static DateTime FromStamp(long stamp, bool exceptable = true)
+        public static DateTime FromStamp(long stamp, bool throwException = true)
         {
             try
             {
@@ -113,9 +114,43 @@ namespace Apewer
             }
             catch
             {
-                if (exceptable) throw new ArgumentOutOfRangeException();
+                if (throwException) throw new ArgumentOutOfRangeException();
                 return Origin;
             }
+        }
+
+        #endregion
+
+        #region Text
+
+        /// <summary>解析文本，获取 DateTime 对象。</summary>
+        public static Class<DateTime> FromText(string text)
+        {
+            var str = text;
+            if (string.IsNullOrEmpty(str)) return null;
+
+            var utc = false;
+            var lower = str.ToLower();
+            if (lower.EndsWith(" utc"))
+            {
+                utc = true;
+                str = str.Substring(0, str.Length - 4);
+            }
+
+            DateTime dt;
+            if (!DateTime.TryParse(str, out dt))
+            {
+                if (!str.Contains("-") && DateTime.TryParseExact(str, "yyyy-M-d", null, DateTimeStyles.None, out dt))
+                {
+                    if (!str.Contains("/") && DateTime.TryParseExact(str, "yyyy/M/d", null, DateTimeStyles.None, out dt))
+                    {
+                        return null;
+                    }
+                }
+            }
+
+            if (utc) dt = new DateTime(dt.Ticks, DateTimeKind.Utc);
+            return new Class<DateTime>(dt);
         }
 
         #endregion

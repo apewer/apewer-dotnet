@@ -6,7 +6,7 @@ namespace Apewer.Source
 {
 
     /// <summary>数据库引擎支持 ORM 访问。</summary>
-    public interface IDatabaseOrm
+    public interface IDbClientOrm
     {
 
         /// <summary>初始化指定类型，以创建表或增加字段。</summary>
@@ -31,11 +31,11 @@ namespace Apewer.Source
         /// <summary>获取指定类型的主键，按 Flag 属性筛选。</summary>
         /// <param name="model">要查询的类型。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<List<string>> Keys(Type model, long flag = 0);
+        public Result<string[]> Keys(Type model, long flag = 0);
 
         /// <summary>获取指定类型的主键，按 Flag 属性筛选。</summary>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<List<string>> Keys<T>(long flag = 0) where T : class, IRecord, new();
+        public Result<string[]> Keys<T>(long flag = 0) where T : class, IRecord, new();
 
         /// <summary>获取具有指定 Key 的记录，并要求记录具有指定的 Flag 属性。</summary>
         /// <param name="model">目标记录的类型。</param>
@@ -51,20 +51,20 @@ namespace Apewer.Source
         /// <summary>使用指定语句查询，获取查询结果。</summary>
         /// <param name="model">目标记录的类型。</param>
         /// <param name="sql">要执行的 SQL 语句。</param>
-        public Result<List<IRecord>> Query(Type model, string sql);
+        public Result<IRecord[]> Query(Type model, string sql);
 
         /// <summary>使用指定语句查询，获取查询结果。</summary>
         /// <param name="sql">要执行的 SQL 语句。</param>
-        public Result<List<T>> Query<T>(string sql) where T : class, IRecord, new();
+        public Result<T[]> Query<T>(string sql) where T : class, IRecord, new();
 
         /// <summary>查询所有记录。</summary>
         /// <param name="model">目标记录的类型。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<List<IRecord>> Query(Type model, long flag = 0);
+        public Result<IRecord[]> Query(Type model, long flag = 0);
 
         /// <summary>查询所有记录。</summary>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<List<T>> Query<T>(long flag = 0) where T : class, IRecord, new();
+        public Result<T[]> Query<T>(long flag = 0) where T : class, IRecord, new();
 
     }
 

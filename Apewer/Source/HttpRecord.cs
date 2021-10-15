@@ -16,7 +16,7 @@ namespace Apewer.Source
         private TextSet _ts = new TextSet(true);
 
         /// <summary>NVarChar255</summary>
-        [Column("_url_md5", ColumnType.NVarChar255)]
+        [Column("_url_md5", ColumnType.NVarChar191)]
         public string UrlMd5 { get { return _ts["UrlMd5"]; } set { _ts["UrlMd5"] = value; } }
 
         /// <summary>NText</summary>
@@ -24,7 +24,7 @@ namespace Apewer.Source
         public string UrlText { get { return _ts["UrlText"]; } set { _ts["UrlText"] = value; } }
 
         /// <summary>NVarChar255</summary>
-        [Column("_http_code", ColumnType.NVarChar255)]
+        [Column("_http_code", ColumnType.NVarChar191)]
         public string HttpCode { get { return _ts["HttpCode"]; } set { _ts["HttpCode"] = value; } }
 
         /// <summary>NText</summary>
@@ -36,15 +36,15 @@ namespace Apewer.Source
         public string HttpException { get { return _ts["HttpException"]; } set { _ts["HttpException"] = value; } }
 
         /// <summary>NVarChar255</summary>
-        [Column("_client_ip", ColumnType.NVarChar255)]
+        [Column("_client_ip", ColumnType.NVarChar191)]
         public string ClientIp { get { return _ts["ClientIp"]; } set { _ts["ClientIp"] = value; } }
 
         /// <summary>NVarChar255</summary>
-        [Column("_request_beginning", ColumnType.NVarChar255)]
+        [Column("_request_beginning", ColumnType.NVarChar191)]
         public string RequestBeginning { get { return _ts["RequestBeginning"]; } set { _ts["RequestBeginning"] = value; } }
 
         /// <summary>NVarChar255</summary>
-        [Column("_request_ending", ColumnType.NVarChar255)]
+        [Column("_request_ending", ColumnType.NVarChar191)]
         public string RequestEnding { get { return _ts["RequestEnding"]; } set { _ts["RequestEnding"] = value; } }
 
         /// <summary>NText</summary>
@@ -60,11 +60,11 @@ namespace Apewer.Source
         public string RequestText { get { return _ts["RequestText"]; } set { _ts["RequestText"] = value; } }
 
         /// <summary>NVarChar255</summary>
-        [Column("_response_beginning", ColumnType.NVarChar255)]
+        [Column("_response_beginning", ColumnType.NVarChar191)]
         public string ResponseBeginning { get { return _ts["ResponseBeginning"]; } set { _ts["ResponseBeginning"] = value; } }
 
         /// <summary>NVarChar255</summary>
-        [Column("_response_ending", ColumnType.NVarChar255)]
+        [Column("_response_ending", ColumnType.NVarChar191)]
         public string ResponseEnding { get { return _ts["ResponseEnding"]; } set { _ts["ResponseEnding"] = value; } }
 
         /// <summary>NText</summary>

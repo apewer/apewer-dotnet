@@ -72,7 +72,7 @@ namespace Apewer.Web
         public static ApiEntries From(Assembly assembly)
         {
             if (assembly == null) return null;
-            var types = RuntimeUtility.GetTypes(assembly, true);
+            var types = RuntimeUtility.GetTypes(assembly, false);
             var dict = new Dictionary<string, ApiApplication>();
             foreach (var type in types)
             {

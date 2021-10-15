@@ -26,7 +26,7 @@ namespace Apewer.Source
         VarChar,
 
         /// <summary>长可变长度的字符串（System.String），最多 255 个字符。</summary>
-        VarChar255,
+        VarChar191,
 
         /// <summary>可变长度的字符串（System.String）。</summary>
         VarCharMax,
@@ -38,7 +38,7 @@ namespace Apewer.Source
         NVarChar,
 
         /// <summary>可变长度的字符串（System.String），最多 255 个字符。</summary>
-        NVarChar255,
+        NVarChar191,
 
         /// <summary>可变长度的字符串（System.String）。</summary>
         NVarCharMax,

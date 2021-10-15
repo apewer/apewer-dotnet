@@ -7,6 +7,6 @@ namespace Apewer.Source
 {
 
     /// <summary>数据库引擎接口。</summary>
-    public interface IDatabase : IDisposable, IDatabaseBase, IDatabaseQuery, IDatabaseExecute, IDatabaseOrm { }
+    public interface IDbClient : IDisposable, IDbClientBase, IDbClientAdo, IDbClientOrm { }
 
 }

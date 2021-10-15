@@ -301,7 +301,7 @@ namespace Apewer.Internals
 
         #region Response
 
-        static StringPairs MergeHeaders(ApiOptions options, ApiResponse response)
+        static StringPairs PrepareHeaders(ApiOptions options, ApiResponse response)
         {
             var merged = new StringPairs();
             if (options != null)
@@ -321,6 +321,12 @@ namespace Apewer.Internals
                 if (options.WithContentTypeOptions || options.Default != null)
                 {
                     merged.Add("X-Content-Type-Options", "nosniff");
+                }
+
+                // 用于客户端，当前页面使用 HTTPS 时，将资源升级为 HTTPS。
+                if (options.UpgradeHttps)
+                {
+                    merged.Add("Content-Security-Policy", "upgrade-insecure-requests");
                 }
             }
             if (response != null)
@@ -397,7 +403,7 @@ namespace Apewer.Internals
             var preOutput = provider.PreWrite();
             if (!string.IsNullOrEmpty(preOutput)) return;
 
-            var headers = MergeHeaders(options, null);
+            var headers = PrepareHeaders(options, null);
             foreach (var header in headers) provider.SetHeader(header.Key, header.Value);
 
             provider.SetCache(0);
@@ -414,7 +420,7 @@ namespace Apewer.Internals
             if (!string.IsNullOrEmpty(preOutput)) return;
 
             // 设置头。
-            var headers = MergeHeaders(options, null);
+            var headers = PrepareHeaders(options, null);
             foreach (var header in headers) provider.SetHeader(header.Key, header.Value);
 
             var model = response.Model;

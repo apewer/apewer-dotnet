@@ -5,7 +5,7 @@ namespace Apewer.Source
 
     /// <summary>超时。</summary>
     [Serializable]
-    public struct Timeout
+    public class Timeout
     {
 
         private int _connect, _query, _execute;
@@ -40,7 +40,7 @@ namespace Apewer.Source
         }
 
         /// <summary>默认超时设置：连接 10000、查询 60000，执行 60000。</summary>
-        public static Timeout Default { get { return new Timeout(10000, 60000, 60000); } }
+        public static Timeout Default { get => new Timeout(10000, 60000, 60000); }
 
     }
 

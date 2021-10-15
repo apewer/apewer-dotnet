@@ -9,33 +9,33 @@ namespace Apewer.Source
 {
 
     /// <summary>数据库记录通用字段模型。</summary>
+    /// <remarks>带有 Independent 特性的模型不包含此类型声明的属性。</remarks>
     [Serializable]
-    public class Record : IRecord
+    public abstract class Record : IRecord
     {
 
-        const int KeyLength = 64;
+        const int KeyLength = 191;
 
         private string _key = null;
         private long _flag = 0;
 
-        /// <summary>记录唯一键，一般使用 GUID 的字符串形式。</summary>
+        /// <summary>记录主键，一般使用 GUID 的字符串形式。</summary>
+        /// <remarks>带有 Independent 特性的模型不包含此属性。</remarks>
         [Column("_key", ColumnType.NVarChar, KeyLength)]
-        public virtual string Key { get { return _key; } set { _key = Compact(value, KeyLength); } }
+        public string Key { get { return _key; } set { _key = Compact(value, KeyLength); } }
 
         /// <summary>记录的标记，Int64 类型，区分记录的状态。</summary>
+        /// <remarks>带有 Independent 特性的模型不包含此属性。</remarks>
         [Column("_flag", ColumnType.Integer)]
-        public virtual long Flag { get { return _flag; } set { _flag = value; } }
+        public long Flag { get { return _flag; } set { _flag = value; } }
 
         /// <summary>重置 Key 属性的值。</summary>
-        public virtual void ResetKey() => _key = GenerateKey();
+        public virtual void ResetKey() => _key = TextUtility.Key();
 
         /// <summary></summary>
         public Record() => ResetKey();
 
         #region static
-
-        /// <summary>生成新主键。</summary>
-        public static string GenerateKey() => Guid.NewGuid().ToString().ToLower().Replace("-", "");
 
         internal static void FixProperties(IRecord record)
         {
@@ -120,7 +120,7 @@ namespace Apewer.Source
         #region 运算符。
 
         /// <summary>从 Record 到 Boolean 的隐式转换，判断 Record 对象不为 NULL。</summary>
-        public static implicit operator bool(Record instance) => instance!=null;
+        public static implicit operator bool(Record instance) => instance != null;
 
         #endregion
     }

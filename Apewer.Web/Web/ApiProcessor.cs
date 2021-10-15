@@ -261,6 +261,14 @@ namespace Apewer.Web
                         return;
                     }
 
+                    // 未知类型，尝试 Json 类型。
+                    var json = result as Json;
+                    if (json != null)
+                    {
+                        response.Data = json;
+                        return;
+                    }
+
                     // 未知返回类型，无法明确输出格式，忽略。
                 }
                 else

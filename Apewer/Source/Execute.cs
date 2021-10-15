@@ -5,70 +5,56 @@ namespace Apewer.Source
 {
 
     /// <summary>数据库引擎的执行结果。</summary>
-    public class Execute : IExecute
+    public class Execute : IExecute, IToJson
     {
 
         private bool _success = false;
-        private int _rows = 0;
-        private string _error = "";
         private string _message = "";
-        private Exception _exception = null;
+        private int _rows = 0;
 
         /// <summary>语句执行成功。</summary>
-        public bool Success
-        {
-            get { return _success; }
-            set { _success = value; }
-        }
-
-        /// <summary>执行失败时的异常。</summary>
-        public Exception Exception
-        {
-            get { return _exception; }
-            set { _exception = value; }
-        }
+        public bool Success { get => _success; }
 
         /// <summary>受影响的行数。</summary>
-        public int Rows
-        {
-            get { return _rows; }
-            set { _rows = value; }
-        }
-
-        /// <summary>错误信息。</summary>
-        public string Error
-        {
-            get
-            {
-                if (!string.IsNullOrEmpty(_error))
-                {
-                    return _error;
-                }
-                else
-                {
-                    if (_exception != null)
-                    {
-                        try
-                        {
-                            return _exception.Message;
-                        }
-                        catch
-                        {
-                            return _exception.GetType().FullName;
-                        }
-                    }
-                }
-                return "";
-            }
-            set { _error = value ?? ""; }
-        }
+        public int Rows { get => _rows; }
 
         /// <summary>消息。</summary>
-        public string Message
+        public string Message { get => _message; }
+
+        /// <summary>创建实例。</summary>
+        public Execute(bool success, string message)
         {
-            get { return _message ?? ""; }
-            set { _message = value ?? ""; }
+            _success = false;
+            _message = message;
         }
+
+        /// <summary>创建实例。</summary>
+        public Execute(bool success, int rows)
+        {
+            _success = success;
+            _rows = rows;
+        }
+
+        /// <summary>创建实例，Exception 为 NULL 时候成功，非 NULL 时为失败。</summary>
+        public Execute(Exception exception)
+        {
+            _success = exception == null;
+            _message = RuntimeUtility.Message(exception);
+        }
+
+        #region IToJson
+
+        /// <summary>转换为 Json 对象。</summary>
+        public Json ToJson()
+        {
+            var jsonObject = Json.NewObject();
+            jsonObject.SetProperty("success", _success);
+            jsonObject.SetProperty("message", _message);
+            jsonObject.SetProperty("rows", _rows);
+            return jsonObject;
+        }
+
+        #endregion
 
     }
 

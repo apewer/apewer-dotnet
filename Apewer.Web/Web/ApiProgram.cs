@@ -17,13 +17,13 @@ namespace Apewer.Web
         private static ApiInvoker _invoker = new ApiInvoker() { Logger = new Logger(), Options = new ApiOptions() };
 
         /// <summary>API 选项。</summary>
-        protected static ApiOptions Options { get => _invoker.Options; }
+        public static ApiOptions Options { get => _invoker.Options; }
 
         /// <summary>日志记录器。</summary>
-        protected static Logger Logger { get => _invoker.Logger; }
+        public static Logger Logger { get => _invoker.Logger; }
 
         /// <summary>获取或设置 API 入口。</summary>
-        protected static ApiEntries Entries { get => _invoker.Entries; set => _invoker.Entries = value; }
+        public static ApiEntries Entries { get => _invoker.Entries; set => _invoker.Entries = value; }
 
         private Action _initializer = null;
 

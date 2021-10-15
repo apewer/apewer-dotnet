@@ -45,6 +45,9 @@ public static class Extensions
     /// <summary>判断静态属性。</summary>
     public static bool IsStatic(this PropertyInfo @this) => RuntimeUtility.IsStatic(@this);
 
+    /// <summary>以安全的方式获取消息内容，对无效的 Exception 返回 NULL 值。</summary>
+    public static string Message(this Exception ex) => RuntimeUtility.Message(ex);
+
     #endregion
 
     #region Number
@@ -152,6 +155,12 @@ public static class Extensions
     /// <returns>剪取后的内容，不包含 head 和 foot。</returns>
     public static string Cut(this string text, string head = null, string foot = null) => TextUtility.Cut(text, head, foot);
 
+    /// <summary>约束字符串中的字符，只包含指定的字符。</summary>
+    public static string Restrict(this string text, char[] chars) => TextUtility.Restrict(text, chars);
+
+    /// <summary>约束字符串中的字符，只包含指定的字符。</summary>
+    public static string Restrict(this string text, string chars) => TextUtility.Restrict(text, chars);
+
     #endregion
 
     #region Byte[]
@@ -200,6 +209,7 @@ public static class Extensions
     public static long Stamp(this DateTime @this, bool byMilliseconds = true) => ClockUtility.Stamp(@this, byMilliseconds);
 
     /// <summary>转换为易于阅读的文本。</summary>
+    /// <remarks>格式：1970-</remarks>
     public static string Lucid(this DateTime @this, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true) => ClockUtility.Lucid(@this, date, time, seconds, milliseconds);
 
     /// <summary>转换为紧凑的文本。</summary>
@@ -207,6 +217,10 @@ public static class Extensions
 
     /// <summary>当前 DateTime 为闰年。</summary>
     public static bool LeapYear(this DateTime @this) => ClockUtility.IsLeapYear(@this);
+
+    /// <summary>从毫秒时间戳获取 DateTime 对象。发生异常且不允许异常时将返回 1970-01-01 00:00:00.000。</summary>
+    /// <exception cref="ArgumentOutOfRangeException"></exception>
+    public static DateTime DateTime(this long stamp, bool throwException = true) => ClockUtility.FromStamp(stamp, throwException);
 
     #endregion
 
@@ -252,7 +266,7 @@ public static class Extensions
     /// <param name="ignoreCase">忽略属性名称大小写。</param>
     /// <param name="ignoreChars">忽略的属性名称字符。</param>
     /// <param name="force">强制填充，忽略 <typeparamref name="T"/> 的 Serializable 特性。</param>
-    public static List<T> Array<T>(this Json @this, bool ignoreCase = true, string ignoreChars = null, bool force = false) where T : class, new() => Apewer.Json.Array<T>(@this, ignoreCase, ignoreChars, force);
+    public static T[] Array<T>(this Json @this, bool ignoreCase = true, string ignoreChars = null, bool force = false) where T : class, new() => Apewer.Json.Array<T>(@this, ignoreCase, ignoreChars, force);
 
     /// <summary>设置属性名称为小写。</summary>
     public static Json Lower(this Json @this) => Apewer.Json.Lower(@this);
@@ -411,20 +425,41 @@ public static class Extensions
     /// <summary>修补基本属性。</summary>
     public static void FixProperties(this IRecord @this) => Record.FixProperties(@this);
 
-    /// <summary></summary>
-    public static DateTime DateTime(this IQuery @this, int row, string column) => Query.DateTime(@this, row, column);
+    /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
+    public static Class<DateTime> DateTime(this IQuery @this, int row = 0, int column = 0) => @this == null ? null : Query.DateTime(@this.Value(row, column));
 
-    /// <summary></summary>
+    /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
+    public static Class<DateTime> DateTime(this IQuery @this, int row, string column) => @this == null ? null : Query.DateTime(@this.Value(row, column));
+
+    /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
+    public static Int32 Int32(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0 : Int32(@this.Text(row, column));
+
+    /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
     public static Int32 Int32(this IQuery @this, int row, string column) => @this == null ? 0 : Int32(@this.Text(row, column));
 
-    /// <summary></summary>
+    /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
+    public static Int64 Int64(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0L : Int64(@this.Text(row, column));
+
+    /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
     public static Int64 Int64(this IQuery @this, int row, string column) => @this == null ? 0L : Int64(@this.Text(row, column));
 
-    /// <summary></summary>
+    /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
+    public static Decimal Decimal(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0M : Decimal(@this.Text(row, column));
+
+    /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
     public static Decimal Decimal(this IQuery @this, int row, string column) => @this == null ? 0M : Decimal(@this.Text(row, column));
 
-    /// <summary></summary>
+    /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>>
+    public static Double Double(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0D : Double(@this.Text(row, column));
+
+    /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>>
     public static Double Double(this IQuery @this, int row, string column) => @this == null ? 0D : Double(@this.Text(row, column));
+
+    /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
+    public static string Text(this IQuery @this, int row = 0, int column = 0) => @this == null ? null : Query.Text(@this.Value(row, column));
+
+    /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
+    public static string Text(this IQuery @this, int row, string column) => @this == null ? null : Query.Text(@this.Value(row, column));
 
     #endregion
 
@@ -456,7 +491,7 @@ public static class Extensions
     public static string Set(this ApiResponse @this, IList list, bool lower = true, int depth = -1, bool force = false) => ApiUtility.Respond(@this, list, lower, depth, force);
 
     /// <summary>设置响应，当发生错误时设置响应。返回错误信息。</summary>
-    public static string Set(this ApiResponse @this, Record record, bool lower = true) => ApiUtility.Respond(@this, record, lower);
+    public static string Set(this ApiResponse @this, IRecord record, bool lower = true) => ApiUtility.Respond(@this, record, lower);
 
     /// <summary>设置响应，当发生错误时设置响应。返回错误信息。</summary>
     public static string Set(this ApiResponse @this, Json data, bool lower = true) => ApiUtility.Respond(@this, data, lower);

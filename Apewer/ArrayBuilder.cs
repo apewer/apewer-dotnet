@@ -6,7 +6,7 @@ namespace Apewer
 {
 
     /// <summary>数组构建器。</summary>
-    public class ArrayBuilder<T>
+    public sealed class ArrayBuilder<T>
     {
 
         private T[] _array;
@@ -34,6 +34,25 @@ namespace Apewer
             _array = new T[_capacity];
             if (_count > 0) Array.Copy(old._array, _array, _count);
         }
+
+        /// <summary>获取或设置指定位置的元素，索引器范围为 [0, Length)。</summary>
+        /// <exception cref="ArgumentOutOfRangeException"></exception>
+        public T this[int index]
+        {
+            get
+            {
+                if (index < 0 || index >= _count) throw new ArgumentOutOfRangeException("索引超出了当前数组的范围。");
+                return _array[index];
+            }
+            set
+            {
+                if (index < 0 || index >= _count) throw new ArgumentOutOfRangeException("索引超出了当前数组的范围。");
+                _array[index] = value;
+            }
+        }
+
+        /// <summary>缓冲区的容量。</summary>
+        public int Capacity { get => _capacity; }
 
         /// <summary>当前的元素数量。</summary>
         public int Length { get => _count; }
@@ -95,6 +114,13 @@ namespace Apewer
             _count += length;
         }
 
+        /// <summary>添加多个元素。</summary>
+        public void Add(IEnumerable<T> items)
+        {
+            if (items == null) return;
+            foreach (var item in items) Add(item);
+        }
+
         /// <summary>清空所有元素。</summary>
         public void Clear()
         {
@@ -137,6 +163,9 @@ namespace Apewer
 
         /// <summary>克隆当前实例，生成新实例。</summary>
         public ArrayBuilder<T> Clone() => new ArrayBuilder<T>(this);
+
+        /// <summary>使用 Export 方法实现从 ArrayBuilder&lt;T&gt; 到 T[] 的隐式转换。</summary>
+        public static implicit operator T[](ArrayBuilder<T> instance) => instance == null ? null : instance.Export();
 
     }
 
