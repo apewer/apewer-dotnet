@@ -256,8 +256,11 @@ namespace Apewer
             return new string(chars, 0, output);
         }
 
-        private static T GetNumber<T>(string text, Func<string, T> convert, Func<T, double, T> percent = null)
+        private static T GetNumber<T>(object @object, Func<string, T> convert, Func<T, double, T> percent = null)
         {
+            if (@object == null) return default(T);
+            if (@object is T) return (T)@object;
+            var text = (@object is string) ? (string)@object : "";
             var trim = Trim(text);
             if (trim == null) return default;
 
@@ -292,40 +295,40 @@ namespace Apewer
         }
 
         /// <summary>获取单精度浮点对象。</summary>
-        public static float Float(string text) => GetNumber(text, Convert.ToSingle, (v, d) => v / Convert.ToSingle(d));
+        public static float Float(object number) => GetNumber(number, Convert.ToSingle, (v, d) => v / Convert.ToSingle(d));
 
         /// <summary>获取单精度浮点对象。</summary>
-        public static float Single(string text) => GetNumber(text, Convert.ToSingle, (v, d) => v / Convert.ToSingle(d));
+        public static float Single(object number) => GetNumber(number, Convert.ToSingle, (v, d) => v / Convert.ToSingle(d));
 
         /// <summary>获取双精度浮点对象。</summary>
-        public static double Double(string text) => GetNumber(text, Convert.ToDouble, (v, d) => v / d);
+        public static double Double(object number) => GetNumber(number, Convert.ToDouble, (v, d) => v / d);
 
         /// <summary>获取 Decimal 对象。</summary>
-        public static decimal Decimal(string text) => GetNumber(text, DecimalAsFloat, (v, d) => v / Convert.ToDecimal(d));
+        public static decimal Decimal(object number) => GetNumber(number, DecimalAsFloat, (v, d) => v / Convert.ToDecimal(d));
 
         /// <summary>获取 Byte 对象。</summary>
-        public static byte Byte(string text) => GetNumber(text, Convert.ToByte);
+        public static byte Byte(object number) => GetNumber(number, Convert.ToByte);
 
         /// <summary>获取 SByte 对象。</summary>
-        public static sbyte SByte(string text) => GetNumber(text, Convert.ToSByte);
+        public static sbyte SByte(object number) => GetNumber(number, Convert.ToSByte);
 
         /// <summary>获取 Int16 对象。</summary>
-        public static short Int16(string text) => GetNumber(text, Convert.ToInt16);
+        public static short Int16(object number) => GetNumber(number, Convert.ToInt16);
 
         /// <summary>获取 UInt16 对象。</summary>
-        public static ushort UInt16(string text) => GetNumber(text, Convert.ToUInt16);
+        public static ushort UInt16(object number) => GetNumber(number, Convert.ToUInt16);
 
         /// <summary>获取 Int32 对象。</summary>
-        public static int Int32(string text) => GetNumber(text, Convert.ToInt32);
+        public static int Int32(object number) => GetNumber(number, Convert.ToInt32);
 
         /// <summary>获取 UInt32 对象。</summary>
-        public static uint UInt32(string text) => GetNumber(text, Convert.ToUInt32);
+        public static uint UInt32(object number) => GetNumber(number, Convert.ToUInt32);
 
         /// <summary>获取 Int64 对象。</summary>
-        public static long Int64(string text) => GetNumber(text, Convert.ToInt64);
+        public static long Int64(object number) => GetNumber(number, Convert.ToInt64);
 
         /// <summary>获取 UInt64 对象。</summary>
-        public static ulong UInt64(string text) => GetNumber(text, Convert.ToUInt64);
+        public static ulong UInt64(object number) => GetNumber(number, Convert.ToUInt64);
 
         #endregion
 

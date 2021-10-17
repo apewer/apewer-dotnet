@@ -603,6 +603,26 @@ namespace Apewer
 
         private static Class<string> _AppPath = null;
         private static Class<string> _DataPath = null;
+        private static Class<bool> _InIIS = null;
+
+        /// <summary>当前应用程序由 IIS 托管。</summary>
+        public static bool InIIS()
+        {
+#if NETFRAMEWORK
+            if (_InIIS != null) return _InIIS.Value;
+            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            foreach (var assembly in assemblies)
+            {
+                if (assembly.FullName.StartsWith("System.Web,"))
+                {
+                    _InIIS = new Class<bool>(true);
+                    return true;
+                }
+            }
+            _InIIS = new Class<bool>(false);
+#endif
+            return false;
+        }
 
         /// <summary>获取当前应用程序所在目录的路径。</summary>
         /// <remarks>

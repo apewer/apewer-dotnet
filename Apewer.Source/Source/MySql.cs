@@ -10,6 +10,8 @@ using System.Net;
 using System.Text;
 using System.Transactions;
 
+using static Apewer.Source.OrmHelper;
+
 namespace Apewer.Source
 {
 
@@ -468,16 +470,16 @@ namespace Apewer.Source
         public string Initialize(Type model) => Initialize(model, out string sql);
 
         /// <summary></summary>
-        public string Initialize<T>() where T : class, IRecord, new() => Initialize(typeof(T));
+        public string Initialize<T>() where T : class, new() => Initialize(typeof(T));
 
         /// <summary></summary>
         public string Initialize(Record model) => (model == null) ? "参数无效。" : Initialize(model.GetType());
 
         /// <summary>插入记录。返回错误信息。</summary>
-        public string Insert(IRecord record)
+        public string Insert(object record)
         {
             if (record == null) return "参数无效。";
-            record.FixProperties();
+            OrmHelper.FixProperties(record);
 
             var structure = TableStructure.Parse(record.GetType());
             if (structure == null) return "无法解析记录模型。";
@@ -494,8 +496,8 @@ namespace Apewer.Source
         public string Update(IRecord record)
         {
             if (record == null) return "参数无效。";
-            record.FixProperties();
-            record.SetUpdated();
+            FixProperties(record);
+            SetUpdated(record);
 
             var structure = TableStructure.Parse(record.GetType());
             if (structure == null) return "无法解析记录模型。";
@@ -509,13 +511,13 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        public Result<IRecord[]> Query(Type model, string sql) => OrmHelper.Query(this, model, sql);
+        public Result<object[]> Query(Type model, string sql) => OrmHelper.Query(this, model, sql);
 
         /// <summary></summary>
-        public Result<T[]> Query<T>(string sql) where T : class, IRecord, new() => OrmHelper.Query<T>(this, sql);
+        public Result<T[]> Query<T>(string sql) where T : class, new() => OrmHelper.Query<T>(this, sql);
 
         /// <summary>获取所有记录。Flag 为 0 时将忽略 Flag 条件。</summary>
-        public Result<IRecord[]> Query(Type model, long flag = 0) => OrmHelper.Query(this, model, (tn) =>
+        public Result<object[]> Query(Type model, long flag = 0) => OrmHelper.Query(this, model, (tn) =>
         {
             if (flag == 0) return $"select * from `{tn}`; ";
             return $"select * from `{tn}` where `_flag`={flag}; ";
@@ -532,10 +534,10 @@ namespace Apewer.Source
         /// <param name="model">填充的记录模型。</param>
         /// <param name="skip">要跳过的记录数，可用最小值为 0。</param>
         /// <param name="count">要获取的记录数，可用最小值为 1。</param>
-        public Result<IRecord[]> Query(Type model, int skip, int count)
+        public Result<object[]> Query(Type model, int skip, int count)
         {
-            if (skip < 0) return new Result<IRecord[]>("参数 skip 超出了范围。");
-            if (count < 1) return new Result<IRecord[]>("参数 count 超出了范围。");
+            if (skip < 0) return new Result<object[]>("参数 skip 超出了范围。");
+            if (count < 1) return new Result<object[]>("参数 count 超出了范围。");
             return OrmHelper.Query(this, model, (tn) => $"select * from `{tn}` limit {skip}, {count}; ");
         }
 

@@ -63,12 +63,12 @@ namespace Apewer
         /// <summary>添加元素。</summary>
         public void Add(T item)
         {
-            if (_count >= _capacity)
+            if (_capacity - _count < 1)
             {
-                var capacity = _capacity + _step;
-                var array = new T[capacity];
-                Array.Copy(_array, array, _count);
-                _array = array;
+                _capacity += _step;
+                var temp = new T[_capacity];
+                Array.Copy(_array, temp, _count);
+                _array = temp;
             }
             _array[_count] = item;
             _count++;

@@ -52,22 +52,22 @@ public static class Extensions
 
     #region Number
 
-    /// <summary></summary>
+    /// <summary>判断此值为零。</summary>
     public static bool IsZero(this decimal @this) => @this.Equals(0M);
 
-    /// <summary></summary>
+    /// <summary>判断此值为零。</summary>
     public static bool IsZero(this double @this) => @this.Equals(0D);
 
-    /// <summary></summary>
+    /// <summary>判断此值为零。</summary>
     public static bool IsZero(this float @this) => @this.Equals(0F);
 
-    /// <summary></summary>
+    /// <summary>判断此值非零。</summary>
     public static bool NotZero(this decimal @this) => !@this.Equals(0M);
 
-    /// <summary></summary>
+    /// <summary>判断此值非零。</summary>
     public static bool NotZero(this double @this) => !@this.Equals(0D);
 
-    /// <summary></summary>
+    /// <summary>判断此值非零。</summary>
     public static bool NotZero(this float @this) => !@this.Equals(0F);
 
     /// <summary>约束值范围，若源值不在范围中，则修改为接近的值。</summary>
@@ -77,17 +77,23 @@ public static class Extensions
 
     #region String、StringBuilder
 
-    /// <summary></summary>
-    public static Int32 Int32(this string @this) => NumberUtility.Int32(@this);
+    /// <summary>获取 Byte 对象。</summary>
+    public static byte Byte(this object @this) => NumberUtility.Byte(@this);
 
-    /// <summary></summary>
-    public static Int64 Int64(this string @this) => NumberUtility.Int64(@this);
+    /// <summary>获取 Int32 对象。</summary>
+    public static int Int32(this object @this) => NumberUtility.Int32(@this);
 
-    /// <summary></summary>
-    public static Decimal Decimal(this string @this) => NumberUtility.Decimal(@this);
+    /// <summary>获取 Int64 对象。</summary>
+    public static long Int64(this object @this) => NumberUtility.Int64(@this);
 
-    /// <summary></summary>
-    public static Double Double(this string @this) => NumberUtility.Double(@this);
+    /// <summary>获取 Decimal 对象。</summary>
+    public static decimal Decimal(this object @this) => NumberUtility.Decimal(@this);
+
+    /// <summary>获取单精度浮点对象。</summary>
+    public static float Float(this object @this) => NumberUtility.Float(@this);
+
+    /// <summary>获取双精度浮点对象。</summary>
+    public static double Double(this object @this) => NumberUtility.Double(@this);
 
     /// <summary>将文本转换为字节数组，默认使用 UTF-8。</summary>
     public static byte[] Bytes(this string @this, Encoding encoding = null) => TextUtility.Bytes(@this, encoding);
@@ -196,10 +202,10 @@ public static class Extensions
     public static byte[] Append(this byte[] @this, params byte[] bytes) => BytesUtility.Merge(@this, bytes);
 
     /// <summary>检查字节数组是 UTF-8 文本，默认最多检测 1MB 数据（指定为 0 将不限制检查长度）。</summary>
-    public static bool IsUTF8(this byte[] @this, int checkLength = 1048576) => BytesUtility.IsUTF8(@this, checkLength, null);
+    public static bool IsUTF8(this byte[] @this, int checkLength = 1048576) => TextUtility.IsUTF8(@this, checkLength, null);
 
     /// <summary>检查字节数组包含 UTF-8 BOM 头。</summary>
-    public static bool ContainsBOM(this byte[] @this) => BytesUtility.ContainsBOM(@this);
+    public static bool ContainsBOM(this byte[] @this) => TextUtility.ContainsBOM(@this);
 
     #endregion
 
@@ -421,9 +427,6 @@ public static class Extensions
     #endregion
 
     #region Source
-
-    /// <summary>修补基本属性。</summary>
-    public static void FixProperties(this IRecord @this) => Record.FixProperties(@this);
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
     public static Class<DateTime> DateTime(this IQuery @this, int row = 0, int column = 0) => @this == null ? null : Query.DateTime(@this.Value(row, column));

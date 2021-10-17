@@ -14,12 +14,13 @@
 	<!-- 程序集信息 -->
 	<PropertyGroup>
 		<Product>Apewer Libraries</Product>
-		<Version>6.4.1</Version>
+		<Version>6.4.2</Version>
 	</PropertyGroup>
 
 	<!-- NuGet -->
 	<PropertyGroup Condition="'$(Configuration)'=='Release'">
 		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+		<PackageOutputPath>..\</PackageOutputPath>
 		<IsPackable>true</IsPackable>
 	</PropertyGroup>
 

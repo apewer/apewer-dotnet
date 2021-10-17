@@ -484,7 +484,7 @@ namespace Apewer
                         {
                             var head = new byte[3];
                             stream.Read(head, 0, 3);
-                            if (BytesUtility.ContainsBOM(head))
+                            if (TextUtility.ContainsBOM(head))
                             {
                                 var capacity = length - 3;
                                 result = new byte[capacity];

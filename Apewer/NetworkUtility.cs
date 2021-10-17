@@ -142,26 +142,13 @@ namespace Apewer
         /// <summary>获取本地计算机的计算机名。</summary>
         public static string LocalHost
         {
-            get
-            {
-                var hn = Dns.GetHostName();
-                return string.IsNullOrEmpty(hn) ? "" : hn;
-            }
+            get => Dns.GetHostName() ?? "";
         }
 
-        /// <summary>本地计算机的 IP 地址。</summary>
-        public static List<string> LocalIP
+        /// <summary>本地计算机的所有 IP 地址。</summary>
+        public static IPAddress[] LocalIP
         {
-            get
-            {
-                var list = new List<string>();
-                var he = Dns.GetHostEntry(Dns.GetHostName());
-                foreach (var ip in he.AddressList)
-                {
-                    list.Add(ip.ToString());
-                }
-                return list;
-            }
+            get => Dns.GetHostEntry(Dns.GetHostName()).AddressList;
         }
 
         /// <summary>判断 IPv4 地址格式是否正确。</summary>

@@ -161,7 +161,7 @@ namespace Apewer.Source
             return lower;
         }
 
-        static IDataParameter CreateParameter(IRecord record, ColumnAttribute ca, Func<Parameter, IDataParameter> callback)
+        static IDataParameter CreateParameter(object record, ColumnAttribute ca, Func<Parameter, IDataParameter> callback)
         {
             var property = ca.Property;
             if (property == null) return null;
@@ -207,10 +207,9 @@ namespace Apewer.Source
         }
 
         /// <summary>生成 IDataParameter 列表，用于 Insert 和 Update 方法。</summary>
-        public IDataParameter[] CreateParameters(IRecord record, Func<Parameter, IDataParameter> callback, params string[] excludeds)
+        public IDataParameter[] CreateParameters(object record, Func<Parameter, IDataParameter> callback, params string[] excludeds)
         {
             if (record == null || callback == null) return null;
-            record.FixProperties();
 
             var list = new List<IDataParameter>(_columns.Length);
             foreach (var ca in Columns)

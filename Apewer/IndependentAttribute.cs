@@ -7,6 +7,21 @@ namespace Apewer
 
     /// <summary>无依赖特性。</summary>
     [AttributeUsage(AttributeTargets.All, AllowMultiple = false, Inherited = false)]
-    public sealed class IndependentAttribute : Attribute { }
+    public sealed class IndependentAttribute : Attribute
+    {
+
+        string _remark = null;
+
+        /// <summary>无依赖特性。</summary>
+        public IndependentAttribute(string remark) => _remark = remark;
+
+        /// <summary>备注。</summary>
+        public string Remark
+        {
+            get { return _remark; }
+            set { if (!string.IsNullOrEmpty(value)) _remark = value; }
+        }
+
+    }
 
 }

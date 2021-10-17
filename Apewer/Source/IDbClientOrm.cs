@@ -16,12 +16,12 @@ namespace Apewer.Source
 
         /// <summary>初始化指定类型，以创建表或增加字段。</summary>
         /// <returns>错误信息。当成功时候返回空字符串。</returns>
-        public string Initialize<T>() where T : class, IRecord, new();
+        public string Initialize<T>() where T : class, new();
 
         /// <summary>插入记录。</summary>
         /// <param name="record">要插入的记录实体。</param>
         /// <returns>错误信息。当成功时候返回空字符串。</returns>
-        public string Insert(IRecord record);
+        public string Insert(object record);
 
         /// <summary>更新记录。</summary>
         /// <param name="record">要插入的记录实体。</param>
@@ -51,16 +51,16 @@ namespace Apewer.Source
         /// <summary>使用指定语句查询，获取查询结果。</summary>
         /// <param name="model">目标记录的类型。</param>
         /// <param name="sql">要执行的 SQL 语句。</param>
-        public Result<IRecord[]> Query(Type model, string sql);
+        public Result<object[]> Query(Type model, string sql);
 
         /// <summary>使用指定语句查询，获取查询结果。</summary>
         /// <param name="sql">要执行的 SQL 语句。</param>
-        public Result<T[]> Query<T>(string sql) where T : class, IRecord, new();
+        public Result<T[]> Query<T>(string sql) where T : class, new();
 
         /// <summary>查询所有记录。</summary>
         /// <param name="model">目标记录的类型。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<IRecord[]> Query(Type model, long flag = 0);
+        public Result<object[]> Query(Type model, long flag = 0);
 
         /// <summary>查询所有记录。</summary>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>

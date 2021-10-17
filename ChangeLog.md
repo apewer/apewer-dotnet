@@ -1,6 +1,9 @@
 ﻿
 ### 最新提交
 
+### 6.4.2
+- ArrayBuilder：修正 512 长度无法扩展的问题。
+
 ### 6.4.1
 - Clock：增加 long.DateTime() 方法；
 - Json：引用的 List 现改为数组；

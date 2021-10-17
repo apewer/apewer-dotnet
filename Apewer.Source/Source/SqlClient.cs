@@ -10,6 +10,8 @@ using System.Data.SqlClient;
 using System.Net;
 using System.Text;
 
+using static Apewer.Source.OrmHelper;
+
 #if NETFRAMEWORK
 using System.Data.Sql;
 #else
@@ -356,7 +358,7 @@ namespace Apewer.Source
         }
 
         /// <summary>创建表，当表不存在时创建表，当现存表中缺少模型中属性对应的列时增加列。成功时返回空字符串，发生异常时返回异常信息。</summary>
-        public string Initialize<T>() where T : class, IRecord, new() => Initialize(typeof(T));
+        public string Initialize<T>() where T : class, new() => Initialize(typeof(T));
 
         /// <summary>创建表，当表不存在时创建表，当现存表中缺少模型中属性对应的列时增加列。成功时返回空字符串，发生异常时返回异常信息。</summary>
         public string Initialize(Type model)
@@ -440,10 +442,10 @@ namespace Apewer.Source
         }
 
         /// <summary>插入记录。返回错误信息。</summary>
-        public string Insert(IRecord record)
+        public string Insert(object record)
         {
             if (record == null) return "参数无效。";
-            record.FixProperties();
+            FixProperties(record);
 
             var structure = TableStructure.Parse(record.GetType());
             if (structure == null) return "无法解析记录模型。";
@@ -460,8 +462,8 @@ namespace Apewer.Source
         public string Update(IRecord record)
         {
             if (record == null) return "参数无效。";
-            record.FixProperties();
-            record.SetUpdated();
+            FixProperties(record);
+            SetUpdated(record);
 
             var structure = TableStructure.Parse(record.GetType());
             if (structure == null) return "无法解析记录模型。";
@@ -475,13 +477,13 @@ namespace Apewer.Source
         }
 
         /// <summary>获取按指定语句查询到的所有记录。</summary>
-        public Result<IRecord[]> Query(Type model, string sql) => OrmHelper.Query(this, model, sql);
+        public Result<object[]> Query(Type model, string sql) => OrmHelper.Query(this, model, sql);
 
         /// <summary>获取按指定语句查询到的所有记录。</summary>
-        public Result<T[]> Query<T>(string sql) where T : class, IRecord, new() => OrmHelper.Query<T>(this, sql);
+        public Result<T[]> Query<T>(string sql) where T : class, new() => OrmHelper.Query<T>(this, sql);
 
         /// <summary>获取记录。</summary>
-        public Result<IRecord[]> Query(Type model, long flag = 0) => OrmHelper.Query(this, model, (tn) =>
+        public Result<object[]> Query(Type model, long flag = 0) => OrmHelper.Query(this, model, (tn) =>
         {
             if (flag == 0) return $"select * from [{tn}]; ";
             return $"select * from [{tn}] where _flag={flag}; ";

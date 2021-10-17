@@ -957,6 +957,110 @@ namespace Apewer
             return trim ? Trim(middle, trimBlank) : middle;
         }
 
+        #region encoding
+
+        /// <summary>检查字节数组包含 UTF-8 BOM 头。</summary>
+        public static bool ContainsBOM(byte[] bytes)
+        {
+            if (bytes == null) return false;
+            if (bytes.LongLength < 3L) return false;
+            return bytes[0L] == 0xEF && bytes[1L] == 0xBB && bytes[2L] == 0xBF;
+        }
+
+        /// <summary>检查字节数组是 UTF-8 文本。可指定检查的最大字节长度。</summary>
+        /// <param name="bytes">要检查的字节数组。</param>
+        /// <param name="offset">已检查的偏移量。</param>
+        /// <param name="checkLength">检查的最大字节长度。</param>
+        public static bool IsUTF8(byte[] bytes, Class<int> offset, int checkLength = 1048576)
+        {
+            return IsUTF8(bytes, offset, checkLength);
+        }
+
+        /// <summary>检查字节数组是 UTF-8 文本，默认最多检测 1MB 数据。</summary>
+        /// <param name="bytes">要检查的字节数组。</param>
+        /// <param name="checkLength">检查的最大字节长度，指定为 0 将不限制检查长度。</param>
+        /// <param name="offset">已检查的偏移量，用于调试。</param>
+        public static bool IsUTF8(byte[] bytes, int checkLength = 1048576, Class<int> offset = null)
+        {
+            // UTF8在Unicode的基础上制定了这样一套规则：
+            // 1.对于单字节字符，比特位的最高位为0；
+            // 2.对于多字节字符，第一个字节的比特位中，最高位有n个1，剩下的n - 1个字节的比特位中，最高位都是10。
+            // 好了，我知道你一定看不懂，那就先来看看下面例子后，再去看上面定义吧。
+            // 比如一个字符（“A”），它在UTF8中的编码为（用二进制表示）：01000001。由于比特位的最高位是0，表示它是单字节，它只需要1个字节就可以表示。
+            // 再比如一个字符（“判”），它在UTF8中的编码为（用二进制表示）：11100101 10001000 10100100。由于在第一个字节中，比特位最高位有3个1，说明这个字符总共需要3个字节来表示，且后3 - 1 = 2位字节中，比特位的最高位为10。
+
+            if (bytes == null) return false;
+            var length = bytes.LongLength;
+
+            // 检查 BOM 头。
+            if (ContainsBOM(bytes)) return true;
+
+            var hasOffset = offset != null;
+
+            var append = 0;
+            if (hasOffset) offset.Value = 0;
+            for (int i = 0; i < length; i++)
+            {
+                if (checkLength > 0 && i >= checkLength) break;
+
+                var b = bytes[i];
+                if (hasOffset) offset.Value = i;
+
+                // 追加字节最高位为 0。
+                if (append > 0)
+                {
+                    if (b >> 6 != 2) return false;
+                    append -= 1;
+                    continue;
+                }
+
+                // ASCII 字符。
+                if (b < 128) continue;
+
+                // 2 字节 UTF-8。
+                if (b >= 0xC0 && b <= 0xDF)
+                {
+                    append = 1;
+                    continue;
+                }
+
+                // 3 字节 UTF-8 字符。
+                if (b >= 0xE0 && b <= 0xEF)
+                {
+                    append = 2;
+                    continue;
+                }
+
+                // 4 字节 UTF-8 字符。
+                if (b >= 0xF0 && b <= 0xF7)
+                {
+                    append = 3;
+                    continue;
+                }
+
+                // 5 字节 UTF-8 字符。
+                if (b >= 0xF8 && b <= 0xFB)
+                {
+                    append = 4;
+                    continue;
+                }
+
+                // 6 字节 UTF-8 字符。
+                if (b >= 0xFC && b <= 0xFD)
+                {
+                    append = 5;
+                    continue;
+                }
+
+                // 未知字节，非 UTF-8 定义。
+                return false;
+            }
+
+            return true;
+        }
+
+        #endregion
+
     }
 
 }

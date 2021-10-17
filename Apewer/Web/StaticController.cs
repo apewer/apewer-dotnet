@@ -20,6 +20,8 @@ namespace Apewer.Web
 
         List<string> PathSegments;
 
+        Class<string> _root = null;
+
         /// <summary></summary>
         public StaticController() : base((c) => { ((StaticController)c).Initialize(); return false; }) { }
 
@@ -65,9 +67,49 @@ namespace Apewer.Web
         /// <summary>获取此静态站点的目录。</summary>
         protected virtual string Root()
         {
+            if (_root) return _root.Value;
             var app = RuntimeUtility.ApplicationPath;
+
+            var paths = StorageUtility.GetSubFiles(app);
+            foreach (var path in paths)
+            {
+                var split = path.Split('/', '\\');
+                var lower = split[split.Length - 1];
+                switch (lower)
+                {
+                    case "index.html":
+                    case "index.htm":
+                    case "default.html":
+                    case "default.htm":
+                    case "favicon.ico":
+                        _root = new Class<string>(app);
+                        return app;
+                }
+            }
+
             var www = StorageUtility.CombinePath(app, "www");
-            return System.IO.Directory.Exists(www) ? www : app;
+            if (System.IO.Directory.Exists(www))
+            {
+                _root = new Class<string>(www);
+                return www;
+            }
+
+            var web = StorageUtility.CombinePath(app, "web");
+            if (System.IO.Directory.Exists(web))
+            {
+                _root = new Class<string>(web);
+                return www;
+            }
+
+            var @static = StorageUtility.CombinePath(app, "static");
+            if (System.IO.Directory.Exists(@static))
+            {
+                _root = new Class<string>(@static);
+                return www;
+            }
+
+            _root = new Class<string>(app);
+            return app;
         }
 
         /// <summary>从扩展名获取内容类型。</summary>

@@ -37,34 +37,6 @@ namespace Apewer.Source
 
         #region static
 
-        internal static void FixProperties(IRecord record)
-        {
-            if (record == null) return;
-
-            // if (record.Flag == 0) record.Flag = 1;
-            if (string.IsNullOrEmpty(record.Key))
-            {
-                var canResetKey = record as Record;
-                if (canResetKey != null) canResetKey.ResetKey();
-            }
-
-            var moment = record as IRecordMoment;
-            if (moment != null)
-            {
-                var now = ClockUtility.LucidNow;
-                if (string.IsNullOrEmpty(moment.Created)) moment.Created = now;
-                if (string.IsNullOrEmpty(moment.Updated)) moment.Updated = now;
-            }
-
-            var stamp = record as IRecordStamp;
-            if (stamp != null)
-            {
-                var utc = ClockUtility.UtcStamp;
-                if (stamp.Created == 0L) stamp.Created = utc;
-                if (stamp.Updated == 0L) stamp.Updated = utc;
-            }
-        }
-
         /// <summary>枚举带有 Table 特性的 <typeparamref name="T"/> 派生类型。</summary>
         public static List<Type> EnumerateTableTypes<T>() where T : IRecord => EnumerateTableTypes(typeof(T));
 
