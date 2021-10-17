@@ -17,7 +17,7 @@ namespace Apewer.Source
         private PropertyInfo _property = null;
         internal string PropertyName = null;
 
-        private string _field = "";
+        private string _field = null;
         private int _length = 0;
         private ColumnType _type;
 
@@ -26,8 +26,7 @@ namespace Apewer.Source
 
         private void Init(string field, ColumnType type, int length)
         {
-            if (string.IsNullOrEmpty(field)) field = TableStructure.RestrictName(field, string.IsNullOrEmpty(field));
-            _field = string.IsNullOrEmpty(field) ? "" : TableStructure.RestrictName(field, string.IsNullOrEmpty(field));
+            _field = field;
             _type = type;
             switch (type)
             {
@@ -103,7 +102,7 @@ namespace Apewer.Source
             if (setter == null || setter.IsStatic) return null;
 
             // 检查列名称。
-            if (TextUtility.IsBlank(ca.Field)) ca._field = "_" + property.Name;
+            if (TextUtility.IsBlank(ca.Field)) ca._field = property.Name;
 
             // 类型兼容。
             var pt = property.PropertyType;

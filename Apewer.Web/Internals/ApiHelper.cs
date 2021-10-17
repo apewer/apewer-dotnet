@@ -400,8 +400,8 @@ namespace Apewer.Internals
 
         internal static void Output(ApiProvider provider, ApiOptions options, string type, byte[] bytes)
         {
-            var preOutput = provider.PreWrite();
-            if (!string.IsNullOrEmpty(preOutput)) return;
+            var preWrite = provider.PreWrite();
+            if (!string.IsNullOrEmpty(preWrite)) return;
 
             var headers = PrepareHeaders(options, null);
             foreach (var header in headers) provider.SetHeader(header.Key, header.Value);
@@ -416,8 +416,8 @@ namespace Apewer.Internals
 
         internal static void Output(ApiProvider provider, ApiOptions options, ApiResponse response, ApiRequest request, HttpMethod method)
         {
-            var preOutput = provider.PreWrite();
-            if (!string.IsNullOrEmpty(preOutput)) return;
+            var preWrite = provider.PreWrite();
+            if (!string.IsNullOrEmpty(preWrite)) return;
 
             // 设置头。
             var headers = PrepareHeaders(options, null);

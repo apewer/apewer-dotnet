@@ -9,7 +9,7 @@ namespace Apewer.Web
 {
 
     /// <summary>Cron 调度器。</summary>
-    public sealed class CronInvoker
+    internal sealed class CronInvoker
     {
 
         #region Instance
@@ -17,12 +17,12 @@ namespace Apewer.Web
         private List<Assembly> _assemblies = null;
         private List<CronInstance> _instances = null;
         private bool _break = false;
-        private Action<string> _log = null;
+        private Logger _logger = null;
 
-        /// <summary>获取或设置 Log 处理程序。</summary>
-        public Action<string> LogAction { get { return _log; } set { _log = value; } }
+        /// <summary>获取或设置日志记录器。</summary>
+        public Logger Logger { get { return _logger; } set { _logger = value; } }
 
-        internal void Log(params object[] content) => Logger?.Text(typeof(CronInvoker), content);
+        private void Log(object content) => _logger?.Text("Cron", content);
 
         /// <summary>加载程序集。</summary>
         public void Load(IEnumerable<Assembly> assemblies)
@@ -54,10 +54,7 @@ namespace Apewer.Web
         }
 
         /// <summary>通知打断循环，所有 Cron 执行结束后退出。</summary>
-        public void Break()
-        {
-            _break = true;
-        }
+        public void Break() => _break = true;
 
         /// <summary>开始 Cron 调用。</summary>
         public void Start()
@@ -79,39 +76,39 @@ namespace Apewer.Web
                     if (i.Alive) alive++;
                     if (_break)
                     {
-                        i.Break = true;
+                        i.Break();
                         break;
                     }
 
                     // 当前线程正在活动。
                     if (i.Alive)
                     {
-                        i.Latest = true;
+                        i._latest = true;
                         continue;
                     }
 
                     // 记录 Cron 结束时间，根据结束时间判断再次启动 Cron。
                     if (i.Latest)
                     {
-                        Log($"类型 {i.Type.FullName} 已结束。");
-                        i.Ended = DateTime.Now;
-                        i.Latest = false;
+                        Log($"{i.Type.FullName} Ended");
+                        i._ended = new Class<DateTime>(DateTime.Now);
+                        i._latest = false;
                     }
 
                     if (i.Ended == null)
                     {
-                        Log($"准备开始类型 {i.Type.FullName}。");
+                        Log($"{i.Type.FullName} Beginning");
                         i.Start();
-                        i.Latest = true;
+                        i._latest = true;
                     }
                     else
                     {
                         var span = DateTime.Now - i.Ended.Value;
                         if (span.TotalMilliseconds >= Convert.ToDouble(i.Interval))
                         {
-                            Log($"准备开始类型 {i.Type.FullName}。");
+                            Log($"{i.Type.FullName} Beginning");
                             i.Start();
-                            i.Latest = true;
+                            i._latest = true;
                         }
                     }
                 }
@@ -121,7 +118,7 @@ namespace Apewer.Web
                     break;
                 }
 
-                Thread.Sleep(1000);
+                Thread.Sleep(500);
                 GC.Collect();
             }
 
@@ -139,9 +136,10 @@ namespace Apewer.Web
                 if (attribute == null) continue;
 
                 var instance = new CronInstance();
-                instance.Invoker = this;
-                instance.Attribute = attribute;
-                instance.Type = type;
+                instance._invoker = this;
+                instance._attribute = attribute;
+                instance._type = type;
+                instance._logger = Logger;
 
                 list.Add(instance);
             }
@@ -174,22 +172,12 @@ namespace Apewer.Web
 
         #region Static
 
-        /// <summary>获取或设置日志记录器。</summary>
-        public static Logger Logger { get; set; }
-
-        /// <summary>在当前线程开始 Cron 调用，可能会阻塞当前线程。可指定 Log 处理程序。</summary>
-        public static CronInvoker Start(Assembly assembly, Action<string> log = null)
-        {
-            var assemblies = new Assembly[] { assembly };
-            return Start(assemblies);
-        }
-
-        /// <summary>在当前线程开始 Cron 调用，可能会阻塞当前线程。可指定 Log 处理程序。</summary>
-        public static CronInvoker Start(IEnumerable<Assembly> assemblies, Action<string> log = null)
+        // 在当前线程开始 Cron 调用 。
+        public static CronInvoker Start(IEnumerable<Assembly> assemblies = null, Logger logger = null)
         {
             var instance = new CronInvoker();
-            instance.LogAction = log;
-            instance.Load(assemblies);
+            instance.Logger = logger;
+            instance.Load(assemblies ?? AppDomain.CurrentDomain.GetAssemblies());
             instance.Start();
             return instance;
         }

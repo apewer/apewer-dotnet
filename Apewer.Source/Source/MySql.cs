@@ -1,6 +1,6 @@
 ﻿#if MYSQL_6_9 || MYSQL_6_10
 
-/* 2021.10.14 */
+/* 2021.11.07 */
 
 using Externals.MySql.Data.MySqlClient;
 using System;
@@ -45,10 +45,10 @@ namespace Apewer.Source
         {
             _timeout = timeout ?? Timeout.Default;
 
-            var a = TextUtility.AntiInject(address);
-            var s = TextUtility.AntiInject(store);
-            var u = TextUtility.AntiInject(user);
-            var p = TextUtility.AntiInject(pass);
+            var a = address ?? "";
+            var s = store ?? "";
+            var u = user ?? "";
+            var p = pass ?? "";
             var cs = $"server={a}; database={s}; uid={u}; pwd={p}; ";
             _connectionstring = cs;
             _storename = new Class<string>(s);
@@ -77,7 +77,7 @@ namespace Apewer.Source
         public string ConnectionString { get => _connectionstring; }
 
         /// <summary></summary>
-        public bool Connect()
+        public string Connect()
         {
             if (_connection == null)
             {
@@ -86,7 +86,7 @@ namespace Apewer.Source
             }
             else
             {
-                if (_connection.State == ConnectionState.Open) return true;
+                if (_connection.State == ConnectionState.Open) return null;
             }
 
             // try
@@ -94,8 +94,8 @@ namespace Apewer.Source
                 _connection.Open();
                 switch (_connection.State)
                 {
-                    case ConnectionState.Open: return true;
-                    default: return false;
+                    case ConnectionState.Open: return null;
+                    default: return $"连接失败，当前处于 {_connection.State} 状态。";
                 }
             }
             // catch (Exception ex)
@@ -138,7 +138,7 @@ namespace Apewer.Source
         /// <summary>启动事务。</summary>
         public string Begin(bool commit, Class<System.Data.IsolationLevel> isolation)
         {
-            if (!Connect()) return "未连接。";
+            if (Connect() != null) return "未连接。";
             if (_transaction != null) return "存在已启动的事务，无法再次启动。";
             try
             {
@@ -203,7 +203,7 @@ namespace Apewer.Source
             if (sql.IsBlank()) return Example.InvalidQueryStatement;
 
             var connected = Connect();
-            if (!connected) return Example.InvalidQueryConnection;
+            if (connected.NotEmpty()) return Example.InvalidQueryConnection;
 
             try
             {
@@ -244,7 +244,7 @@ namespace Apewer.Source
             if (sql.IsBlank()) return Example.InvalidExecuteStatement;
 
             var connected = Connect();
-            if (!connected) return Example.InvalidExecuteConnection;
+            if (connected.NotEmpty()) return new Execute(false, connected);
 
             var inTransaction = _transaction != null;
             if (!inTransaction) Begin();
@@ -290,7 +290,7 @@ namespace Apewer.Source
                 dps = new List<IDataParameter>(count);
                 foreach (var p in parameters)
                 {
-                    var dp = CreateDataParameter(p);
+                    var dp = Parameter(p);
                     dps.Add(dp);
                 }
             }
@@ -385,7 +385,7 @@ namespace Apewer.Source
                     var lower = column.Field.ToLower();
                     if (columns.Contains(lower)) continue;
 
-                    var type = GetColumnDeclaration(column);
+                    var type = Declaration(column);
                     if (type.IsEmpty()) return TextUtility.Merge("类型 ", column.Type.ToString(), " 不受支持。");
 
                     // alter table `_record` add column `_index` bigint;
@@ -407,7 +407,7 @@ namespace Apewer.Source
                     if (structure.Independent && column.Independent) continue;
 
                     // 字段。
-                    var type = GetColumnDeclaration(column);
+                    var type = Declaration(column);
                     if (type.IsEmpty()) return TextUtility.Merge("类型 ", column.Type.ToString(), " 不受支持。");
                     columns.Add(type);
                     columnsAdded++;
@@ -451,10 +451,11 @@ namespace Apewer.Source
             }
 
             // 连接数据库。
-            if (!Connect())
+            var connect = Connect();
+            if (connect.NotEmpty())
             {
                 sql = null;
-                return "连接数据库失败。";
+                return $"连接数据库失败。（{connect}）";
             }
 
             sql = GetCreateStetement(structure);
@@ -476,24 +477,40 @@ namespace Apewer.Source
         public string Initialize(Record model) => (model == null) ? "参数无效。" : Initialize(model.GetType());
 
         /// <summary>插入记录。返回错误信息。</summary>
-        public string Insert(object record)
+        public string Insert(object record, string table = null)
         {
             if (record == null) return "参数无效。";
             OrmHelper.FixProperties(record);
 
             var structure = TableStructure.Parse(record.GetType());
             if (structure == null) return "无法解析记录模型。";
+            if (string.IsNullOrEmpty(table)) table = structure.Name;
+            if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
-            var parameters = structure.CreateParameters(record, CreateDataParameter);
-            var sql = GenerateInsertStatement(structure.Name, parameters);
-            var execute = Execute(sql, parameters);
+            var ps = structure.CreateParameters(record, Parameter);
+            var psc = ps.Length;
+            if (psc < 1) return "数据模型不包含字段。";
+
+            var names = new List<string>(psc);
+            var values = new List<string>(psc);
+            foreach (var p in ps)
+            {
+                var pn = p.ParameterName;
+                names.Add("`" + p + "`");
+                values.Add("@" + p);
+            }
+            var ns = string.Join(", ", names);
+            var vs = string.Join(", ", values);
+            var sql = $"insert into `{table}` ({ns}) values ({vs}); ";
+
+            var execute = Execute(sql, ps);
             if (execute.Success) return TextUtility.Empty;
             return execute.Message;
         }
 
         /// <summary>更新记录，实体中的 Key 属性不被更新。返回错误信息。</summary>
         /// <remarks>无法更新带有 Independent 特性的模型（缺少 Key 属性）。</remarks>
-        public string Update(IRecord record)
+        public string Update(IRecord record, string table = null)
         {
             if (record == null) return "参数无效。";
             FixProperties(record);
@@ -502,10 +519,23 @@ namespace Apewer.Source
             var structure = TableStructure.Parse(record.GetType());
             if (structure == null) return "无法解析记录模型。";
             if (structure.Independent) return "无法更新带有 Independent 特性的模型。";
+            if (string.IsNullOrEmpty(table)) table = structure.Name;
+            if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
-            var parameters = structure.CreateParameters(record, CreateDataParameter, "_key");
-            var sql = GenerateUpdateStatement(structure, record.Key, parameters);
-            var execute = Execute(sql, parameters);
+            var ps = structure.CreateParameters(record, Parameter, "_key");
+            var psc = ps.Length;
+            if (psc < 1) return "数据模型不包含字段。";
+
+            var items = new List<string>(psc);
+            foreach (var p in ps)
+            {
+                var pn = p.ParameterName;
+                items.Add(TextUtility.Merge("`", pn, "` = @", pn));
+            }
+            var key = record.Key.SafeKey();
+            var sql = $"update `{table}` set {string.Join(", ", items)} where `_key`='{key}'; ";
+
+            var execute = Execute(sql, ps);
             if (execute.Success) return TextUtility.Empty;
             return execute.Message;
         }
@@ -514,7 +544,16 @@ namespace Apewer.Source
         public Result<object[]> Query(Type model, string sql) => OrmHelper.Query(this, model, sql);
 
         /// <summary></summary>
-        public Result<T[]> Query<T>(string sql) where T : class, new() => OrmHelper.Query<T>(this, sql);
+        public Result<T[]> Query<T>(string sql) where T : class, new()
+        {
+            var query = Query(sql);
+            if (!query.Success) return new Result<T[]>(query.Message);
+            var records = query.Fill<T>();
+            query.Dispose();
+
+            var result = new Result<T[]>(records);
+            return result;
+        }
 
         /// <summary>获取所有记录。Flag 为 0 时将忽略 Flag 条件。</summary>
         public Result<object[]> Query(Type model, long flag = 0) => OrmHelper.Query(this, model, (tn) =>
@@ -552,7 +591,7 @@ namespace Apewer.Source
         }
 
         /// <summary>获取记录。</summary>
-        public Result<IRecord> Get(Type model, string key, long flag = 0) => OrmHelper.Get(this, model, key, (tn, sk) =>
+        public Result<object> Get(Type model, string key, long flag = 0) => OrmHelper.Get(this, model, key, (tn, sk) =>
         {
             if (flag == 0) return $"select * from `{tn}` where `_key`='{sk}' limit 1;";
             return $"select * from `{tn}` where `_key`='{sk}' and `_flag`={flag} limit 1;";
@@ -685,14 +724,14 @@ namespace Apewer.Source
         /// <summary></summary>
         /// <exception cref="ArgumentNullException"></exception>
         /// <exception cref="InvalidOperationException"></exception>
-        internal static MySqlParameter CreateDataParameter(Parameter parameter)
+        internal static MySqlParameter Parameter(Parameter parameter)
         {
             if (parameter == null) throw new InvalidOperationException("参数无效。");
-            return CreateDataParameter(parameter.Name, parameter.Type, parameter.Size, parameter.Value);
+            return Parameter(parameter.Name, parameter.Type, parameter.Size, parameter.Value);
         }
 
         /// <summary></summary>
-        internal static MySqlParameter CreateDataParameter(string name, ColumnType type, Int32 size, object value)
+        internal static MySqlParameter Parameter(string name, ColumnType type, Int32 size, object value)
         {
             if (TextUtility.IsBlank(name)) return null;
 
@@ -756,7 +795,7 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        internal static MySqlParameter CreateDataParameter(string name, MySqlDbType type, object value, Int32 size = 0)
+        internal static MySqlParameter Parameter(string name, MySqlDbType type, object value, Int32 size = 0)
         {
             var parameter = new MySqlParameter();
             parameter.ParameterName = name;
@@ -766,7 +805,7 @@ namespace Apewer.Source
             return parameter;
         }
 
-        private static string GetColumnDeclaration(ColumnAttribute column)
+        private static string Declaration(ColumnAttribute column)
         {
             var type = TextUtility.Empty;
             var length = Math.Max(0, (int)column.Length);
@@ -814,156 +853,11 @@ namespace Apewer.Source
             return TextUtility.Merge("`", (string)column.Field, "` ", type);
         }
 
-        private static string GetParameterName(string parameter)
-        {
-            var name = TextUtility.AntiInject(parameter, 255);
-            if (name.StartsWith("@") && name.Length > 1)
-            {
-                name = name.Substring(1, name.Length - 1);
-            }
-            return name;
-        }
-
-        private static string GetParameterName(IDataParameter parameter)
-        {
-            var name = TextUtility.Empty;
-            if (parameter != null)
-            {
-                name = GetParameterName(parameter.ParameterName);
-            }
-            return name;
-        }
-
-        private static List<string> GetParametersNames(IEnumerable<IDataParameter> parameters)
-        {
-            var columns = new List<string>();
-            if (parameters != null)
-            {
-                columns.Capacity = parameters.Count();
-                var columnsAdded = 0;
-                foreach (var parameter in parameters)
-                {
-                    var name = GetParameterName(parameter);
-                    var isblank = TextUtility.IsBlank(name);
-                    if (isblank) continue;
-                    columns.Add(name);
-                    columnsAdded++;
-                }
-                columns.Capacity = columnsAdded;
-            }
-            return columns;
-        }
-
-        private static string GenerateInsertStatement(string table, List<string> columns)
-        {
-            var sql = TextUtility.Empty;
-            var tn = TextUtility.AntiInject(table, 255);
-            if (columns != null && !TextUtility.IsBlank(tn))
-            {
-                var count = columns.Count;
-                var names = new List<string>(count);
-                var values = new List<string>(count);
-                foreach (var column in columns)
-                {
-                    if (string.IsNullOrEmpty(column)) continue;
-                    names.Add($"`{column}`");
-                    values.Add($"@{column}");
-                }
-
-                var ns = string.Join(", ", names);
-                var vs = string.Join(", ", values);
-
-                sql = $"insert into `{tn}` ({ns}) values ({vs}); ";
-
-                // var sb = new StringBuilder();
-                // if (columns.Count > 0)
-                // {
-                //     sb.Append("insert into `");
-                //     sb.Append(tn);
-                //     sb.Append("` (");
-                //     for (var i = 0; i < columns.Count; i++)
-                //     {
-                //         if (i > 0) sb.Append(", ");
-                //         sb.Append("`");
-                //         sb.Append(columns[i]);
-                //         sb.Append("`");
-                //     }
-                //     sb.Append(") values (");
-                //     for (var i = 0; i < columns.Count; i++)
-                //     {
-                //         if (i > 0) sb.Append(", ");
-                //         sb.Append("@");
-                //         sb.Append(columns[i]);
-                //     }
-                //     sb.Append("); ");
-                // }
-                // sql = sb.ToString();
-            }
-            return sql;
-        }
-
-        private static string GenerateUpdateStatement(TableStructure structure, string key, List<string> columns)
-        {
-            var result = TextUtility.Empty;
-
-            var table = TextUtility.AntiInject(structure.Name, 255);
-            if (TextUtility.IsEmpty(table)) return result;
-
-            var safekey = TextUtility.AntiInject(key, 255);
-            if (TextUtility.IsEmpty(safekey)) return result;
-
-            var count = columns == null ? -1 : columns.Count;
-            if (count < 1) return result;
-
-            var items = new List<string>(count);
-            foreach (var column in columns)
-            {
-                items.Add(TextUtility.Merge("`", column, "`=@", column));
-            }
-            result = TextUtility.Merge("update `", table, "` set ", string.Join(", ", items), " where `_key`='", safekey, "'; ");
-            return result;
-        }
-
-        /// <summary>生成 INSERT INTO 语句。表名必须有效，无有效参数时将获取空结果。</summary>
-        /// <exception cref="System.ArgumentException"></exception>
-        /// <exception cref="System.ArgumentNullException"></exception>
-        public static string GenerateInsertStatement(string table, IEnumerable<IDataParameter> parameters)
-        {
-            if (table == null) throw new ArgumentNullException("table");
-            var tableName = TextUtility.AntiInject(table, 255);
-            if (TextUtility.IsBlank(tableName)) throw new ArgumentException("表名无效。", "table");
-
-            var columns = GetParametersNames(parameters);
-            if (columns.Count < 1) return TextUtility.Empty;
-
-            return GenerateInsertStatement(tableName, columns);
-        }
-
-        /// <summary>生成 UPDATE 语句，键字段名为“_key”。表名必须有效，键值必须有效，无有效参数时将获取空结果。</summary>
-        /// <exception cref="System.ArgumentException"></exception>
-        /// <exception cref="System.ArgumentNullException"></exception>
-        public static string GenerateUpdateStatement(TableStructure structure, string key, IEnumerable<IDataParameter> parameters)
-        {
-            if (structure == null) throw new ArgumentNullException("structure");
-            if (key == null) throw new ArgumentNullException("key");
-
-            var table = TextUtility.AntiInject(structure.Name, 255);
-            if (TextUtility.IsBlank(table)) throw new ArgumentException("表名无效。", "structure");
-
-            var safekey = TextUtility.AntiInject(key, 255);
-            if (TextUtility.IsBlank(safekey)) throw new ArgumentException("键值无效。", "key");
-
-            var columns = GetParametersNames(parameters);
-            if (columns.Count < 1) return TextUtility.Empty;
-
-            return GenerateUpdateStatement(structure, safekey, columns);
-        }
-
         /// <summary>获取每个数据库中，每个表的容量，单位为字节。</summary>
         public static Dictionary<string, Dictionary<string, long>> GetTablesCapacity(MySql source)
         {
             var result = new Dictionary<string, Dictionary<string, long>>();
-            if (source != null && source.Connect())
+            if (source != null && source.Connect().IsEmpty())
             {
                 var sql = "select `table_schema`, `table_name`, `engine`, `data_length`, `index_length` from `information_schema`.tables order by `table_schema`, `table_name`";
                 using (var query = (Query)source.Query(sql))

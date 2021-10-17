@@ -294,6 +294,26 @@ namespace Apewer
             return default(decimal);
         }
 
+        /// <summary>获取布尔对象。</summary>
+        public static bool Boolean(object any)
+        {
+            if (any is bool _bool) return _bool;
+            if (any is byte _byte) return _byte == 1;
+            if (any is sbyte _sbyte) return _sbyte == 1;
+            if (any is short _short) return _short == 1;
+            if (any is ushort _ushort) return _ushort == 1;
+            if (any is int _int) return _int == 1;
+            if (any is uint _uint) return _uint == 1;
+            if (any is long _long) return _long == 1;
+            if (any is ulong _ulong) return _ulong == 1;
+            if (any is string _string)
+            {
+                _string = TextUtility.Lower(_string);
+                if (_string == "true" || _string == "yes" || _string == "y") return true;
+            }
+            return false;
+        }
+
         /// <summary>获取单精度浮点对象。</summary>
         public static float Float(object number) => GetNumber(number, Convert.ToSingle, (v, d) => v / Convert.ToSingle(d));
 

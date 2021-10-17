@@ -1,4 +1,4 @@
-﻿/* 2021.10.14 */
+﻿/* 2021.11.07 */
 
 using System;
 using System.Collections.Generic;
@@ -39,7 +39,7 @@ namespace Apewer.Source
             _timeout = timeout ?? Timeout.Default;
             _path = path.IsEmpty() ? Memory : path;
             _pass = pass;
-            if (pass.IsEmpty()) _connstring = $"data source='{_path}'; password={_pass}; version=3; ";
+            if (pass.IsEmpty()) _connstring = $"data source='{_path}'; version=3; ";
             else _connstring = $"data source='{_path}'; password={_pass}; version=3; ";
         }
 
@@ -60,7 +60,7 @@ namespace Apewer.Source
 
         /// <summary>连接数据库，若未连接则尝试连接。</summary>
         /// <returns>是否已连接。</returns>
-        public bool Connect()
+        public string Connect()
         {
             if (_db == null)
             {
@@ -69,22 +69,22 @@ namespace Apewer.Source
             }
             else
             {
-                if (_db.State == ConnectionState.Open) return true;
+                if (_db.State == ConnectionState.Open) return null;
             }
             try
             {
                 _db.Open();
                 switch (_db.State)
                 {
-                    case ConnectionState.Open: return true;
-                    default: return false;
+                    case ConnectionState.Open: return null;
+                    default: return $"连接失败，当前处于 {_db.State} 状态。";
                 }
             }
             catch (Exception ex)
             {
                 Logger.Error(nameof(Sqlite), "Connection", ex, _db.ConnectionString);
                 Close();
-                return false;
+                return ex.Message;
             }
         }
 
@@ -122,7 +122,8 @@ namespace Apewer.Source
         /// <summary>启动事务。</summary>
         public string Begin(bool commit, Class<IsolationLevel> isolation)
         {
-            if (!Connect()) return "未连接。";
+            var connect = Connect();
+            if (connect.NotEmpty()) return connect;
             if (_transaction != null) return "存在已启动的事务，无法再次启动。";
             try
             {
@@ -190,7 +191,7 @@ namespace Apewer.Source
             if (string.IsNullOrEmpty(sql)) return Example.InvalidQueryStatement;
 
             var connected = Connect();
-            if (!connected) return Example.InvalidQueryConnection;
+            if (connected.NotEmpty()) return new Query(false, connected);
 
             var query = new Query();
             try
@@ -235,7 +236,7 @@ namespace Apewer.Source
             if (string.IsNullOrEmpty(sql)) return Example.InvalidExecuteStatement;
 
             var connected = Connect();
-            if (!connected) return Example.InvalidExecuteConnection;
+            if (connected.NotEmpty()) return new Execute(false, connected);
 
             lock (_locker)
             {
@@ -306,7 +307,7 @@ namespace Apewer.Source
         public string[] TableNames()
         {
             var list = new List<string>();
-            if (Connect())
+            if (Connect().IsEmpty())
             {
                 var sql = "select name from sqlite_master where type='table' order by name; ";
                 var query = (Query)Query(sql);
@@ -325,7 +326,7 @@ namespace Apewer.Source
         public string[] ViewNames()
         {
             var list = new List<string>();
-            if (Connect())
+            if (Connect().IsEmpty())
             {
                 var sql = "select name from sqlite_master where type='view' order by name; ";
                 var query = (Query)Query(sql);
@@ -344,7 +345,7 @@ namespace Apewer.Source
         public string[] ColumnNames(string table)
         {
             var list = new List<string>();
-            if (Connect())
+            if (Connect().IsEmpty())
             {
                 var t = TextUtility.AntiInject(table);
                 var sql = TextUtility.Merge("pragma table_info('", TextUtility.AntiInject(t), "'); ");
@@ -374,7 +375,8 @@ namespace Apewer.Source
             if (structure == null) return "无法解析记录模型。";
 
             // 连接数据库。
-            if (!Connect()) return "连接数据库失败。";
+            var connect = Connect();
+            if (connect.NotEmpty()) return connect;
 
             // 检查现存表。
             var exists = false;
@@ -402,8 +404,11 @@ namespace Apewer.Source
                 var sqlcolumns = new List<string>();
                 foreach (var column in structure.Columns)
                 {
-                    var type = GetColumnDeclaration(column);
-                    if (type == TextUtility.Empty) return TextUtility.Merge("类型 ", column.Type.ToString(), " 不受支持。");
+                    var type = Declaration(column);
+                    if (string.IsNullOrEmpty(type))
+                    {
+                        return TextUtility.Merge("类型 ", column.Type.ToString(), " 不受支持。");
+                    }
                     sqlcolumns.Add(type);
                 }
                 var sql = TextUtility.Merge("create table [", structure.Name, "](", TextUtility.Join(", ", sqlcolumns), "); ");
@@ -414,36 +419,88 @@ namespace Apewer.Source
         }
 
         /// <summary>插入记录。返回错误信息。</summary>
-        public string Insert(object record)
+        public string Insert(object record, string table = null)
         {
             if (record == null) return "参数无效。";
             OrmHelper.FixProperties(record);
 
+            // 解析模型，获取表名。
             var structure = TableStructure.Parse(record.GetType());
             if (structure == null) return "无法解析记录模型。";
+            if (string.IsNullOrEmpty(table)) table = structure.Name;
+            if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
-            var parameters = structure.CreateParameters(record, CreateDataParameter);
-            var sql = GenerateInsertStatement(structure.Name, (IEnumerable<IDataParameter>)parameters);
-            var execute = Execute(sql, parameters);
+            // 准备参数。
+            var ps = structure.CreateParameters(record, Parameter);
+            var psc = ps.Length;
+            if (psc < 1) return "数据模型不包含字段。";
+
+            // 合成 SQL 语句。
+            var sb = new StringBuilder();
+            sb.Append("insert into [");
+            sb.Append(table);
+            sb.Append("](");
+            for (var i = 0; i < psc; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append(ps[i].ParameterName);
+            }
+            sb.Append(") values(");
+            for (var i = 0; i < psc; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append("@");
+                sb.Append(ps[i].ParameterName);
+            }
+            sb.Append("); ");
+            var sql = sb.ToString();
+
+            // 执行。
+            var execute = Execute(sql, ps);
             if (execute.Success && execute.Rows > 0) return TextUtility.Empty;
             return execute.Message;
         }
 
         /// <summary>更新记录，实体中的 Key 属性不被更新。返回错误信息。</summary>
         /// <remarks>无法更新带有 Independent 特性的模型（缺少 Key 属性）。</remarks>
-        public string Update(IRecord record)
+        public string Update(IRecord record, string table = null)
         {
             if (record == null) return "参数无效。";
             FixProperties(record);
             SetUpdated(record);
 
+            // 解析模型，获取表名。
             var structure = TableStructure.Parse(record.GetType());
             if (structure == null) return "无法解析记录模型。";
             if (structure.Independent) return "无法更新带有 Independent 特性的模型。";
+            if (string.IsNullOrEmpty(table)) table = structure.Name;
+            if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
-            var parameters = structure.CreateParameters(record, CreateDataParameter, "_key");
-            var sql = GenerateUpdateStatement(structure.Name, record.Key, parameters);
-            var execute = Execute(sql, parameters);
+            // 准备参数。
+            var ps = structure.CreateParameters(record, Parameter, "_key");
+            var psc = ps.Length;
+            if (psc < 1) return "数据模型不包含字段。";
+
+            // 合成 SQL 语句。
+            var sb = new StringBuilder();
+            sb.Append("update [");
+            sb.Append(table);
+            sb.Append("] set ");
+            for (var i = 0; i < psc; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append("[");
+                sb.Append(ps[i].ParameterName);
+                sb.Append("] = @");
+                sb.Append(ps[i].ParameterName);
+            }
+            sb.Append(" where [_key] = '");
+            sb.Append(record.Key.SafeKey());
+            sb.Append("'; ");
+            var sql = sb.ToString();
+
+            // 执行。
+            var execute = Execute(sql, ps);
             if (execute.Success && execute.Rows > 0) return TextUtility.Empty;
             return execute.Message;
         }
@@ -452,7 +509,16 @@ namespace Apewer.Source
         public Result<object[]> Query(Type model, string sql) => OrmHelper.Query(this, model, sql);
 
         /// <summary>获取按指定语句查询到的所有记录。</summary>
-        public Result<T[]> Query<T>(string sql) where T : class, new() => OrmHelper.Query<T>(this, sql);
+        public Result<T[]> Query<T>(string sql) where T : class, new()
+        {
+            var query = Query(sql);
+            if (!query.Success) return new Result<T[]>(query.Message);
+            var records = query.Fill<T>();
+            query.Dispose();
+
+            var result = new Result<T[]>(records);
+            return result;
+        }
 
         /// <summary>查询多条记录。</summary>
         public Result<object[]> Query(Type model, long flag = 0) => OrmHelper.Query(this, model, (tn) =>
@@ -469,7 +535,7 @@ namespace Apewer.Source
         });
 
         /// <summary>获取具有指定 Key 的记录。</summary>
-        public Result<IRecord> Get(Type model, string key, long flag = 0) => OrmHelper.Get(this, model, key, (tn, sk) =>
+        public Result<object> Get(Type model, string key, long flag = 0) => OrmHelper.Get(this, model, key, (tn, sk) =>
         {
             if (flag == 0) return $"select * from [{tn}] where _key='{sk}' limit 1; ";
             return $"select * from [{tn}] where _flag={flag} and _key='{sk}' limit 1; ";
@@ -553,7 +619,7 @@ namespace Apewer.Source
             }
         }
 
-        private static string GetColumnDeclaration(ColumnAttribute column)
+        private static string Declaration(ColumnAttribute column)
         {
             var type = TextUtility.Empty;
             var length = NumberUtility.Restrict(column.Length, 0, 255).ToString();
@@ -567,6 +633,9 @@ namespace Apewer.Source
                     break;
                 case ColumnType.Float:
                     type = "real";
+                    break;
+                case ColumnType.DateTime:
+                    type = "datetime";
                     break;
                 case ColumnType.VarChar:
                     type = TextUtility.Merge("varchar(", length, ")");
@@ -595,20 +664,20 @@ namespace Apewer.Source
                 default:
                     return TextUtility.Empty;
             }
-            return TextUtility.Merge("[", (object)column.Field, "] ", type);
+            return TextUtility.Merge("[", column.Field, "] ", type);
         }
 
         /// <summary>创建参数。</summary>
         /// <exception cref="ArgumentNullException"></exception>
         /// <exception cref="InvalidOperationException"></exception>
-        public static SQLiteParameter CreateDataParameter(Parameter parameter)
+        public static SQLiteParameter Parameter(Parameter parameter)
         {
             if (parameter == null) throw new InvalidOperationException("参数无效。");
-            return CreateDataParameter(parameter.Name, parameter.Type, parameter.Size, parameter.Value);
+            return Parameter(parameter.Name, parameter.Type, parameter.Size, parameter.Value);
         }
 
         /// <summary>创建参数。</summary>
-        public static SQLiteParameter CreateDataParameter(string name, ColumnType type, int size, object value)
+        public static SQLiteParameter Parameter(string name, ColumnType type, int size, object value)
         {
             var n = TextUtility.Trim(name);
             if (TextUtility.IsBlank(n)) return null;
@@ -652,28 +721,22 @@ namespace Apewer.Source
         }
 
         /// <summary>创建参数。</summary>
-        public static SQLiteParameter CreateDataParameter(string name, string type, int size, object value)
+        public static IDbDataParameter Parameter(string field, DbType type, int size, object value)
         {
-            var v = value;
-            if (value is string && value != null && size > 0)
-            {
-                v = TextUtility.Left((string)value, size);
-            }
-
             var p = new SQLiteParameter();
-            p.ParameterName = name;
-            p.TypeName = type;
-            p.Value = v;
+            p.ParameterName = field;
+            p.DbType = type;
             p.Size = size;
+            p.Value = value;
             return p;
         }
 
         /// <summary>创建参数。</summary>
-        public static SQLiteParameter CreateDataParameter(string name, string type, object value)
+        public static IDbDataParameter Parameter(string field, DbType type, object value)
         {
             var p = new SQLiteParameter();
-            p.ParameterName = name;
-            p.TypeName = type;
+            p.ParameterName = field;
+            p.DbType = type;
             p.Value = value;
             return p;
         }
@@ -681,10 +744,12 @@ namespace Apewer.Source
         /// <summary>备份数据库，返回错误信息。</summary>
         public static string Backup(Sqlite source, Sqlite destination)
         {
-            if (source == null) return "SQLite Backup Failed: Invalid Source";
-            if (destination == null) return "SQLite Backup Failed: Invalid Destination";
-            if (!source.Connect()) return "SQLite Backup Failed: Invalid Source Connection";
-            if (!destination.Connect()) return "SQLite Backup Failed: Invalid Destination Connection";
+            if (source == null) return "备份失败：源无效。";
+            if (destination == null) return "备份失败：目标无效。";
+            var sConnect = source.Connect();
+            if (sConnect.NotEmpty()) return sConnect;
+            var dConnect = source.Connect();
+            if (dConnect.NotEmpty()) return dConnect;
 
             lock (source._locker)
             {
@@ -703,153 +768,11 @@ namespace Apewer.Source
             }
         }
 
-        /// <summary>创建参数。</summary>
-        public static IDbDataParameter CreateParameter(string field, DbType type, int size, object value)
-        {
-            var p = new SQLiteParameter();
-            p.ParameterName = field;
-            p.DbType = type;
-            p.Size = size;
-            p.Value = value;
-            return p;
-        }
-
-        /// <summary>创建参数。</summary>
-        public static IDbDataParameter CreateParameter(string field, DbType type, object value)
-        {
-            var p = new SQLiteParameter();
-            p.ParameterName = field;
-            p.DbType = type;
-            p.Value = value;
-            return p;
-        }
-
         /// <summary>整理数据库，压缩未使用的空间。</summary>
         public const string Vacuum = "vacuum";
 
         /// <summary>内存数据库的地址。</summary>
         public const string Memory = ":memory:";
-
-        #endregion
-
-        #region 生成 SQL 语句
-
-        /// <summary>生成 INSERT INTO 语句。表名必须有效，无有效参数时将获取空结果。</summary>
-        /// <exception cref="System.ArgumentException"></exception>
-        /// <exception cref="System.ArgumentNullException"></exception>
-        public static string GenerateInsertStatement(string table, IEnumerable<IDataParameter> parameters)
-        {
-            if (table == null) throw new ArgumentNullException(nameof(table));
-            var t = TextUtility.AntiInject(table, 255);
-            if (TextUtility.IsBlank(t)) throw new ArgumentException("表名无效。", nameof(table));
-
-            var cs = GetParametersNames(parameters);
-            if (cs.Count < 1) return TextUtility.Empty;
-
-            return GenerateInsertStatement(t, cs);
-        }
-
-        private static string GetParameterName(string parameter)
-        {
-            var name = TextUtility.AntiInject(parameter, 255);
-            if (name.StartsWith("@") && name.Length > 1)
-            {
-                name = name.Substring(1, name.Length - 1);
-            }
-            return name;
-        }
-
-        private static string GetParameterName(IDataParameter parameter)
-        {
-            var name = TextUtility.Empty;
-            if (parameter != null)
-            {
-                name = GetParameterName(parameter.ParameterName);
-            }
-            return name;
-        }
-
-        private static List<string> GetParametersNames(IEnumerable<IDataParameter> parameters)
-        {
-            var columns = new List<string>();
-            if (parameters != null)
-            {
-                foreach (var parameter in parameters)
-                {
-                    var name = GetParameterName(parameter);
-                    var isblank = TextUtility.IsBlank(name);
-                    if (isblank) continue;
-                    columns.Add(name);
-                }
-            }
-            return columns;
-        }
-
-        private static string GenerateInsertStatement(string table, List<string> columns)
-        {
-            var r = TextUtility.Empty;
-            var t = TextUtility.AntiInject(table, 255);
-            if (columns != null && !TextUtility.IsBlank(t))
-            {
-                var count = 0;
-                var names = new List<string>();
-                var values = new List<string>();
-                foreach (var column in columns)
-                {
-                    //names.Add(TextGenerator.Merge("[", column, "]"));
-                    names.Add(TextUtility.Merge(column));
-                    values.Add("@" + column);
-                    count += 1;
-                }
-                var sb = new StringBuilder();
-                if (count > 0)
-                {
-                    sb.Append("insert into [", t, "](", TextUtility.Join(", ", names), ") ");
-                    sb.Append("values(", TextUtility.Join(", ", values), "); ");
-                }
-                r = sb.ToString();
-            }
-            return r;
-        }
-
-        private static string GenerateUpdateStatement(string table, string key, List<string> columns)
-        {
-            var result = TextUtility.Empty;
-            var t = TextUtility.AntiInject(table, 255);
-            var k = TextUtility.AntiInject(key, 255);
-            if (columns != null && !TextUtility.IsBlank(t) && !TextUtility.IsBlank(k))
-            {
-                var items = new List<string>();
-                foreach (var column in columns)
-                {
-                    items.Add(TextUtility.Merge("[", column, "]=@", column));
-                }
-                if (items.Count > 0)
-                {
-                    result = TextUtility.Merge("update [", t, "] set ", TextUtility.Join(", ", items), " where [_key]='", k, "'; ");
-                }
-            }
-            return result;
-        }
-
-        /// <summary>生成 UPDATE 语句，键字段名为“_key”。表名必须有效，键值必须有效，无有效参数时将获取空结果。</summary>
-        /// <exception cref="System.ArgumentException"></exception>
-        /// <exception cref="System.ArgumentNullException"></exception>
-        public static string GenerateUpdateStatement(string table, string key, IEnumerable<IDataParameter> parameters)
-        {
-            if (table == null) throw new ArgumentNullException("argTable");
-            var t = TextUtility.AntiInject(table, 255);
-            if (TextUtility.IsBlank(t)) throw new ArgumentException("表名无效。", nameof(table));
-
-            if (key == null) throw new ArgumentNullException("argKey");
-            var k = TextUtility.AntiInject(key, 255);
-            if (TextUtility.IsBlank(k)) throw new ArgumentException("键值无效。", nameof(key));
-
-            var columns = GetParametersNames(parameters);
-            if (columns.Count < 1) return TextUtility.Empty;
-
-            return GenerateUpdateStatement(t, k, columns);
-        }
 
         #endregion
 

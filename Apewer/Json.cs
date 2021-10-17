@@ -9,6 +9,7 @@ using System.Dynamic;
 using System.IO;
 #endif
 using System.Reflection;
+using System.Runtime.Serialization;
 using System.Text;
 
 namespace Apewer
@@ -1517,6 +1518,25 @@ namespace Apewer
             }
         }
 
+        static void Add(object entity, object item, int index)
+        {
+            try
+            {
+                if (entity is Array array)
+                {
+                    array.SetValue(item, index);
+                }
+                else if (entity is IList list)
+                {
+                    list.Add(entity);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (_throw) throw ex;
+            }
+        }
+
         internal static void Array(object array, Json json, bool ignoreCase, string ignoreCharacters, bool force)
         {
             if (array == null) return;
@@ -1524,83 +1544,54 @@ namespace Apewer
             if (json.TokenType != JTokenType.Array) return;
 
             var type = array.GetType();
-            var subtypes = type.GetGenericArguments();
-            if (subtypes.Length < 1) return;
-            var subtype = subtypes[0];
-
-            var methods = type.GetMethods();
-            var add = null as MethodInfo;
-            foreach (var method in methods)
+            var subtype = null as Type;
+            if (array is Array)
             {
-                if (method.Name == "Add")
-                {
-                    var parameters = method.GetParameters();
-                    if (parameters.Length == 1)
-                    {
-                        if (parameters[0].ParameterType.FullName == subtype.FullName)
-                        {
-                            add = method;
-                            break;
-                        }
-                    }
-                }
+                string typeName = array.GetType().FullName.Replace("[]", string.Empty);
+                subtype = array.GetType().Assembly.GetType(typeName);
             }
-            if (add == null) return;
+            else
+            {
+                var subtypes = type.GetGenericArguments();
+                if (subtypes.Length < 1) return;
+                subtype = subtypes[0];
+            }
 
             var jis = json.GetItems();
-            foreach (var ji in jis)
+            for (var index = 0; index < jis.Length; index++)
             {
-                var parameter = new object[1] { null };
-                if (subtype.FullName == typeof(Json).FullName)
-                {
-                    parameter[0] = ji;
-                    add.Invoke(array, parameter);
-                }
+                var ji = jis[index];
+                if (subtype.Equals(typeof(Json))) Add(array, ji, index);
+                else if (subtype.Equals(typeof(string))) Add(array, (ji.TokenType == JTokenType.Null) ? null : ji.Text, index);
+                else if (subtype.Equals(typeof(byte))) Add(array, NumberUtility.Byte(ji.Text), index);
+                else if (subtype.Equals(typeof(short))) Add(array, NumberUtility.Int16(ji.Text), index);
+                else if (subtype.Equals(typeof(int))) Add(array, NumberUtility.Int32(ji.Text), index);
+                else if (subtype.Equals(typeof(long))) Add(array, NumberUtility.Int64(ji.Text), index);
+                else if (subtype.Equals(typeof(sbyte))) Add(array, NumberUtility.SByte(ji.Text), index);
+                else if (subtype.Equals(typeof(ushort))) Add(array, NumberUtility.UInt16(ji.Text), index);
+                else if (subtype.Equals(typeof(uint))) Add(array, NumberUtility.UInt32(ji.Text), index);
+                else if (subtype.Equals(typeof(ulong))) Add(array, NumberUtility.UInt64(ji.Text), index);
+                else if (subtype.Equals(typeof(float))) Add(array, NumberUtility.Single(ji.Text), index);
+                else if (subtype.Equals(typeof(double))) Add(array, NumberUtility.Double(ji.Text), index);
+                else if (subtype.Equals(typeof(decimal))) Add(array, NumberUtility.Decimal(ji.Text), index);
                 else
                 {
-                    switch (subtype.FullName)
+                    var serializable = force ? true : CanSerialize(subtype, false);
+                    if (serializable && (ji is Json))
                     {
-                        case "System.String":
-                            parameter[0] = (ji.TokenType == JTokenType.Null) ? null : ji.Text;
-                            add.Invoke(array, parameter);
-                            break;
-                        case "System.Int32":
-                            parameter[0] = NumberUtility.Int32(ji.Text);
-                            add.Invoke(array, parameter);
-                            break;
-                        case "System.Int64":
-                            parameter[0] = NumberUtility.Int64(ji.Text);
-                            add.Invoke(array, parameter);
-                            break;
-                        case "System.Double":
-                            parameter[0] = NumberUtility.Double(ji.Text);
-                            add.Invoke(array, parameter);
-                            break;
-                        case "System.Decimal":
-                            parameter[0] = NumberUtility.Decimal(ji.Text);
-                            add.Invoke(array, parameter);
-                            break;
-                        default:
-                            var serializable = force ? true : CanSerialize(subtype, false);
-                            if (serializable && (ji is Json))
-                            {
-                                switch (ji.TokenType)
-                                {
-                                    case JTokenType.Object:
-                                        var subobject = Activator.CreateInstance(subtype);
-                                        Object(subobject, ji, ignoreCase, ignoreCharacters, force);
-                                        parameter[0] = subobject;
-                                        add.Invoke(array, parameter);
-                                        break;
-                                    case JTokenType.Array:
-                                        var subarray = Activator.CreateInstance(subtype);
-                                        Array(subarray, ji, ignoreCase, ignoreCharacters, force);
-                                        parameter[0] = subarray;
-                                        add.Invoke(array, parameter);
-                                        break;
-                                }
-                            }
-                            break;
+                        switch (ji.TokenType)
+                        {
+                            case JTokenType.Object:
+                                var subobject = Activator.CreateInstance(subtype);
+                                Object(subobject, ji, ignoreCase, ignoreCharacters, force);
+                                Add(array, subobject, index);
+                                break;
+                            case JTokenType.Array:
+                                var subarray = Activator.CreateInstance(subtype);
+                                Array(subarray, ji, ignoreCase, ignoreCharacters, force);
+                                Add(array, subarray, index);
+                                break;
+                        }
                     }
                 }
             }
@@ -1615,6 +1606,7 @@ namespace Apewer
             var setter = property.GetSetMethod();
             if (setter == null) return;
 
+            var pt = property.PropertyType;
             var ptname = property.PropertyType.FullName;
             var parameter = new object[1] { null };
 
@@ -1665,7 +1657,8 @@ namespace Apewer
                         setter.Invoke(entity, parameter);
                         break;
                     default:
-                        var serializable = force ? true : CanSerialize(property.PropertyType, false);
+                        var serializable = force;
+                        if (!serializable) serializable = CanSerialize(property.PropertyType, false);
                         if (serializable && (value is Json))
                         {
                             switch (((Json)value).TokenType)
@@ -1677,7 +1670,17 @@ namespace Apewer
                                     setter.Invoke(entity, parameter);
                                     break;
                                 case JTokenType.Array:
-                                    var subarray = Activator.CreateInstance(property.PropertyType);
+                                    object subarray;
+                                    if (pt.BaseType != null && pt.BaseType.Equals(typeof(Array)))
+                                    {
+                                        subarray = new object();
+                                        var length = ((Json)value).GetItems().Length;
+                                        subarray = pt.InvokeMember("Set", BindingFlags.CreateInstance, null, subarray, new object[] { length });
+                                    }
+                                    else
+                                    {
+                                        subarray = Activator.CreateInstance(property.PropertyType);
+                                    }
                                     Array(subarray, (Json)value, ignoreCase, ignoreCharacters, force);
                                     parameter[0] = subarray;
                                     setter.Invoke(entity, parameter);
@@ -1994,6 +1997,14 @@ namespace Apewer
         private static bool CanSerialize(Type type, bool inherit = false)
         {
             if (type == null) return false;
+
+            if (type.BaseType.Equals(typeof(Array))) return true;
+
+            var interfaces = type.GetInterfaces();
+            foreach (var i in interfaces)
+            {
+                if (i.Equals(typeof(IList))) return true;
+            }
 
             if (type.Equals(typeof(object))) return false;
             var sas = type.GetCustomAttributes(typeof(SerializableAttribute), inherit);

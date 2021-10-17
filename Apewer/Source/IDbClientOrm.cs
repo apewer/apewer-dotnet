@@ -20,13 +20,15 @@ namespace Apewer.Source
 
         /// <summary>插入记录。</summary>
         /// <param name="record">要插入的记录实体。</param>
+        /// <param name="table">插入到指定表。当不指定时，由 record 类型决定。</param>
         /// <returns>错误信息。当成功时候返回空字符串。</returns>
-        public string Insert(object record);
+        public string Insert(object record, string table = null);
 
         /// <summary>更新记录。</summary>
         /// <param name="record">要插入的记录实体。</param>
+        /// <param name="table">插入到指定表。当不指定时，由 record 类型决定。</param>
         /// <returns>错误信息。当成功时候返回空字符串。</returns>
-        public string Update(IRecord record);
+        public string Update(IRecord record, string table = null);
 
         /// <summary>获取指定类型的主键，按 Flag 属性筛选。</summary>
         /// <param name="model">要查询的类型。</param>
@@ -41,7 +43,7 @@ namespace Apewer.Source
         /// <param name="model">目标记录的类型。</param>
         /// <param name="key">目标记录的主键。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<IRecord> Get(Type model, string key, long flag = 0);
+        public Result<object> Get(Type model, string key, long flag = 0);
 
         /// <summary>获取具有指定 Key 的记录，并要求记录具有指定的 Flag 属性。</summary>
         /// <param name="key">目标记录的主键。</param>

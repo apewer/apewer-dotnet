@@ -12,7 +12,7 @@ using System.Reflection;
 using System.Text;
 
 /// <summary>扩展方法。</summary>
-public static class Extensions
+public static class Extensions_Apewer
 {
 
     #region Class Utility
@@ -77,22 +77,25 @@ public static class Extensions
 
     #region String、StringBuilder
 
-    /// <summary>获取 Byte 对象。</summary>
+    /// <summary>转换为 Boolean 值。</summary>
+    public static bool Boolean(this object @this) => NumberUtility.Boolean(@this);
+
+    /// <summary>转换为 Byte 值。</summary>
     public static byte Byte(this object @this) => NumberUtility.Byte(@this);
 
-    /// <summary>获取 Int32 对象。</summary>
+    /// <summary>转换为 Int32 值。</summary>
     public static int Int32(this object @this) => NumberUtility.Int32(@this);
 
-    /// <summary>获取 Int64 对象。</summary>
+    /// <summary>转换为 Int64 值。</summary>
     public static long Int64(this object @this) => NumberUtility.Int64(@this);
 
-    /// <summary>获取 Decimal 对象。</summary>
+    /// <summary>转换为 Decimal 值。</summary>
     public static decimal Decimal(this object @this) => NumberUtility.Decimal(@this);
 
-    /// <summary>获取单精度浮点对象。</summary>
+    /// <summary>转换为单精度浮点值。</summary>
     public static float Float(this object @this) => NumberUtility.Float(@this);
 
-    /// <summary>获取双精度浮点对象。</summary>
+    /// <summary>转换为双精度浮点值。</summary>
     public static double Double(this object @this) => NumberUtility.Double(@this);
 
     /// <summary>将文本转换为字节数组，默认使用 UTF-8。</summary>
@@ -288,20 +291,20 @@ public static class Extensions
     public static void Exception(this Logger logger, object sender, Exception exception) => logger?.InnerException(sender, exception);
 
     /// <summary>记录错误。多个 Content 参数将以“ | ”分隔。</summary>
-    public static void Error(this Logger logger, object sender, params object[] content) => logger?.InnerError(logger, sender, content);
+    public static void Error(this Logger logger, object sender, params object[] content) => logger?.InnerError(sender, content);
 
     /// <summary>记录警告。多个 Content 参数将以“ | ”分隔。</summary>
-    public static void Warning(this Logger logger, object sender, params object[] content) => logger?.InnerWarning(logger, sender, content);
+    public static void Warning(this Logger logger, object sender, params object[] content) => logger?.InnerWarning(sender, content);
 
     /// <summary>记录警告。多个 Content 参数将以“ | ”分隔。</summary>
-    public static void Info(this Logger logger, object sender, params object[] content) => logger?.InnerInfo(logger, sender, content);
+    public static void Info(this Logger logger, object sender, params object[] content) => logger?.InnerInfo(sender, content);
 
     /// <summary>记录文本。多个 Content 参数将以“ | ”分隔。</summary>
-    public static void Text(this Logger logger, object sender, params object[] content) => logger?.InnerText(logger, sender, content);
+    public static void Text(this Logger logger, object sender, params object[] content) => logger?.InnerText(sender, content);
 
     /// <summary>记录调试。多个 Content 参数将以“ | ”分隔。</summary>
     [Conditional("DEBUG")]
-    public static void Debug(this Logger logger, object sender, params object[] content) => logger?.InnerDebug(logger, sender, content);
+    public static void Debug(this Logger logger, object sender, params object[] content) => logger?.InnerDebug(sender, content);
 
     #endregion
 

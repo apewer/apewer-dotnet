@@ -1,0 +1,30 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+	<system.web>
+		<compilation targetFramework="4.6.1" debug="true" />
+		<customErrors mode="Off" />
+		<globalization fileEncoding="utf-8" />
+		<httpRuntime targetFramework="4.0" maxRequestLength="2147483647" executionTimeout="3600" enableVersionHeader="false" requestPathInvalidCharacters="" />
+		<sessionState mode="Off" />
+		<pages controlRenderingCompatibilityVersion="4.0" />
+	</system.web>
+	<system.webServer>
+		<handlers>
+			<add name="HttpHandler" path="*" verb="*" type="Apewer.Web.ApiProgram" />
+		</handlers>
+		<modules runAllManagedModulesForAllRequests="true">
+			<add name="HttpModule" type="Apewer.Web.ApiProgram" />
+		</modules>
+		<security>
+			<requestFiltering allowDoubleEscaping="true">
+				<fileExtensions>
+					<clear />
+				</fileExtensions>
+				<hiddenSegments>
+					<clear />
+				</hiddenSegments>
+				<requestLimits maxAllowedContentLength="2147483647" />
+			</requestFiltering>
+		</security>
+	</system.webServer>
+</configuration>

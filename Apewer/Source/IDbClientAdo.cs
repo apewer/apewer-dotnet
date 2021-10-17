@@ -18,8 +18,8 @@ namespace Apewer.Source
         /// <summary>数据库当前在线，表示连接可用。</summary>
         bool Online { get; }
 
-        /// <summary>连接数据库，若未连接则尝试连接，获取连接成功的状态。</summary>
-        bool Connect();
+        /// <summary>连接数据库，若未连接则尝试连接，返回错误信息。</summary>
+        string Connect();
 
         #endregion
 

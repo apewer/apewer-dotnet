@@ -60,9 +60,7 @@ namespace Apewer.Web
                 Provider.Options = Options;
 
                 // 检查执行的前提条件，获取 Method 和 URL。
-                var check = Provider.PreInvoke();
-                if (!string.IsNullOrEmpty(check)) return check;
-                check = Check();
+                var check = Check();
                 if (!string.IsNullOrEmpty(check)) return check;
 
                 // 准备请求和响应模型。

@@ -49,6 +49,9 @@ namespace Apewer.Source
         /// <summary>主键。</summary>
         public ColumnAttribute Key { get => _key; }
 
+        /// <summary>记录标记。</summary>
+        public ColumnAttribute Flag { get => _flag; }
+
         /// <summary>列信息。</summary>
         public ColumnAttribute[] Columns { get => _columns; }
 
@@ -140,25 +143,33 @@ namespace Apewer.Source
 
         #region TableAttribute
 
-        /// <summary>限定表名称/列名称。</summary>
-        /// <param name="name">名称。</param>
-        /// <param name="startWithUnderline">名称以下划线开始。</param>
-        internal static string RestrictName(string name, bool startWithUnderline)
+        // 限定表名称/列名称。
+        static string RestrictName(string name, bool underline = false, bool english = false)
         {
-            if (name == null || name == Constant.EmptyString) return Constant.EmptyString;
-            var lower = name.ToLower();
-            var available = TextUtility.Merge("_", Constant.NumberCollection, Constant.LowerCollection);
-            var sb = new StringBuilder();
-            foreach (var c in lower)
+            if (string.IsNullOrEmpty(name)) return null;
+            var str = name;
+
+            // 限定名称仅使用英文和数字。
+            if (english)
             {
-                if (available.IndexOf(c) >= 0) sb.Append(c);
+                const string available = "_0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+                var chars = new ArrayBuilder<char>();
+                var strChars = str.ToCharArray();
+                var strLength = strChars.Length > 255 ? 255 : strChars.Length;
+                for (var i = 0; i < strLength; i++)
+                {
+                    if (available.IndexOf(strChars[i]) > -1) chars.Add(strChars[i]);
+                }
+                str = new string(chars.Export());
             }
-            lower = sb.ToString();
-            if (startWithUnderline && !lower.StartsWith("_")) lower = TextUtility.Merge("_", lower);
-            while (lower.Length > 2 && lower.StartsWith("__")) lower = lower.Substring(1);
-            if (lower == "_" || lower == Constant.EmptyString) return Constant.EmptyString;
-            if (lower.Length > 255) lower = lower.Substring(0, 255);
-            return lower;
+
+            // 以下划线开始。
+            if (underline)
+            {
+                if (!str.StartsWith("_")) str = TextUtility.Merge("_", str);
+            }
+            
+            return str;
         }
 
         static IDataParameter CreateParameter(object record, ColumnAttribute ca, Func<Parameter, IDataParameter> callback)

@@ -644,11 +644,14 @@ namespace Apewer
         /// <summary>返回此字符串的安全键副本，只保留数据记录主键中可能出现的字符，默认限制长度为 255 字符。</summary>
         public static string SafeKey(string text, int maxLength = 255)
         {
-            if (string.IsNullOrEmpty(text)) return Constant.EmptyString;
-            var input = Lower(text);
+            if (string.IsNullOrEmpty(text)) return Empty;
+            var input = text;
 
             var max = maxLength;
             if (max < 1 || max > input.Length) max = input.Length;
+
+            // 允许用于主键值的字符。
+            const string KeyCollection = "-_0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
             var sb = new StringBuilder();
             var total = input.Length;
@@ -656,7 +659,7 @@ namespace Apewer
             for (var i = 0; i < total; i++)
             {
                 var c = input[i];
-                if (Constant.KeyCollection.IndexOf(c) < 0) continue;
+                if (KeyCollection.IndexOf(c) < 0) continue;
                 sb.Append(c);
                 length += 1;
                 if (length >= max) break;

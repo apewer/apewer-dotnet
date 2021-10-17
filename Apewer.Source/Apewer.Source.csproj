@@ -32,17 +32,6 @@
 		<PackageReference Include="System.Text.Encoding.CodePages" Version="4.4.0" />
 	</ItemGroup>
 
-	<!-- .NET Core 3.1 -->
-	<PropertyGroup>
-		<DefineConstants Condition="'$(TargetFramework)'=='netcoreapp3.1'">$(DefineConstants);MYSQL_6_10;</DefineConstants>
-	</PropertyGroup>
-	<ItemGroup Condition="'$(TargetFramework)'=='netcoreapp3.1'">
-		<PackageReference Include="System.Configuration.ConfigurationManager" Version="4.4.1" />
-		<PackageReference Include="System.Data.SqlClient" Version="4.4.3" />
-		<PackageReference Include="System.Security.Permissions" Version="4.4.1" />
-		<PackageReference Include="System.Text.Encoding.CodePages" Version="4.4.0" />
-	</ItemGroup>
-
 	<!-- .NET Framework 4.0 -->
 	<PropertyGroup>
 		<DefineConstants Condition="'$(TargetFramework)'=='net40'">$(DefineConstants);MYSQL_6_9;</DefineConstants>

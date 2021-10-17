@@ -14,15 +14,19 @@ namespace Apewer.Source
     public abstract class Record : IRecord
     {
 
-        const int KeyLength = 191;
+        const int KeyLength = 32;
 
         private string _key = null;
         private long _flag = 0;
 
         /// <summary>记录主键，一般使用 GUID 的字符串形式。</summary>
-        /// <remarks>带有 Independent 特性的模型不包含此属性。</remarks>
+        /// <remarks>
+        /// <para>注：</para>
+        /// <para>1. 默认长度为 32，需要修改长度时应该重写此属性；</para>
+        /// <para>2. 带有 Independent 特性的模型不包含此属性。</para>
+        /// </remarks>
         [Column("_key", ColumnType.NVarChar, KeyLength)]
-        public string Key { get { return _key; } set { _key = Compact(value, KeyLength); } }
+        public virtual string Key { get { return _key; } set { _key = Compact(value, KeyLength); } }
 
         /// <summary>记录的标记，Int64 类型，区分记录的状态。</summary>
         /// <remarks>带有 Independent 特性的模型不包含此属性。</remarks>
@@ -30,7 +34,7 @@ namespace Apewer.Source
         public long Flag { get { return _flag; } set { _flag = value; } }
 
         /// <summary>重置 Key 属性的值。</summary>
-        public virtual void ResetKey() => _key = TextUtility.Key();
+        public virtual void ResetKey() => Key = TextUtility.Key();
 
         /// <summary></summary>
         public Record() => ResetKey();

@@ -14,7 +14,7 @@
 	<!-- 程序集信息 -->
 	<PropertyGroup>
 		<Product>Apewer Libraries</Product>
-		<Version>6.4.2</Version>
+		<Version>6.5.0</Version>
 	</PropertyGroup>
 
 	<!-- NuGet -->

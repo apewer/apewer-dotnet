@@ -127,6 +127,7 @@ namespace Apewer.Web
             if (type.IsAbstract) return null;
             if (type.IsGenericType) return null;
             if (type.GetGenericArguments().NotEmpty()) return null;
+            if (!RuntimeUtility.CanNew(type)) return null;
 
             // 检查类型的特性。
             var apis = type.GetCustomAttributes(typeof(ApiAttribute), false);

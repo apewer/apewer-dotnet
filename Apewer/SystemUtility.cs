@@ -22,6 +22,24 @@ namespace Apewer
 
 #endif
 
+        /// <summary></summary>
+        public static void SetConsoleCtrlCancel(Func<bool> exit)
+        {
+            const string postfix = " - 按 CTRL + C 可安全退出";
+            var title = Console.Title;
+            if (!title.EndsWith(postfix))
+            {
+                title = title + postfix;
+                Console.Title = title;
+            }
+
+            if (exit == null) return;
+            Console.CancelKeyPress += (s, e) =>
+            {
+                e.Cancel = !exit();
+            };
+        }
+
     }
 
 }

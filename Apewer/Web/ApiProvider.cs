@@ -16,13 +16,13 @@ namespace Apewer.Web
 
         #region Implement
 
-        /// <summary>调用前的检查，可返回错误信息。</summary>
+        /// <summary>调用前的检查，可返回错误信息以终止调用。</summary>
         public virtual string PreInvoke() { return null; }
 
-        /// <summary>读取请求前的检查，可返回错误信息。</summary>
+        /// <summary>读取请求前的检查，可返回错误信息以忽略 POST 内容。</summary>
         public virtual string PreRead() { return null; }
 
-        /// <summary>写入响应前的检查，可返回错误信息。</summary>
+        /// <summary>写入响应前的检查，可返回错误信息以终止输出。</summary>
         public virtual string PreWrite() { return null; }
 
         /// <summary>结束本次请求和响应。</summary>

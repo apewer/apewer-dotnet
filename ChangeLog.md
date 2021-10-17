@@ -1,6 +1,21 @@
 ﻿
 ### 最新提交
 
+### 6.5.0
+- Cron：新增 CronAttribute，取代 Source 中的 Cron，并支持 Dispose；
+- Json：修正 Json 转为 T[] 的问题；
+- Source：修正 FixProperties 强制重置 Key 的问题；
+- Source：Record 主键长度调整为 32；
+- Soruce：修正 ORM 的 Get 方法；
+- Source：不再默认添加下划线；
+- Source：Insert 和 Update 支持指定表名；
+- Source：SqlClient 支持解析表结构；
+- Source：去除 Table 和 Column 默认的下划线；
+- Source：Connect 现在返回错误信息；
+- Source：IRecordStamp 使用本地时间（原为 UTC 时间）；
+- Web：ApiEntiry 增加 CanNew 检查；
+- Web：增加预置资源。
+
 ### 6.4.2
 - ArrayBuilder：修正 512 长度无法扩展的问题。
 

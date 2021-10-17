@@ -13,7 +13,7 @@ namespace Apewer
         string _remark = null;
 
         /// <summary>无依赖特性。</summary>
-        public IndependentAttribute(string remark) => _remark = remark;
+        public IndependentAttribute(string remark = null) => _remark = remark;
 
         /// <summary>备注。</summary>
         public string Remark

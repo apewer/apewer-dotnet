@@ -114,22 +114,22 @@ namespace Apewer
         }
 
         /// <summary>记录错误。多个 Content 参数将以“ | ”分隔。</summary>
-        internal void InnerError(object sender, params object[] content) => Colorful(sender, "Error", DarkRed, content, null, OnError);
+        internal void InnerError(object sender, object[] content) => Colorful(sender, "Error", DarkRed, content, null, OnError);
 
         /// <summary>记录警告。多个 Content 参数将以“ | ”分隔。</summary>
-        internal void InnerWarning(object sender, params object[] content) => Colorful(sender, "Warning", DarkYellow, content, null, OnWarning);
+        internal void InnerWarning(object sender, object[] content) => Colorful(sender, "Warning", DarkYellow, content, null, OnWarning);
 
         /// <summary>记录警告。多个 Content 参数将以“ | ”分隔。</summary>
-        internal void InnerInfo(object sender, params object[] content) => Colorful(sender, "Info", DarkBlue, content, null, OnInfo);
+        internal void InnerInfo(object sender, object[] content) => Colorful(sender, "Info", DarkBlue, content, null, OnInfo);
 
         /// <summary>记录文本。多个 Content 参数将以“ | ”分隔。</summary>
-        internal void InnerText(object sender, params object[] content) => Colorful(sender, "Text", null, content, null, OnText);
+        internal void InnerText(object sender, object[] content) => Colorful(sender, "Text", null, content, null, OnText);
 
         /// <summary>记录调试。多个 Content 参数将以“ | ”分隔。</summary>
         [Conditional("DEBUG")]
-        internal void InnerDebug(object sender, params object[] content) => Colorful(sender, "Debug", null, content, null, OnDebug);
+        internal void InnerDebug(object sender, object[] content) => Colorful(sender, "Debug", null, content, null, OnDebug);
 
-        private void Write(object sender, params object[] content) => Colorful(sender, null, null, content, null, null);
+        private void Write(object sender, object[] content) => Colorful(sender, null, null, content, null, null);
 
         /// <summary>创建新实例。</summary>
         public Logger()

@@ -59,10 +59,10 @@ namespace Apewer.Source
         #region IQuery -> IRecord
 
         /// <summary>读取所有行，生成列表。</summary>
-        public static T[] Fill<T>(IQuery query) where T : class, new() => As<object, T>(Fill(query, typeof(T)));
+        public static T[] Fill<T>(this IQuery query) where T : class, new() => As<object, T>(Fill(query, typeof(T)));
 
         /// <summary>读取所有行填充到 T，组成 T[]。</summary>
-        public static object[] Fill(IQuery query, Type model)
+        public static object[] Fill(this IQuery query, Type model)
         {
             if (query == null) return new object[0];
             if (model == null) return new object[0];
@@ -76,7 +76,7 @@ namespace Apewer.Source
         }
 
         /// <summary>获取指定列的所有值，无效值不加入结果。</summary>
-        public static T[] Column<T>(IQuery query, Func<int, T> filler)
+        public static T[] Column<T>(this IQuery query, Func<int, T> filler)
         {
             if (query == null || filler == null) return new T[0];
 
@@ -105,7 +105,7 @@ namespace Apewer.Source
         /// <summary>将 Query 的行，填充到模型实体。</summary>
         /// <remarks>填充失败时返回 NULL 值。</remarks>
         /// <exception cref="Exception"></exception>
-        public static IRecord Row(IQuery query, int rowIndex, Type model, TableStructure structure)
+        public static object Row(IQuery query, int rowIndex, Type model, TableStructure structure)
         {
             // 检查参数。
             if (query == null || model == null || structure == null) return null;
@@ -210,7 +210,7 @@ namespace Apewer.Source
                     catch { }
                 }
             }
-            return record as IRecord;
+            return record;
         }
 
         #endregion
@@ -226,7 +226,7 @@ namespace Apewer.Source
             if (database == null) return new Result<object[]>("数据库无效。");
             if (model == null) return new Result<object[]>("模型类型无效。");
             if (string.IsNullOrEmpty(sql)) return new Result<object[]>("SQL 语句无效。");
-            using (var query = database.Query(sql) as Query)
+            using (var query = database.Query(sql))
             {
                 if (query == null) return new Result<object[]>("查询实例无效。");
                 if (query.Table == null)
@@ -246,11 +246,11 @@ namespace Apewer.Source
             }
         }
 
-        /// <summary>查询记录。</summary>
-        /// <typeparam name="T">记录模型。</typeparam>
-        /// <param name="database">数据库对象。</param>
-        /// <param name="sql">SQL 语句。</param>
-        public static Result<T[]> Query<T>(IDbClientAdo database, string sql) where T : class, new() => As<object, T>(Query(database, typeof(T), sql));
+        // /// <summary>查询记录。</summary>
+        // /// <typeparam name="T">记录模型。</typeparam>
+        // /// <param name="database">数据库对象。</param>
+        // /// <param name="sql">SQL 语句。</param>
+        // public static Result<T[]> Query<T>(IDbClientAdo database, string sql) where T : class, new() => As<object, T>(Query(database, typeof(T), sql));
 
         /// <summary>查询记录。</summary>
         /// <param name="database">数据库对象。</param>
@@ -282,34 +282,35 @@ namespace Apewer.Source
         /// <param name="model">记录模型。</param>
         /// <param name="key">主键。</param>
         /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名和主键值。</param>
-        public static Result<IRecord> Get(IDbClientAdo database, Type model, string key, Func<string, string, string> sqlGetter)
+        public static Result<object> Get(IDbClientAdo database, Type model, string key, Func<string, string, string> sqlGetter)
         {
-            if (sqlGetter == null) return new Result<IRecord>("SQL 语句获取函数无效。");
+            if (sqlGetter == null) return new Result<object>("SQL 语句获取函数无效。");
 
             var safetyKey = TextUtility.SafeKey(key);
-            if (string.IsNullOrEmpty(safetyKey)) return new Result<IRecord>("主键无效。");
+            if (string.IsNullOrEmpty(safetyKey)) return new Result<object>("主键无效。");
 
             var query = null as IQuery;
-            var record = null as IRecord;
+            var record = null as object;
             try
             {
+                record = Activator.CreateInstance(model);
                 var ts = TableStructure.Parse(model);
                 var tableName = ts.Name;
-                if (string.IsNullOrEmpty(tableName)) return new Result<IRecord>("表名无效。");
+                if (string.IsNullOrEmpty(tableName)) return new Result<object>("表名无效。");
                 var sql = sqlGetter(tableName, safetyKey);
 
                 query = database.Query(sql);
-                if (query.Table == null) return new Result<IRecord>("没有获取到记录。");
+                if (query.Table == null) return new Result<object>("没有获取到记录。");
                 record = Row(query, 0, model, ts);
             }
             catch (Exception ex)
             {
                 RuntimeUtility.Dispose(query);
-                return new Result<IRecord>(ex);
+                return new Result<object>(ex);
             }
             RuntimeUtility.Dispose(query);
-            if (record == null) return new Result<IRecord>("没有获取到记录。");
-            return new Result<IRecord>(record);
+            if (record == null) return new Result<object>("没有获取到记录。");
+            return new Result<object>(record);
         }
 
         /// <summary>获取具有指定主键的记录。</summary>
@@ -317,7 +318,7 @@ namespace Apewer.Source
         /// <param name="database">数据库对象。</param>
         /// <param name="key">主键。</param>
         /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名和主键值。</param>
-        public static Result<T> Get<T>(IDbClientAdo database, string key, Func<string, string, string> sqlGetter) where T : class, IRecord, new() => As<IRecord, T>(Get(database, typeof(T), key, sqlGetter));
+        public static Result<T> Get<T>(IDbClientAdo database, string key, Func<string, string, string> sqlGetter) where T : class, IRecord, new() => As<object, T>(Get(database, typeof(T), key, sqlGetter));
 
         /// <summary>获取主键。</summary>
         /// <param name="database">数据库对象。</param>
@@ -398,20 +399,22 @@ namespace Apewer.Source
         {
             if (record == null) return;
 
-            if (record is IRecord key) key.ResetKey();
-
-            if (record is IRecordMoment moment)
+            if (record is IRecord key)
             {
-                var now = ClockUtility.LucidNow;
-                if (string.IsNullOrEmpty(moment.Created)) moment.Created = now;
-                if (string.IsNullOrEmpty(moment.Updated)) moment.Updated = now;
+                if (string.IsNullOrEmpty(key.Key)) key.ResetKey();
             }
 
+            var now = DateTime.Now;
+            if (record is IRecordMoment moment)
+            {
+                if (string.IsNullOrEmpty(moment.Created)) moment.Created = now.Lucid();
+                if (string.IsNullOrEmpty(moment.Updated)) moment.Updated = now.Lucid();
+            }
             if (record is IRecordStamp stamp)
             {
                 var utc = ClockUtility.UtcStamp;
-                if (stamp.Created == 0L) stamp.Created = utc;
-                if (stamp.Updated == 0L) stamp.Updated = utc;
+                if (stamp.Created == 0L) stamp.Created = now.Stamp();
+                if (stamp.Updated == 0L) stamp.Updated = now.Stamp();
             }
         }
 
@@ -420,22 +423,19 @@ namespace Apewer.Source
         public static bool SetUpdated(object record)
         {
             if (record == null) return false;
-
+            var now = DateTime.Now;
+            var setted = false;
             if (record is IRecordMoment moment)
             {
-                var now = ClockUtility.LucidNow;
-                moment.Updated = now;
-                return true;
+                moment.Updated = now.Lucid();
+                setted = true;
             }
-
             if (record is IRecordStamp stamp)
             {
-                var utc = ClockUtility.UtcStamp;
-                stamp.Updated = utc;
-                return true;
+                stamp.Updated = now.Stamp();
+                setted = true;
             }
-
-            return false;
+            return setted;
         }
 
         #endregion

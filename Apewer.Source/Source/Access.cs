@@ -67,8 +67,8 @@ namespace Apewer.Source
         }
 
         /// <summary>连接数据库，若未连接则尝试连接。</summary>
-        /// <returns>是否已连接。</returns>
-        public bool Connect()
+        /// <returns>错误信息。</returns>
+        public string Connect()
         {
             if (_connection == null)
             {
@@ -77,19 +77,20 @@ namespace Apewer.Source
             }
             else
             {
-                if (_connection.State == ConnectionState.Open) return true;
+                if (_connection.State == ConnectionState.Open) return null;
             }
             try
             {
                 _connection.Open();
-                if (_connection.State == ConnectionState.Open) return true;
+                if (_connection.State == ConnectionState.Open) return null;
             }
             catch (Exception ex)
             {
                 Logger.Error(nameof(Access), "Connect", ex, _connstr);
                 Close();
+                return ex.Message;
             }
-            return false;
+            return "连接失败。";
         }
 
         /// <summary>释放对象所占用的系统资源。</summary>
@@ -124,7 +125,8 @@ namespace Apewer.Source
         /// <summary>启动事务。</summary>
         public string Begin(bool commit, Class<IsolationLevel> isolation)
         {
-            if (!Connect()) return "未连接。";
+            var connect = Connect();
+            if (connect.NotEmpty()) return connect;
             if (_transaction != null) return "存在已启动的事务，无法再次启动。";
             try
             {
@@ -192,7 +194,7 @@ namespace Apewer.Source
             if (sql.IsBlank()) return Example.InvalidQueryStatement;
 
             var connected = Connect();
-            if (!connected) return Example.InvalidQueryConnection;
+            if (connected.NotEmpty()) return new Query(false, connected);
 
             try
             {
@@ -236,7 +238,7 @@ namespace Apewer.Source
             if (sql.IsBlank()) return Example.InvalidExecuteStatement;
 
             var connected = Connect();
-            if (!connected) return Example.InvalidExecuteConnection;
+            if (connected.NotEmpty()) return new Execute(false, connected);
 
             var inTransaction = _transaction != null;
             if (!inTransaction) Begin();

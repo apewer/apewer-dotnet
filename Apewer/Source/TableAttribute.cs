@@ -16,14 +16,14 @@ namespace Apewer.Source
     public sealed class TableAttribute : Attribute
     {
 
-        private string _name;
-        private string _store;
+        private string _name = null;
+        private string _store = null;
 
         /// <summary>标记表属性。</summary>
         public TableAttribute(string name = null, string store = null)
         {
-            _name = TableStructure.RestrictName(name, string.IsNullOrEmpty(name));
-            _store = string.IsNullOrEmpty(store) ? null : TableStructure.RestrictName(store, false);
+            _name = name;
+            _store = store;
         }
 
         /// <summary>表名。</summary>
@@ -44,7 +44,7 @@ namespace Apewer.Source
         private static Dictionary<string, TableAttribute> _tac = new Dictionary<string, TableAttribute>();
 
         /// <summary>解析表特性，默认使用缓存以提升性能。</summary>
-        public static TableAttribute Parse<T>(bool useCache = true) where T : IRecord => Parse(typeof(T), useCache);
+        public static TableAttribute Parse<T>(bool useCache = true) where T: class, new() => Parse(typeof(T), useCache);
 
         /// <summary>解析表特性，默认使用缓存以提升性能。</summary>
         public static TableAttribute Parse(Type type, bool useCache = true)
@@ -68,7 +68,7 @@ namespace Apewer.Source
             if (tas.LongLength < 1L) return null;
 
             var ta = (TableAttribute)tas[0];
-            if (string.IsNullOrEmpty(ta.Name)) ta._name = "_" + type.Name;
+            if (string.IsNullOrEmpty(ta.Name)) ta._name = type.Name;
             ta.Independent = RuntimeUtility.Contains<IndependentAttribute>(type, true);
 
             if (useCache)
