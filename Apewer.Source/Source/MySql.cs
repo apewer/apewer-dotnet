@@ -223,7 +223,7 @@ namespace Apewer.Source
                     {
                         using (var da = new MySqlDataAdapter(sql, _connection))
                         {
-                            var name = "table_" + Guid.NewGuid().ToString("\n");
+                            var name = "table_" + Guid.NewGuid().ToString("n");
                             da.Fill(ds, name);
                             var table = ds.Tables[name];
                             return new Query(table);

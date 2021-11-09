@@ -212,7 +212,7 @@ namespace Apewer.Source
                     {
                         using (var da = new SQLiteDataAdapter(sql, _db))
                         {
-                            var name = "table_" + Guid.NewGuid().ToString("\n");
+                            var name = "table_" + Guid.NewGuid().ToString("n");
                             da.Fill(dataset, name);
                             var table = dataset.Tables[name];
                             return new Query(table);
