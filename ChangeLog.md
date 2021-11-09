@@ -1,6 +1,9 @@
 ﻿
 ### 最新提交
 
+### 6.5.1
+- Source：修正 Fill DateTime 报错的问题。
+
 ### 6.5.0
 - Cron：新增 CronAttribute，取代 Source 中的 Cron，并支持 Dispose；
 - Json：修正 Json 转为 T[] 的问题；
