@@ -608,19 +608,21 @@ namespace Apewer
         /// <summary>当前应用程序由 IIS 托管。</summary>
         public static bool InIIS()
         {
-#if NETFRAMEWORK
             if (_InIIS != null) return _InIIS.Value;
-            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
-            foreach (var assembly in assemblies)
+
+            var dll = Path.GetFileName(Assembly.GetExecutingAssembly().Location);
+            var path1 = StorageUtility.CombinePath(ApplicationPath, dll);
+            if (!File.Exists(path1))
             {
-                if (assembly.FullName.StartsWith("System.Web,"))
+                var path2 = StorageUtility.CombinePath(ApplicationPath, "bin", dll);
+                if (File.Exists(path2))
                 {
                     _InIIS = new Class<bool>(true);
                     return true;
                 }
             }
+
             _InIIS = new Class<bool>(false);
-#endif
             return false;
         }
 
