@@ -1,28 +1,25 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
-    <Import Project="..\Apewer\_Common.props" />
+    <Import Project="..\Apewer.props" />
 
     <PropertyGroup>
 		<NoWarn>CS0108;CS0612</NoWarn>
-        <OutputType>Library</OutputType>
 		<TargetFrameworks>net461;net40;net20;netcoreapp3.1</TargetFrameworks>
-    </PropertyGroup>
-
-    <PropertyGroup>
-        <AssemblyName>Apewer.Windows</AssemblyName>
-        <Description></Description>
-        <PackageId>Apewer.Windows</PackageId>
-        <RootNamespace>Apewer</RootNamespace>
-        <Title>Apewer.Windows</Title>
     </PropertyGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\Apewer\Apewer.csproj" />
     </ItemGroup>
 
-    <ItemGroup Condition="'$(TargetFramework)'=='netcoreapp3.1'">
-        <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
-    </ItemGroup>
+	<!-- .NET Core 3.1 -->
+	<PropertyGroup Condition="'$(TargetFramework)'=='netcoreapp3.1'">
+		<!-- <UseWPF>true</UseWPF> -->
+		<!-- <UseWindowsForms>true</UseWindowsForms> -->
+	</PropertyGroup>
+	<ItemGroup Condition="'$(TargetFramework)'=='netcoreapp3.1'">
+		<!-- <FrameworkReference Include="Microsoft.AspNetCore.App" /> -->
+		 <FrameworkReference Include="Microsoft.WindowsDesktop.App" /> 
+	</ItemGroup>
 
 	<!-- .NET Framework 4.6.1 -->
 	<ItemGroup Condition="'$(TargetFramework)'=='net461'">

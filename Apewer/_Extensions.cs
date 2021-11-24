@@ -218,7 +218,7 @@ public static class Extensions_Apewer
     public static long Stamp(this DateTime @this, bool byMilliseconds = true) => ClockUtility.Stamp(@this, byMilliseconds);
 
     /// <summary>转换为易于阅读的文本。</summary>
-    /// <remarks>格式：1970-</remarks>
+    /// <remarks>格式：1970-01-01 00:00:00.000</remarks>
     public static string Lucid(this DateTime @this, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true) => ClockUtility.Lucid(@this, date, time, seconds, milliseconds);
 
     /// <summary>转换为紧凑的文本。</summary>

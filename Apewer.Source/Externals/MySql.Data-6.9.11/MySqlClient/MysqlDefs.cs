@@ -517,17 +517,17 @@ namespace Externals.MySql.Data.MySqlClient
       get
       {
         string os = string.Empty;
-        try
-        {
-          var searcher = new System.Management.ManagementObjectSearcher("SELECT * FROM Win32_OperatingSystem");
-          var collection = searcher.Get();
-          foreach (var mgtObj in collection)
-          {
-            os = mgtObj.GetPropertyValue("Caption").ToString();
-            break;
-          }
-        }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.ToString()); }
+        // try
+        // {
+        //   var searcher = new System.Management.ManagementObjectSearcher("SELECT * FROM Win32_OperatingSystem");
+        //   var collection = searcher.Get();
+        //   foreach (var mgtObj in collection)
+        //   {
+        //     os = mgtObj.GetPropertyValue("Caption").ToString();
+        //     break;
+        //   }
+        // }
+        // catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.ToString()); }
 
         return os;
       }

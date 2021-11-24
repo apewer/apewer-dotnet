@@ -1,18 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-	<Import Project="_Common.props" />
+	<Import Project="..\Apewer.props" />
 
 	<PropertyGroup>
-		<OutputType>Library</OutputType>
 		<TargetFrameworks>netstandard2.1;netstandard2.0;netcoreapp3.1;net461;net40;net20</TargetFrameworks>
-	</PropertyGroup>
-
-	<PropertyGroup>
-		<AssemblyName>Apewer</AssemblyName>
-		<Description></Description>
-		<PackageId>Apewer</PackageId>
-		<RootNamespace>Apewer</RootNamespace>
-		<Title>Apewer</Title>
 	</PropertyGroup>
 
 	<!-- .NET Standard 2.1 -->

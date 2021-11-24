@@ -1,19 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-	<Import Project="..\Apewer\_Common.props" />
+	<Import Project="..\Apewer.props" />
 
 	<PropertyGroup>
-		<DefineConstants>$(DefineConstants);WEB;</DefineConstants>
-		<OutputType>Library</OutputType>
-		<TargetFrameworks>net40;net20;netcoreapp3.1</TargetFrameworks>
-	</PropertyGroup>
-
-	<PropertyGroup>
-		<AssemblyName>Apewer.Web</AssemblyName>
-		<Description></Description>
-		<PackageId>Apewer.Web</PackageId>
-		<RootNamespace>Apewer</RootNamespace>
-		<Title>Apewer.Web</Title>
+		<DefineConstants>WEB;$(DefineConstants);</DefineConstants>
+		<TargetFrameworks>netcoreapp3.1;net40;net20</TargetFrameworks>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -25,22 +16,10 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\Apewer\Apewer.csproj" />
-	</ItemGroup>
-
-	<ItemGroup Condition="'$(TargetFramework)'=='netcoreapp3.1'">
-		<FrameworkReference Include="Microsoft.AspNetCore.App" />
-	</ItemGroup>
-
-	<ItemGroup Condition="'$(TargetFramework)'=='net461'">
-		<Reference Include="System.Web" />
-	</ItemGroup>
-
-	<ItemGroup Condition="'$(TargetFramework)'=='net40'">
-		<Reference Include="System.Web" />
-	</ItemGroup>
-
-	<ItemGroup Condition="'$(TargetFramework)'=='net20'">
-		<Reference Include="System.Web" />
+		<FrameworkReference Condition="'$(TargetFramework)' == 'netcoreapp3.1'" Include="Microsoft.AspNetCore.App" />
+		<Reference Condition="'$(TargetFramework)' == 'net461'" Include="System.Web" />
+		<Reference Condition="'$(TargetFramework)' == 'net40'" Include="System.Web" />
+		<Reference Condition="'$(TargetFramework)' == 'net20'" Include="System.Web" />
 	</ItemGroup>
 
 </Project>

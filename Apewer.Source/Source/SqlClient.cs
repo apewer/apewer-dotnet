@@ -1,12 +1,10 @@
 ﻿/* 2021.11.07 */
 
 using Apewer;
-using Apewer.Source;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
-using System.Net;
 using System.Text;
 
 using static Apewer.Source.OrmHelper;
@@ -219,8 +217,9 @@ namespace Apewer.Source
 
             try
             {
-                using (var command = new SqlCommand())
+                using (var adapter = new SqlDataAdapter())
                 {
+                    var command = adapter.SelectCommand;
                     command.Connection = _db;
                     command.CommandTimeout = _timeout.Query;
                     command.CommandText = sql;
@@ -233,13 +232,10 @@ namespace Apewer.Source
                     }
                     using (var ds = new DataSet())
                     {
-                        using (var da = new SqlDataAdapter(sql, _db))
-                        {
-                            var name = "table_" + Guid.NewGuid().ToString("n");
-                            da.Fill(ds, name);
-                            var table = ds.Tables[name];
-                            return new Query(table, true);
-                        }
+                        var srcTable = "table_" + Guid.NewGuid().ToString("n");
+                        adapter.Fill(ds, srcTable);
+                        var table = ds.Tables[srcTable];
+                        return new Query(table, true);
                     }
                 }
             }
