@@ -1,6 +1,9 @@
 ﻿
 ### 最新提交
 
+### 6.5.5
+- Source：调整了 SqlClient 的查询超时设置。
+
 ### 6.5.4
 - Source：调整了 SqlClient 的查询超时设置。
 
