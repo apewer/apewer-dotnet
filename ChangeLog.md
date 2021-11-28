@@ -1,6 +1,14 @@
 ﻿
 ### 最新提交
 
+### 6.5.6
+- Global：增加 IsNull 和 NotNull 扩展方法；
+- ArrayBuilder：添加了 Add 重载方法；
+- Network：新增 TcpProxy 类；
+- RuntimeUtility：屏蔽 Console.Title 抛出的异常；
+- Source：IRecordMoment 和 IRecordStamp 不再生成值，将由实现类提供；
+- Source：修正 Query 方法中查询超时不生效的问题。
+
 ### 6.5.5
 - Source：调整了 SqlClient 的查询超时设置。
 

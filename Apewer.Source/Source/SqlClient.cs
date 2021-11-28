@@ -560,12 +560,12 @@ namespace Apewer.Source
         }
 
         /// <summary>获取按指定语句查询到的所有记录。</summary>
-        public Result<object[]> Query(Type model, string sql) => OrmHelper.Query(this, model, sql);
+        public Result<object[]> Query(Type model, string sql, IEnumerable<IDataParameter> parameters = null) => OrmHelper.Query(this, model, sql, parameters);
 
         /// <summary>获取按指定语句查询到的所有记录。</summary>
-        public Result<T[]> Query<T>(string sql) where T : class, new()
+        public Result<T[]> Query<T>(string sql, IEnumerable<IDataParameter> parameters = null) where T : class, new()
         {
-            var query = Query(sql);
+            var query = Query(sql, parameters);
             if (!query.Success) return new Result<T[]>(query.Message);
             var records = query.Fill<T>();
             query.Dispose();

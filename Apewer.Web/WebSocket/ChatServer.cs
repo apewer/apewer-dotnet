@@ -144,10 +144,10 @@ namespace Apewer.WebSocket
 
                 _command = new UdpServer();
                 _command.Port = _commandport;
-                _command.Excepted += (s, e) => RaiseExcepted(e);
-                _command.Quitted += (s, e) => RaiseConsole("命令服务已退出。");
-                _command.Started += (s, e) => RaiseConsole("命令服务已启动。");
-                _command.Received += CommandReceived;
+                _command.Excepted += (s, ex) => RaiseExcepted(ex);
+                _command.Quitted += (s) => RaiseConsole("命令服务已退出。");
+                _command.Started += (s) => RaiseConsole("命令服务已启动。");
+                _command.Received += (s, e) => CommandReceived(s, e.IP, e.Port, e.Bytes);
                 _command.Start();
             }
         }

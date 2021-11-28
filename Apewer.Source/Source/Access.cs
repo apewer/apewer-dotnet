@@ -24,7 +24,7 @@ namespace Apewer.Source
 
 #if NETFRAMEWORK
 
-    public partial class Access : IDbClientBase, IDbClientAdo, IDisposable
+    public partial class Access : IDbAdo
     {
 
         #region 连接

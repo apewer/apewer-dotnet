@@ -15,6 +15,9 @@ namespace Apewer.Source
         /// <summary>记录的更新时间，默认为本地时间。</summary>
         long Updated { get; set; }
 
+        /// <summary>获取 Created 和 Updated 属性的值。</summary>
+        long GenerateStamp();
+
     }
 
 }

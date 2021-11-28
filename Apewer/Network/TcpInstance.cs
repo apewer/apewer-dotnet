@@ -7,7 +7,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 
-namespace Apewer.Internals
+namespace Apewer
 {
 
     internal class TcpInstance
@@ -25,11 +25,11 @@ namespace Apewer.Internals
         private int _length = 0;
         private byte[] _data;
 
-        public TcpInstance(TcpServer argParent, Socket argServer, Socket argClient)
+        public TcpInstance(TcpServer parent, Socket server, Socket client)
         {
-            _parent = argParent;
-            _server = argServer;
-            _client = argClient;
+            _parent = parent;
+            _server = server;
+            _client = client;
             _ep = (IPEndPoint)_client.RemoteEndPoint;
             _ip = _ep.Address.ToString();
             _port = _ep.Port;
@@ -47,20 +47,20 @@ namespace Apewer.Internals
             catch (Exception argex) { _parent.RaiseExcepted(argex); }
         }
 
-        private void Callback(IAsyncResult argAr)
+        private void Callback(IAsyncResult ar)
         {
             try
             {
-                var vm = (TcpBuffer)argAr.AsyncState;
-                if (vm.Socket.Connected)
+                var buffer = (TcpBuffer)ar.AsyncState;
+                if (buffer.Socket.Connected)
                 {
-                    _length = vm.Socket.EndReceive(argAr);
+                    _length = buffer.Socket.EndReceive(ar);
                     if (_length > 0)
                     {
                         _data = new byte[_length];
-                        Array.Copy(vm.Buffer, 0, _data, 0, _length);
+                        Array.Copy(buffer.Buffer, 0, _data, 0, _length);
                         _parent.RaiseReceived(_ip, _port, _data);
-                        vm.Socket.BeginReceive(vm.Buffer, 0, vm.Buffer.Length, SocketFlags.None, Callback, vm);
+                        buffer.Socket.BeginReceive(buffer.Buffer, 0, buffer.Buffer.Length, SocketFlags.None, Callback, buffer);
                     }
                     else
                     {
@@ -71,7 +71,7 @@ namespace Apewer.Internals
                         }
                         if (_ep != null)
                         {
-                            _parent.Remove(_ip + ":" + _port.ToString());
+                            _parent.Remove(_ip + "-" + _port.ToString());
                             _parent.RaiseClosed(_ip, _port);
                         }
                     }
@@ -81,9 +81,9 @@ namespace Apewer.Internals
                     if (!string.IsNullOrEmpty(_ip)) _parent.Close(_ip, _port);
                 }
             }
-            catch (Exception argex)
+            catch (Exception ex)
             {
-                _parent.RaiseExcepted(argex);
+                _parent.RaiseExcepted(ex);
                 if (_client != null)
                 {
                     if (_client.Connected) _client.Close();

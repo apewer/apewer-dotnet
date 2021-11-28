@@ -1,13 +1,16 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Text;
 
 namespace Apewer.Source
 {
 
-    /// <summary>数据库引擎支持 ORM 访问。</summary>
-    public interface IDbClientOrm
+    /// <summary>数据库客户端。</summary>
+    public interface IDbOrm
     {
+
+        #region Orm
 
         /// <summary>初始化指定类型，以创建表或增加字段。</summary>
         /// <param name="model">要初始化的类型。</param>
@@ -53,11 +56,13 @@ namespace Apewer.Source
         /// <summary>使用指定语句查询，获取查询结果。</summary>
         /// <param name="model">目标记录的类型。</param>
         /// <param name="sql">要执行的 SQL 语句。</param>
-        public Result<object[]> Query(Type model, string sql);
+        /// <param name="parameters">为 SQL 命令提供参数。</param>
+        public Result<object[]> Query(Type model, string sql, IEnumerable<IDataParameter> parameters = null);
 
         /// <summary>使用指定语句查询，获取查询结果。</summary>
         /// <param name="sql">要执行的 SQL 语句。</param>
-        public Result<T[]> Query<T>(string sql) where T : class, new();
+        /// <param name="parameters">为 SQL 命令提供参数。</param>
+        public Result<T[]> Query<T>(string sql, IEnumerable<IDataParameter> parameters = null) where T : class, new();
 
         /// <summary>查询所有记录。</summary>
         /// <param name="model">目标记录的类型。</param>
@@ -67,6 +72,8 @@ namespace Apewer.Source
         /// <summary>查询所有记录。</summary>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
         public Result<T[]> Query<T>(long flag = 0) where T : class, IRecord, new();
+
+        #endregion
 
     }
 

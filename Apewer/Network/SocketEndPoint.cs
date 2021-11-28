@@ -1,31 +1,30 @@
-﻿using Apewer;
-using System;
+﻿using System;
 using System.Collections.Generic;
-using System.Net.Sockets;
 using System.Text;
 
 namespace Apewer.Network
 {
 
-    /// <summary></summary>
-    public struct SocketEndPoint
+    /// <summary>套接字的终端。</summary>
+    [Serializable]
+    public sealed class SocketEndPoint
     {
 
-        internal SocketEndPoint(Socket socket, string ip, int port)
+        /// <summary>对端 IP 地址。</summary>
+        public string IP { get; set; }
+
+        /// <summary>对端端口。</summary>
+        public int Port { get; set; }
+
+        /// <summary></summary>
+        public SocketEndPoint() { }
+
+        /// <summary></summary>
+        public SocketEndPoint(string ip, int port)
         {
-            Socket = socket;
-            IP = ip ?? TextUtility.Empty;
-            Port = NumberUtility.Restrict(port, 0, ushort.MaxValue);
+            IP = ip;
+            Port = port;
         }
-
-        /// <summary></summary>
-        public Socket Socket { get; }
-
-        /// <summary></summary>
-        public string IP { get; }
-
-        /// <summary></summary>
-        public int Port { get; }
 
     }
 

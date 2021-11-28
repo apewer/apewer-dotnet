@@ -39,8 +39,8 @@ namespace Apewer.Source
             set { _execute = (value >= 0) ? value : 0; }
         }
 
-        /// <summary>默认超时设置：连接 10000、查询 60000，执行 60000。</summary>
-        public static Timeout Default { get => new Timeout(10000, 60000, 60000); }
+        /// <summary>默认超时设置：连接 5000、查询 60000，执行 60000。</summary>
+        public static Timeout Default { get => new Timeout(5000, 60000, 60000); }
 
     }
 

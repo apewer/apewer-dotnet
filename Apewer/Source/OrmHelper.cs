@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Text;
 
 using static Apewer.NumberUtility;
@@ -163,17 +164,17 @@ namespace Apewer.Source
                 else if (pt.Equals(typeof(decimal))) setter.Invoke(record, new object[] { Decimal(value) });
 
                 else if (pt.Equals(typeof(Nullable<DateTime>))) setter.Invoke(record, new object[] { new Nullable<DateTime>((DateTime)value) });
-                else if (pt.Equals(typeof(Nullable<byte>))) setter.Invoke(record, new object[] { new Nullable<byte>(Byte(value) ) });
-                else if (pt.Equals(typeof(Nullable<sbyte>))) setter.Invoke(record, new object[] { new Nullable<sbyte>(SByte(value) ) });
-                else if (pt.Equals(typeof(Nullable<short>))) setter.Invoke(record, new object[] { new Nullable<short>(Int16(value) ) });
-                else if (pt.Equals(typeof(Nullable<ushort>))) setter.Invoke(record, new object[] { new Nullable<int>(UInt16(value) ) });
-                else if (pt.Equals(typeof(Nullable<int>))) setter.Invoke(record, new object[] { new Nullable<int>(Int32(value) ) });
-                else if (pt.Equals(typeof(Nullable<uint>))) setter.Invoke(record, new object[] { new Nullable<uint>(UInt32(value) ) });
-                else if (pt.Equals(typeof(Nullable<long>))) setter.Invoke(record, new object[] { new Nullable<long>(Int64(value) ) });
-                else if (pt.Equals(typeof(Nullable<ulong>))) setter.Invoke(record, new object[] { new Nullable<ulong>(UInt64(value) ) });
-                else if (pt.Equals(typeof(Nullable<float>))) setter.Invoke(record, new object[] { new Nullable<float>(Single(value) ) });
-                else if (pt.Equals(typeof(Nullable<double>))) setter.Invoke(record, new object[] { new Nullable<double>(Double(value) ) });
-                else if (pt.Equals(typeof(Nullable<decimal>))) setter.Invoke(record, new object[] { new Nullable<decimal>(Decimal(value) ) });
+                else if (pt.Equals(typeof(Nullable<byte>))) setter.Invoke(record, new object[] { new Nullable<byte>(Byte(value)) });
+                else if (pt.Equals(typeof(Nullable<sbyte>))) setter.Invoke(record, new object[] { new Nullable<sbyte>(SByte(value)) });
+                else if (pt.Equals(typeof(Nullable<short>))) setter.Invoke(record, new object[] { new Nullable<short>(Int16(value)) });
+                else if (pt.Equals(typeof(Nullable<ushort>))) setter.Invoke(record, new object[] { new Nullable<int>(UInt16(value)) });
+                else if (pt.Equals(typeof(Nullable<int>))) setter.Invoke(record, new object[] { new Nullable<int>(Int32(value)) });
+                else if (pt.Equals(typeof(Nullable<uint>))) setter.Invoke(record, new object[] { new Nullable<uint>(UInt32(value)) });
+                else if (pt.Equals(typeof(Nullable<long>))) setter.Invoke(record, new object[] { new Nullable<long>(Int64(value)) });
+                else if (pt.Equals(typeof(Nullable<ulong>))) setter.Invoke(record, new object[] { new Nullable<ulong>(UInt64(value)) });
+                else if (pt.Equals(typeof(Nullable<float>))) setter.Invoke(record, new object[] { new Nullable<float>(Single(value)) });
+                else if (pt.Equals(typeof(Nullable<double>))) setter.Invoke(record, new object[] { new Nullable<double>(Double(value)) });
+                else if (pt.Equals(typeof(Nullable<decimal>))) setter.Invoke(record, new object[] { new Nullable<decimal>(Decimal(value)) });
 
                 else
                 {
@@ -195,12 +196,13 @@ namespace Apewer.Source
         /// <param name="database">数据库对象。</param>
         /// <param name="model">记录模型。</param>
         /// <param name="sql">SQL 语句。</param>
-        public static Result<object[]> Query(IDbClientAdo database, Type model, string sql)
+        /// <param name="parameters">为 SQL 命令提供参数。</param>
+        public static Result<object[]> Query(IDbAdo database, Type model, string sql, IEnumerable<IDataParameter> parameters)
         {
             if (database == null) return new Result<object[]>("数据库无效。");
             if (model == null) return new Result<object[]>("模型类型无效。");
             if (string.IsNullOrEmpty(sql)) return new Result<object[]>("SQL 语句无效。");
-            using (var query = database.Query(sql))
+            using (var query = database.Query(sql, parameters))
             {
                 if (query == null) return new Result<object[]>("查询实例无效。");
                 if (query.Table == null)
@@ -230,14 +232,14 @@ namespace Apewer.Source
         /// <param name="database">数据库对象。</param>
         /// <param name="model">记录模型。</param>
         /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名。</param>
-        public static Result<object[]> Query(IDbClientAdo database, Type model, Func<string, string> sqlGetter)
+        public static Result<object[]> Query(IDbAdo database, Type model, Func<string, string> sqlGetter)
         {
             if (sqlGetter == null) return new Result<object[]>("SQL 语句获取函数无效。");
             try
             {
                 var tableName = TableStructure.Parse(model).Name;
                 if (string.IsNullOrEmpty(tableName)) return new Result<object[]>("表名无效。");
-                return Query(database, model, sqlGetter(tableName));
+                return Query(database, model, sqlGetter(tableName), null);
             }
             catch (Exception ex)
             {
@@ -249,14 +251,14 @@ namespace Apewer.Source
         /// <typeparam name="T">记录模型。</typeparam>
         /// <param name="database">数据库对象。</param>
         /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名。</param>
-        public static Result<T[]> Query<T>(IDbClientAdo database, Func<string, string> sqlGetter) where T : class, new() => As<object, T>(Query(database, typeof(T), sqlGetter));
+        public static Result<T[]> Query<T>(IDbAdo database, Func<string, string> sqlGetter) where T : class, new() => As<object, T>(Query(database, typeof(T), sqlGetter));
 
         /// <summary>获取具有指定主键的记录。</summary>
         /// <param name="database">数据库对象。</param>
         /// <param name="model">记录模型。</param>
         /// <param name="key">主键。</param>
         /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名和主键值。</param>
-        public static Result<object> Get(IDbClientAdo database, Type model, string key, Func<string, string, string> sqlGetter)
+        public static Result<object> Get(IDbAdo database, Type model, string key, Func<string, string, string> sqlGetter)
         {
             if (sqlGetter == null) return new Result<object>("SQL 语句获取函数无效。");
 
@@ -292,13 +294,13 @@ namespace Apewer.Source
         /// <param name="database">数据库对象。</param>
         /// <param name="key">主键。</param>
         /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名和主键值。</param>
-        public static Result<T> Get<T>(IDbClientAdo database, string key, Func<string, string, string> sqlGetter) where T : class, IRecord, new() => As<object, T>(Get(database, typeof(T), key, sqlGetter));
+        public static Result<T> Get<T>(IDbAdo database, string key, Func<string, string, string> sqlGetter) where T : class, IRecord, new() => As<object, T>(Get(database, typeof(T), key, sqlGetter));
 
         /// <summary>获取主键。</summary>
         /// <param name="database">数据库对象。</param>
         /// <param name="model">记录模型。</param>
         /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名。</param>
-        public static Result<string[]> Keys(IDbClientAdo database, Type model, Func<string, string> sqlGetter)
+        public static Result<string[]> Keys(IDbAdo database, Type model, Func<string, string> sqlGetter)
         {
             if (database == null) return new Result<string[]>("数据库无效。");
             if (model == null) return new Result<string[]>("模型类型无效。");
@@ -359,7 +361,7 @@ namespace Apewer.Source
         /// <typeparam name="T">记录模型。</typeparam>
         /// <param name="database">数据库对象。</param>
         /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名。</param>
-        public static Result<string[]> Keys<T>(IDbClientAdo database, Func<string, string> sqlGetter) where T : IRecord
+        public static Result<string[]> Keys<T>(IDbAdo database, Func<string, string> sqlGetter) where T : IRecord
         {
             return Keys(database, typeof(T), sqlGetter);
         }
@@ -378,17 +380,17 @@ namespace Apewer.Source
                 if (string.IsNullOrEmpty(key.Key)) key.ResetKey();
             }
 
-            var now = DateTime.Now;
             if (record is IRecordMoment moment)
             {
-                if (string.IsNullOrEmpty(moment.Created)) moment.Created = now.Lucid();
-                if (string.IsNullOrEmpty(moment.Updated)) moment.Updated = now.Lucid();
+                var now = moment.GenerateMoment();
+                if (string.IsNullOrEmpty(moment.Created)) moment.Created = now;
+                if (string.IsNullOrEmpty(moment.Updated)) moment.Updated = now;
             }
             if (record is IRecordStamp stamp)
             {
-                var utc = ClockUtility.UtcStamp;
-                if (stamp.Created == 0L) stamp.Created = now.Stamp();
-                if (stamp.Updated == 0L) stamp.Updated = now.Stamp();
+                var now = stamp.GenerateStamp();
+                if (stamp.Created == 0L) stamp.Created = now;
+                if (stamp.Updated == 0L) stamp.Updated = now;
             }
         }
 
@@ -397,16 +399,15 @@ namespace Apewer.Source
         public static bool SetUpdated(object record)
         {
             if (record == null) return false;
-            var now = DateTime.Now;
             var setted = false;
             if (record is IRecordMoment moment)
             {
-                moment.Updated = now.Lucid();
+                moment.Updated = moment.GenerateMoment();
                 setted = true;
             }
             if (record is IRecordStamp stamp)
             {
-                stamp.Updated = now.Stamp();
+                stamp.Updated = stamp.GenerateStamp();
                 setted = true;
             }
             return setted;

@@ -22,10 +22,25 @@ namespace Apewer
     // public delegate TResult Func<in T, out TResult>(T arg);
 
     /// <summary></summary>
-    public delegate void Event(object sender, object argument);
+    public delegate void Event(object sender);
 
     /// <summary></summary>
     public delegate void Event<T>(object sender, T argument);
+
+    /// <summary></summary>
+    public delegate void Event<T1, T2>(object sender, T1 arg1, T2 arg2);
+
+    /// <summary></summary>
+    public delegate void Event<T1, T2, T3>(object sender, T1 arg1, T2 arg2, T3 arg3);
+
+    /// <summary></summary>
+    public delegate void Event<T1, T2, T3, T4>(object sender, T1 arg1, T2 arg2, T3 arg3, T4 arg4);
+
+    /// <summary></summary>
+    public delegate void Event<T1, T2, T3, T4, T5>(object sender, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5);
+
+    /// <summary></summary>
+    public delegate void Event<T1, T2, T3, T4, T5, T6>(object sender, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6);
 
     /// <summary>数组回调。</summary>
     public delegate T ArrayCallback<T>(object sender, params T[] arguments);

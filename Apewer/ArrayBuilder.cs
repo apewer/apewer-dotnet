@@ -121,6 +121,31 @@ namespace Apewer
             foreach (var item in items) Add(item);
         }
 
+        /// <summary>添加元素。</summary>
+        /// <param name="buffer">要添加的元素数组。</param>
+        /// <param name="offset">buffer 的开始位置。</param>
+        /// <param name="count">buffer 的元素数量。</param>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentOutOfRangeException"></exception>
+        public void Add(T[] buffer, int offset, int count)
+        {
+            if (buffer == null) throw new ArgumentNullException(nameof(buffer));
+            var length = buffer.Length;
+            if (offset < 0 || offset >= length || count < 0) throw new ArgumentOutOfRangeException();
+            if (offset + count > length) throw new ArgumentOutOfRangeException();
+
+            if (_capacity - _count < length)
+            {
+                _capacity = _count + length;
+                var temp = new T[_capacity];
+                Array.Copy(_array, temp, _count);
+                _array = temp;
+            }
+
+            Array.Copy(buffer, offset, _array, _count, count);
+            _count = _capacity;
+        }
+
         /// <summary>清空所有元素。</summary>
         public void Clear()
         {

@@ -14,6 +14,10 @@ namespace Apewer.Source
 
         /// <summary>记录的更新时间，每次对此记录执行 UPDATE 时应更新此值为当前系统时间，字段长度不应超过 255 个字符。</summary>
         string Updated { get; set; }
+
+        /// <summary>获取 Created 和 Updated 属性的值。</summary>
+        string GenerateMoment();
+
     }
 
 }

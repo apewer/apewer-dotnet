@@ -23,16 +23,16 @@ namespace Apewer.Network
         private int _port = 0;
 
         /// <summary>Exception。</summary>
-        public event Event<Exception> Excepted;
+        public Event<Exception> Excepted { get; set; }
 
         /// <summary>服务端已启动。</summary>
-        public event EventHandler Started;
+        public Event Started { get; set; }
 
         /// <summary>服务端已关闭。</summary>
-        public event EventHandler Quitted;
+        public Event Quitted { get; set; }
 
         /// <summary>已收到客户端数据。</summary>
-        public event SocketReceivedEventHandler Received;
+        public Event<SocketReceived> Received { get; set; }
 
         /// <summary>构造函数。</summary>
         public UdpServer()
@@ -90,7 +90,7 @@ namespace Apewer.Network
             {
                 _udp.Close();
                 _udp = null;
-                if (Quitted != null) Quitted(this, new EventArgs());
+                Quitted?.Invoke(this);
             }
         }
 
@@ -100,13 +100,15 @@ namespace Apewer.Network
             {
                 var ep = new IPEndPoint(IPAddress.Any, Port);
                 _udp = new System.Net.Sockets.UdpClient(ep);
-                if (Started != null) Started(this, new EventArgs());
+                Started?.Invoke(this);
                 while (true)
                 {
-                    var vbytes = _udp.Receive(ref ep);
-                    if ((Received != null) && (vbytes.Length > 0))
+                    var bytes = _udp.Receive(ref ep);
+                    if ((Received != null) && (bytes.Length > 0))
                     {
-                        Received(this, ep.Address.ToString(), ep.Port, vbytes);
+                        var ip = ep.Address.ToString();
+                        var port = ep.Port;
+                        Received?.Invoke(this, new SocketReceived(ip, ep.Port, bytes));
                     }
                     // Thread.Sleep(1);
                 }
@@ -115,7 +117,7 @@ namespace Apewer.Network
             {
                 if (Excepted != null) Excepted(this, ex);
             }
-            if (Quitted != null) Quitted(this, new EventArgs());
+            Quitted.Invoke(this);
         }
 
     }

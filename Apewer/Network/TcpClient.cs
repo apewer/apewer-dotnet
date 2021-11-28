@@ -19,33 +19,19 @@ namespace Apewer.Network
         #region event
 
         /// <summary>Exception。</summary>
-        public event Event<Exception> Excepted;
+        public Event<Exception> Excepted { get; set; }
 
         /// <summary>已发送数据。</summary>
-        public event Event<byte[]> Sent;
+        public Event<byte[]> Sent { get; set; }
 
         /// <summary>已接收数据。</summary>
-        public event Event<byte[]> Received;
+        public Event<byte[]> Received { get; set; }
 
         /// <summary>已连接。</summary>
-        public event Event Connected;
+        public Event Connected { get; set; }
 
         /// <summary>已断开。</summary>
-        public event Event Closed;
-
-        #region raise
-
-        private void RaiseConnected() { if (Connected != null) Connected(this, new EventArgs()); }
-
-        private void RaiseClosed() { if (Closed != null) Closed(this, new EventArgs()); }
-
-        private void RaiseSent(byte[] value) { if (Sent != null) Sent(this, value); }
-
-        private void RaiseReceived(byte[] value) { if (Received != null) Received(this, value); }
-
-        private void RaiseExcepted(Exception value) { if (Excepted != null) Excepted(this, value); }
-
-        #endregion
+        public Event Closed { get; set; }
 
         #endregion
 
@@ -59,23 +45,25 @@ namespace Apewer.Network
         // private AutoResetEvent _are = null;
 
         private bool _break = false;
-        private int _timeout = 1000;
+        private int _timeout = 0;
 
         private string _localip, _remoteip;
         private int _localport = 0, _remoteport = 0;
 
         private bool _background = true;
 
+        /// <summary></summary>
+        internal object Tag { get; set; }
+
         /// <summary>构造函数。</summary>
         public TcpClient()
         {
             RemoteIP = "127.0.0.1";
             RemotePort = 0;
-            Timeout = 1000;
         }
 
         /// <summary>构造函数。</summary>
-        public TcpClient(string ip, int port, int timeout = 1000)
+        public TcpClient(string ip, int port, int timeout = 0)
         {
             RemoteIP = ip;
             RemotePort = port;
@@ -94,7 +82,7 @@ namespace Apewer.Network
             {
                 _background = value;
                 try { if (_listener != null) _listener.IsBackground = value; }
-                catch (Exception ex) { RaiseExcepted(ex); }
+                catch (Exception ex) { Excepted?.Invoke(this, ex); }
             }
         }
 
@@ -104,10 +92,10 @@ namespace Apewer.Network
             get { return _remoteip; }
             set
             {
-                string vip = value;
-                if (!NetworkUtility.IsIP(vip)) vip = NetworkUtility.Resolve(vip);
-                if (!NetworkUtility.IsIP(vip)) vip = "127.0.0.1";
-                _remoteip = vip;
+                string ip = value;
+                if (!NetworkUtility.IsIP(ip)) ip = NetworkUtility.Resolve(ip);
+                if (!NetworkUtility.IsIP(ip)) ip = "127.0.0.1";
+                _remoteip = ip;
             }
         }
 
@@ -117,10 +105,10 @@ namespace Apewer.Network
             get { return _remoteport; }
             set
             {
-                int vport = value;
-                if (vport < 0) vport = 0;
-                if (vport > 65535) vport = 65535;
-                _remoteport = vport;
+                int port = value;
+                if (port < 0) port = 0;
+                if (port > 65535) port = 65535;
+                _remoteport = port;
             }
         }
 
@@ -137,10 +125,10 @@ namespace Apewer.Network
             get { return _localport; }
             private set
             {
-                int vport = value;
-                if (vport < 0) vport = 0;
-                if (vport > 65535) vport = 65535;
-                _localport = vport;
+                int port = value;
+                if (port < 0) port = 0;
+                if (port > 65535) port = 65535;
+                _localport = port;
             }
         }
 
@@ -148,18 +136,24 @@ namespace Apewer.Network
         public int Timeout
         {
             get { return _timeout; }
-            set { _timeout = (value > 0) ? value : 1; }
+            set { _timeout = (value > 0) ? value : 0; }
         }
 
         /// <summary>开始连接，并初始化发送队列。</summary>
-        public void Start()
+        public void Start(bool inBackground = false)
         {
             Close(false);
             _queue = new Queue<byte[]>();
 
-            _provider = new Thread(Provider);
-            _provider.IsBackground = true;
-            _provider.Start();
+            if (!inBackground)
+            {
+                _provider = new Thread(Provider);
+                _provider.IsBackground = true;
+                _provider.Start();
+                return;
+            }
+
+            Provider();
             // _are.WaitOne(1000);
         }
 
@@ -173,7 +167,7 @@ namespace Apewer.Network
             CloseQueue();
             _queue = null;
             // _are = null;
-            if (@event) RaiseClosed();
+            if (@event) Closed?.Invoke(this);
         }
 
         /// <summary>向服务端发送数据。</summary>
@@ -187,8 +181,8 @@ namespace Apewer.Network
             }
             else
             {
-                var vse = new SocketException(10057);
-                RaiseExcepted(vse);
+                var ex = new SocketException(10057);
+                Excepted?.Invoke(this, ex);
                 return false;
             }
         }
@@ -199,7 +193,7 @@ namespace Apewer.Network
             get
             {
                 try { if (_socket != null) return _socket.Connected; }
-                catch (Exception ex) { RaiseExcepted(ex); }
+                catch (Exception ex) { Excepted?.Invoke(this, ex); }
                 return false;
             }
         }
@@ -210,8 +204,8 @@ namespace Apewer.Network
 
         private void Listener()
         {
-            var vb = new byte[TcpBuffer.Size];
-            var vf = 0;
+            var buffer = new byte[TcpBuffer.Size];
+            var length = 0;
             while (true)
             {
                 try
@@ -219,13 +213,12 @@ namespace Apewer.Network
                     if (_socket.Poll(50, SelectMode.SelectWrite))
                     {
                         _socket.Blocking = true;
-                        vf = _socket.Receive(vb);
-                        if (vf > 0)
+                        length = _socket.Receive(buffer);
+                        if (length > 0)
                         {
-                            var vms = new MemoryStream(vb);
-                            vms.SetLength(vf);
-                            RaiseReceived(vms.ToArray());
-                            vms.Dispose();
+                            var bytes = new byte[length];
+                            Array.Copy(buffer, bytes, length);
+                            Received?.Invoke(this, bytes);
                         }
                         else
                         {
@@ -235,12 +228,12 @@ namespace Apewer.Network
                 }
                 catch (SocketException ex)
                 {
-                    if (ex.ErrorCode != 10060) RaiseExcepted(ex);
+                    if (ex.ErrorCode != 10060) Excepted?.Invoke(this, ex);
                     if (ex.ErrorCode == 10054) break;
                 }
                 catch (Exception ex)
                 {
-                    RaiseExcepted(ex);
+                    Excepted?.Invoke(this, ex);
                     // break;
                 }
             }
@@ -258,15 +251,15 @@ namespace Apewer.Network
             CloseThread(ref _provider);
             CloseSocket();
             CloseQueue();
-            RaiseClosed();
+            Closed?.Invoke(this);
         }
 
         private void Provider()
         {
             _break = false;
             _socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            _socket.SendTimeout = _timeout;
-            _socket.ReceiveTimeout = _timeout;
+            if (_timeout > 0) _socket.SendTimeout = _timeout;
+            if (_timeout > 0) _socket.ReceiveTimeout = _timeout;
             //_are = new AutoResetEvent(false);
 
             try
@@ -277,13 +270,13 @@ namespace Apewer.Network
                 {
                     _socket.SendBufferSize = TcpBuffer.Size;
                     _socket.ReceiveBufferSize = TcpBuffer.Size;
-                    var vrep = (IPEndPoint)_socket.RemoteEndPoint;
-                    var vlep = (IPEndPoint)_socket.LocalEndPoint;
-                    _remoteip = vrep.Address.ToString();
-                    _localip = vlep.Address.ToString();
-                    _localport = vlep.Port;
+                    var rep = (IPEndPoint)_socket.RemoteEndPoint;
+                    var lep = (IPEndPoint)_socket.LocalEndPoint;
+                    _remoteip = rep.Address.ToString();
+                    _localip = lep.Address.ToString();
+                    _localport = lep.Port;
 
-                    RaiseConnected();
+                    Connected?.Invoke(this);
                     _listener = new Thread(Listener);
                     _listener.Start();
                     //  _are.Set();
@@ -296,7 +289,7 @@ namespace Apewer.Network
             }
             catch (Exception ex)
             {
-                RaiseExcepted(ex);
+                Excepted?.Invoke(this, ex);
             }
 
             while ((!_break) && (_socket != null))
@@ -304,17 +297,17 @@ namespace Apewer.Network
 
                 if (_queue.Count > 0)
                 {
-                    var vb = _queue.Dequeue();
-                    if (vb.Length > 0)
+                    var bytes = _queue.Dequeue();
+                    if (bytes.Length > 0)
                     {
                         try
                         {
-                            _socket.Send(vb);
-                            RaiseSent(vb);
+                            _socket.Send(bytes);
+                            Sent?.Invoke(this, bytes);
                         }
                         catch (Exception ex)
                         {
-                            RaiseExcepted(ex);
+                            Excepted?.Invoke(this, ex);
                         }
                     }
                     else
@@ -334,8 +327,8 @@ namespace Apewer.Network
                     _socket.Disconnect(false);
                     _socket.Close();
                 }
-                catch (SocketException ex) { RaiseExcepted(ex); }
-                catch (Exception ex) { RaiseExcepted(ex); }
+                catch (SocketException ex) { Excepted?.Invoke(this, ex); }
+                catch (Exception ex) { Excepted?.Invoke(this, ex); }
                 _socket = null;
             }
         }

@@ -734,7 +734,44 @@ namespace Apewer
 
         #endregion
 
-        #region Debug or Test
+        #region Evaluate
+
+        /// <summary>评估 Action 的执行时间，单位为毫秒。</summary>
+        public static long Evaluate(Action action)
+        {
+            if (action == null) return 0;
+            var stopwatch = new Stopwatch();
+            stopwatch.Start();
+            action.Invoke();
+            stopwatch.Stop();
+            return stopwatch.ElapsedMilliseconds;
+        }
+
+        #endregion
+
+        #region Console
+
+        /// <summary>获取或设置控制台标题。</summary>
+        public static string Title
+        {
+            get { try { return Console.Title; } catch { return null; } }
+            set { try { Console.Title = value; } catch { } }
+        }
+
+        /// <summary>设置在控制台中按 CTRL + C 时的方法。</summary>
+        public static void CtrlCancel(Func<bool> exit)
+        {
+            const string postfix = " - 按 CTRL + C 可安全退出";
+            var title = Title ?? "";
+            if (!title.EndsWith(postfix))
+            {
+                title = title + postfix;
+                Title = title;
+            }
+
+            if (exit == null) return;
+            try { Console.CancelKeyPress += (s, e) => e.Cancel = !exit(); } catch { }
+        }
 
         /// <summary>调用所有公共类，创建构造函数。</summary>
         /// <param name="assembly">要搜索类的程序集，指定为 NULL 时将获取当前程序集。</param>
@@ -744,7 +781,7 @@ namespace Apewer
         public static void InvokePublicClass(Assembly assembly = null, bool catchException = false)
         {
             const string Title = "Invoing Public Class";
-            Console.Title = Title;
+            RuntimeUtility.Title = Title;
 
             var before = DateTime.Now;
             Logger.Internals.Info(typeof(RuntimeUtility), "Started Invoke.");
@@ -756,7 +793,7 @@ namespace Apewer
                 if (!type.IsPublic) continue;
                 if (!CanNew(type)) continue;
                 Logger.Internals.Info(typeof(RuntimeUtility), "Invoke " + type.FullName);
-                Console.Title = type.FullName;
+                RuntimeUtility.Title = type.FullName;
 
                 if (catchException)
                 {
@@ -774,7 +811,7 @@ namespace Apewer
                     Activator.CreateInstance(type);
                 }
             }
-            Console.Title = Title;
+            RuntimeUtility.Title = Title;
 
             var after = DateTime.Now;
             var span = after - before;
@@ -788,16 +825,22 @@ namespace Apewer
             Logger.Internals.Info(typeof(RuntimeUtility), result);
         }
 
-        /// <summary>评估 Action 的执行时间，单位为毫秒。</summary>
-        public static long Evaluate(Action action)
-        {
-            if (action == null) return 0;
-            var stopwatch = new Stopwatch();
-            stopwatch.Start();
-            action.Invoke();
-            stopwatch.Stop();
-            return stopwatch.ElapsedMilliseconds;
-        }
+        #endregion
+
+        #region System
+
+#if NETSTD || NETCORE
+
+        /// <summary>当前操作系统是 Windows。</summary>
+        public static bool IsWindows { get => System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows); }
+
+        /// <summary>当前操作系统是 OS X 或 macOS。</summary>
+        public static bool IsOSX { get => System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.OSX); }
+
+        /// <summary>当前操作系统是 Linux。</summary>
+        public static bool IsLinux { get => System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Linux); }
+
+#endif
 
         #endregion
 

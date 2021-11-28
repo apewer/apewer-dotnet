@@ -12,28 +12,28 @@ namespace Apewer.Network
 {
 
     /// <summary>TCP 服务端。</summary>
-    public class TcpServer
+    internal class TcpServer
     {
 
         #region event
 
         /// <summary>Exception。</summary>
-        public event Event<Exception> Excepted;
+        public Event<Exception> Excepted { get; set; }
 
         /// <summary>服务端已启动。</summary>
-        public event SocketEndPointEventHandler Started;
+        public Event<SocketEndPoint> Started { get; set; }
 
         /// <summary>服务端已关闭。</summary>
-        public event SocketEndPointEventHandler Quitted;
+        public Event<SocketEndPoint> Quitted { get; set; }
 
         /// <summary>客户端已连接。</summary>
-        public event SocketEndPointEventHandler Connected;
+        public Event<SocketEndPoint> Connected { get; set; }
 
         /// <summary>客户端已断开。</summary>
-        public event SocketEndPointEventHandler Closed;
+        public Event<SocketEndPoint> Closed { get; set; }
 
         /// <summary>已收到客户端数据。</summary>
-        public event SocketReceivedEventHandler Received;
+        public Event<SocketReceived> Received { get; set; }
 
         #region raise
 
@@ -48,33 +48,34 @@ namespace Apewer.Network
             {
                 var ip = _endpoint == null ? "" : _endpoint.Address.ToString();
                 var port = _endpoint == null ? 0 : _endpoint.Port;
-                Started(this, ip, port);
+                Started?.Invoke(this, new SocketEndPoint(ip, port));
             }
         }
 
         internal void RaiseConnected(string ip, int port)
         {
-            if (Connected != null) Connected(this, ip, port);
+            Connected?.Invoke(this, new SocketEndPoint(ip, port));
         }
 
         internal void RaiseClosed(string ip, int port)
         {
-            if (Closed != null) Closed(this, ip, port);
+            Closed?.Invoke(this, new SocketEndPoint(ip, port));
         }
 
         internal void RaiseQuitted()
         {
-            if (Quitted != null)
+            var quitted = Quitted;
+            if (quitted != null)
             {
                 var ip = _endpoint == null ? "" : _endpoint.Address.ToString();
                 var port = _endpoint == null ? 0 : _endpoint.Port;
-                Quitted(this, ip, port);
+                quitted(this, new SocketEndPoint(ip, port));
             }
         }
 
         internal void RaiseReceived(string ip, int port, byte[] bytes)
         {
-            if (Received != null) Received(this, ip, port, bytes);
+            Received?.Invoke(this, new SocketReceived(ip, port, bytes));
         }
 
         #endregion
@@ -123,17 +124,17 @@ namespace Apewer.Network
         {
             get
             {
-                int vr = _port;
-                if (vr > 65535) vr = 65535;
-                if (vr < 0) vr = 0;
-                return vr;
+                int port = _port;
+                if (port > 65535) port = 65535;
+                if (port < 0) port = 0;
+                return port;
             }
             set
             {
-                int vport = value;
-                if (vport < 0) vport = 0;
-                if (vport > 65535) vport = 65535;
-                _port = vport;
+                int port = value;
+                if (port < 0) port = 0;
+                if (port > 65535) port = 65535;
+                _port = port;
             }
         }
 
@@ -164,7 +165,7 @@ namespace Apewer.Network
         }
 
         /// <summary>启动服务端。</summary>
-        public bool Start()
+        public bool Start(bool inBackground = true)
         {
             try
             {
@@ -176,20 +177,34 @@ namespace Apewer.Network
                 _socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.AcceptConnection, 1);
                 _socket.ReceiveTimeout = Timeout;
                 _socket.SendTimeout = Timeout;
-                _listener = new Thread(Listener);
-                _listener.IsBackground = Background;
-                _listener.Start();
-                _state = _listener.IsAlive;
-                var vcep = (IPEndPoint)_socket.LocalEndPoint;
-                _port = vcep.Port;
-                RaiseStarted();
-                return true;
+
+                if (inBackground)
+                {
+                    _listener = new Thread(Listener);
+                    _listener.IsBackground = Background;
+                    _listener.Start();
+                    _state = _listener.IsAlive;
+                    var cep = (IPEndPoint)_socket.LocalEndPoint;
+                    _port = cep.Port;
+                    RaiseStarted();
+                    return true;
+                }
+                else
+                {
+                    _state = true;
+                    var cep = (IPEndPoint)_socket.LocalEndPoint;
+                    _port = cep.Port;
+                    RaiseStarted();
+                    Listener();
+                    return true;
+                }
             }
             catch (Exception ex)
             {
                 _endpoint = null;
                 RaiseExcepted(ex);
                 if ((_socket != null) && _socket.Connected) _socket.Close();
+                _state = false;
                 Quit();
                 return false;
             }
@@ -206,12 +221,12 @@ namespace Apewer.Network
         {
             if (_client != null)
             {
-                foreach (Socket vcs in _client.Values)
+                foreach (Socket socket in _client.Values)
                 {
                     try
                     {
-                        var vep = (IPEndPoint)vcs.RemoteEndPoint;
-                        Close(vep.Address.ToString(), vep.Port);
+                        var ep = (IPEndPoint)socket.RemoteEndPoint;
+                        Close(ep.Address.ToString(), ep.Port);
                     }
                     catch (Exception ex)
                     {
@@ -224,19 +239,18 @@ namespace Apewer.Network
         /// <summary>断开与指定客户端的连接。</summary>
         public void Close(string ip, int port)
         {
-            int vport = port;
-            if (vport < 0) vport = 0;
-            if (vport > 65535) vport = 65535;
+            if (port < 0) port = 0;
+            if (port > 65535) port = 65535;
 
             if (!string.IsNullOrEmpty(ip))
             {
-                var vck = ip + ":" + vport.ToString();
-                var vcs = Client(ip, vport);
+                var ck = ip + "-" + port.ToString();
+                var cs = Client(ip, port);
                 try
                 {
-                    if (vcs != null) vcs.Close();
-                    Remove(vck);
-                    RaiseClosed(ip, vport);
+                    if (cs != null) cs.Close();
+                    Remove(ck);
+                    RaiseClosed(ip, port);
                 }
                 catch (Exception ex)
                 {
@@ -248,8 +262,8 @@ namespace Apewer.Network
         /// <summary>向所有客户端广播数据。</summary>
         public void Send(byte[] bytes)
         {
-            var vl = bytes.Length;
-            if ((_client.Count > 0) && (vl > 0))
+            var length = bytes.Length;
+            if ((_client.Count > 0) && (length > 0))
             {
                 foreach (Socket i in _client.Values) Send(bytes, i);
             }
@@ -258,9 +272,8 @@ namespace Apewer.Network
         /// <summary>向指定客户端发送数据。</summary>
         public bool Send(byte[] bytes, string ip, int port)
         {
-            int vport = port;
-            if (vport < 0) vport = 0;
-            if (vport > 65535) vport = 65535;
+            if (port < 0) port = 0;
+            if (port > 65535) port = 65535;
 
             if (string.IsNullOrEmpty(ip)) return false;
             return Send(bytes, Client(ip, port));
@@ -326,12 +339,12 @@ namespace Apewer.Network
 
         private bool Send(byte[] bytes, Socket client)
         {
-            var vl = bytes.Length;
-            if ((client != null) && (vl > 0))
+            var length = bytes.Length;
+            if ((client != null) && (length > 0))
             {
                 try
                 {
-                    return (client.Send(bytes, vl, SocketFlags.None) > 0) ? true : false;
+                    return (client.Send(bytes, length, SocketFlags.None) > 0) ? true : false;
                 }
                 catch (Exception ex) { RaiseExcepted(ex); }
             }
@@ -344,18 +357,18 @@ namespace Apewer.Network
             {
                 try
                 {
-                    var vcs = _socket.Accept();
-                    if (vcs != null)
+                    var socket = _socket.Accept();
+                    if (socket != null)
                     {
-                        var vep = (IPEndPoint)vcs.RemoteEndPoint;
-                        var vck = vep.Address.ToString() + ":" + vep.Port.ToString();
-                        _client.Add(vck, vcs);
-                        var vci = new TcpInstance(this, _socket, vcs);
-                        var vct = new Thread(vci.Process);
-                        vct.IsBackground = true;
-                        vct.Name = vck;
-                        vct.Start();
-                        RaiseConnected(vep.Address.ToString(), vep.Port);
+                        var ep = (IPEndPoint)socket.RemoteEndPoint;
+                        var key = ep.Address.ToString() + "-" + ep.Port.ToString();
+                        _client.Add(key, socket);
+                        var instance = new TcpInstance(this, _socket, socket);
+                        var thread = new Thread(instance.Process);
+                        thread.IsBackground = true;
+                        thread.Name = key;
+                        thread.Start();
+                        RaiseConnected(ep.Address.ToString(), ep.Port);
                     }
                 }
                 catch (Exception ex)
@@ -368,13 +381,12 @@ namespace Apewer.Network
 
         private Socket Client(string ip, int port)
         {
-            int vport = port;
-            if (vport < 0) vport = 0;
-            if (vport > 65535) vport = 65535;
+            if (port < 0) port = 0;
+            if (port > 65535) port = 65535;
             try
             {
-                var vck = ip + ":" + vport.ToString();
-                if (_client.ContainsKey(vck)) return (Socket)_client[vck];
+                var ck = ip + "-" + port.ToString();
+                if (_client.ContainsKey(ck)) return (Socket)_client[ck];
             }
             catch (Exception ex)
             {

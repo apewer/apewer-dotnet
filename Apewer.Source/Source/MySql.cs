@@ -221,7 +221,7 @@ namespace Apewer.Source
                     }
                     using (var ds = new DataSet())
                     {
-                        using (var da = new MySqlDataAdapter(sql, _connection))
+                        using (var da = new MySqlDataAdapter(command))
                         {
                             var name = "table_" + Guid.NewGuid().ToString("n");
                             da.Fill(ds, name);
@@ -541,12 +541,12 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        public Result<object[]> Query(Type model, string sql) => OrmHelper.Query(this, model, sql);
+        public Result<object[]> Query(Type model, string sql, IEnumerable<IDataParameter> parameters = null) => OrmHelper.Query(this, model, sql, parameters);
 
         /// <summary></summary>
-        public Result<T[]> Query<T>(string sql) where T : class, new()
+        public Result<T[]> Query<T>(string sql, IEnumerable<IDataParameter> parameters = null) where T : class, new()
         {
-            var query = Query(sql);
+            var query = Query(sql, parameters);
             if (!query.Success) return new Result<T[]>(query.Message);
             var records = query.Fill<T>();
             query.Dispose();
