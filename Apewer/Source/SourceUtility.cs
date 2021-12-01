@@ -436,6 +436,84 @@ namespace Apewer.Source
 
         #endregion
 
+        #region DbClient
+
+        /// <summary>简单查询：取结果中第 0 列所有单元格的文本形式，可指定查询后关闭服务器连接，返回结果中不包含无效文本。</summary>
+        /// <param name="source">数据库客户端。</param>
+        /// <param name="sql">用于查询的 SQL 语句。</param>
+        /// <param name="close">查询后，关闭数据库链接。</param>
+        public static string[] SimpleColumn(this IDbAdo source, string sql, bool close = false)
+        {
+            if (source == null) return new string[0];
+            var ab = new ArrayBuilder<string>();
+            using (var query = source.Query(sql))
+            {
+                var rows = query.Rows;
+                if (rows > 0)
+                {
+                    var added = 0;
+                    for (int i = 0; i < rows; i++)
+                    {
+                        var cell = TextUtility.Trim(query.Text(i));
+                        if (string.IsNullOrEmpty(cell)) continue;
+                        ab.Add(cell);
+                        added++;
+                    }
+                }
+            }
+            if (close) RuntimeUtility.Dispose(source);
+            return ab.Export();
+        }
+
+        /// <summary>简单查询：取结果中第 0 行、第 0 列单元格中的文本，可指定查询后关闭服务器连接。</summary>
+        /// <param name="source">数据库客户端。</param>
+        /// <param name="sql">用于查询的 SQL 语句。</param>
+        /// <param name="close">查询后，关闭数据库链接。</param>
+        public static string SimpleCell(this IDbAdo source, string sql, bool close = false)
+        {
+            if (source == null) return null;
+            var value = null as string;
+            using (var query = source.Query(sql)) value = TextUtility.Trim(query.Text());
+            if (close) RuntimeUtility.Dispose(source);
+            return value;
+        }
+
+        #endregion
+
+        #region SQL
+
+        /// <summary>对文本转义，符合 SQL 安全性。可根据字段类型限制 UTF-8 字节数，默认为 0 时不限制字节数。</summary>
+        public static string Escape(this string text, int bytes = 0)
+        {
+            if (text.IsEmpty()) return "";
+
+            var t = text ?? "";
+            t = t.Replace("\\", "\\\\");
+            t = t.Replace("'", "\\'");
+            t = t.Replace("\n", "\\n");
+            t = t.Replace("\r", "\\r");
+            t = t.Replace("\b", "\\b");
+            t = t.Replace("\t", "\\t");
+            t = t.Replace("\f", "\\f");
+
+            if (bytes > 5)
+            {
+                if (t.Bytes(Encoding.UTF8).Length > bytes)
+                {
+                    while (true)
+                    {
+                        t = t.Substring(0, t.Length - 1);
+                        if (t.Bytes(Encoding.UTF8).Length <= (bytes - 4)) break;
+                    }
+                    t = t + " ...";
+                }
+            }
+
+            return t;
+        }
+
+        #endregion
+
     }
 
 }

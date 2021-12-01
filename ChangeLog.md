@@ -1,6 +1,15 @@
 ﻿
 ### 最新提交
 
+### 6.5.8
+- Source：SqlClient 新增 CreateStore 方法，支持创建数据库。
+
+### 6.5.7
+- ArrayBuilder：增加 Contains 方法和 IndexOf 方法；
+- NetworkUtility：ListActivePort 返回值改为数组；
+- RuntimeUtility：StartThread 默认使用前台线程；
+- Source：OrmHelper 重命名为 SourceUtility。
+
 ### 6.5.6
 - Global：增加 IsNull 和 NotNull 扩展方法；
 - ArrayBuilder：添加了 Add 重载方法；

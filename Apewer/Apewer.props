@@ -9,7 +9,7 @@
 		<Description></Description>
 		<RootNamespace>Apewer</RootNamespace>
 		<Product>Apewer Libraries</Product>
-		<Version>6.5.7</Version>
+		<Version>6.5.8</Version>
 	</PropertyGroup>
 
 	<!-- 生成 -->

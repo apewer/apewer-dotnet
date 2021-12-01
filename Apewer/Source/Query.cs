@@ -303,42 +303,6 @@ namespace Apewer.Source
         private static T TextFormatter<T>(object input) => (T)(Text(input) as object);
 
         private static ObjectDisposedException DisposedException { get { return new ObjectDisposedException(typeof(Query).FullName); } }
-
-        /// <summary>简单查询：取结果中第 0 列所有单元格的文本形式，可指定查询后关闭服务器连接，返回结果中不包含无效文本。</summary>
-        public static string[] SimpleColumn(IDbAdo database, string statement, bool dispose = false)
-        {
-            if (database == null) return new string[0];
-            var ab = new ArrayBuilder<string>();
-            using (var query = database.Query(statement))
-            {
-                var rows = query.Rows;
-                if (rows > 0)
-                {
-                    var added = 0;
-                    for (int i = 0; i < rows; i++)
-                    {
-                        var cell = Trim(query.Text(i));
-                        if (string.IsNullOrEmpty(cell)) continue;
-                        ab.Add(cell);
-                        added++;
-                    }
-                }
-            }
-            if (dispose) RuntimeUtility.Dispose(database);
-            return ab.Export();
-        }
-
-        /// <summary>简单查询：取结果中第 0 行、第 0 列单元格中的文本，可指定查询后关闭服务器连接。</summary>
-        public static string SimpleCell(IDbAdo database, string statement, bool dispose = false)
-        {
-            if (database == null) return "";
-            var query = database.Query(statement);
-            var cell = Trim(Query.Text(query.Value()));
-            query.Dispose();
-            if (dispose) RuntimeUtility.Dispose(database);
-            return cell;
-        }
-
         #endregion
 
         #region Extension

@@ -338,36 +338,6 @@ namespace Apewer.Source
 
         #region static
 
-        /// <summary>对文本转义，符合 SQL 安全性。可根据字段类型限制 UTF-8 字节数，默认为 0 时不限制字节数。</summary>
-        public static string Escape(string text, int bytes = 0)
-        {
-            if (text.IsEmpty()) return "";
-
-            var t = text ?? "";
-            t = t.Replace("\\", "\\\\");
-            t = t.Replace("'", "\\'");
-            t = t.Replace("\n", "\\n");
-            t = t.Replace("\r", "\\r");
-            t = t.Replace("\b", "\\b");
-            t = t.Replace("\t", "\\t");
-            t = t.Replace("\f", "\\f");
-
-            if (bytes > 5)
-            {
-                if (t.Bytes(Encoding.UTF8).Length > bytes)
-                {
-                    while (true)
-                    {
-                        t = t.Substring(0, t.Length - 1);
-                        if (t.Bytes(Encoding.UTF8).Length <= (bytes - 4)) break;
-                    }
-                    t = t + " ...";
-                }
-            }
-
-            return t;
-        }
-
         /// <summary>获取表名。</summary>
         protected static string Table<T>() => Table(typeof(T));
 
