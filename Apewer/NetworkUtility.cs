@@ -383,7 +383,7 @@ namespace Apewer
 
         #region Port
 
-        private static List<int> ListActivePort(IPEndPoint[] endpoints)
+        private static int[] ListActivePort(IPEndPoint[] endpoints)
         {
             var list = new List<int>(endpoints.Length);
             foreach (var endpoint in endpoints)
@@ -394,20 +394,14 @@ namespace Apewer
             }
             list.Sort();
             list.Capacity = list.Count;
-            return list;
+            return list.ToArray();
         }
 
         /// <summary>列出活动的 TCP 端口。</summary>
-        public static List<int> ListActiveTcpPort()
-        {
-            return ListActivePort(IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners());
-        }
+        public static int[] ListActiveTcpPort() => ListActivePort(IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners());
 
         /// <summary>列出活动的 UDP 端口。</summary>
-        public static List<int> ListActiveUdpPort()
-        {
-            return ListActivePort(IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners());
-        }
+        public static int[] ListActiveUdpPort() => ListActivePort(IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners());
 
         #endregion
 

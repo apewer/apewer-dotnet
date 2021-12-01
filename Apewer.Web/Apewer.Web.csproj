@@ -1,6 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-	<Import Project="..\Apewer.props" />
+	<Import Project="..\Apewer\Apewer.props" />
 
 	<PropertyGroup>
 		<DefineConstants>WEB;$(DefineConstants);</DefineConstants>

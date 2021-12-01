@@ -9,7 +9,7 @@ namespace Apewer.Source
 {
 
     /// <summary>ORM 帮助程序。</summary>
-    public static class OrmHelper
+    public static class SourceUtility
     {
 
         #region As
@@ -319,18 +319,6 @@ namespace Apewer.Source
             var tableName = tableStructure.Name;
             if (string.IsNullOrEmpty(tableName)) return new Result<string[]>("表名无效。");
 
-            // var keyName = null as string;
-            // foreach (var column in tableStructure.Columns)
-            // {
-            //     if (column.Key == "Key")
-            //     {
-            //         keyName = column.Value.Field;
-            //         break;
-            //     }
-            // }
-            // if (string.IsNullOrEmpty(keyName)) return Result<List<string>>.Error("主键字段无效。");
-
-            // var sql = sqlGetter(tableName, keyName);
             var sql = sqlGetter(tableName);
             var query = null as IQuery;
             try
@@ -411,6 +399,39 @@ namespace Apewer.Source
                 setted = true;
             }
             return setted;
+        }
+
+        /// <summary>枚举带有 Table 特性的 <typeparamref name="T"/> 派生类型。</summary>
+        public static Type[] EnumerateRecords<T>() where T : IRecord => EnumerateRecords(typeof(T));
+
+        /// <summary>枚举带有 Table 特性的派生类型。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        public static Type[] EnumerateRecords(Type baseType)
+        {
+            if (baseType == null) throw new ArgumentNullException(nameof(baseType));
+            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            var builder = new ArrayBuilder<Type>();
+            foreach (var assembly in assemblies)
+            {
+                var types = RuntimeUtility.GetTypes(assembly);
+                foreach (var type in types)
+                {
+                    if (!EnumerateRecords(type, baseType)) continue;
+                    if (builder.Contains(type)) continue;
+                    builder.Add(type);
+                }
+            }
+            return builder.Export();
+        }
+
+        static bool EnumerateRecords(Type type, Type @base)
+        {
+            if (type == null || @base == null) return false;
+            if (type.IsAbstract) return false;
+            if (!RuntimeUtility.Contains<TableAttribute>(type, false)) return false;
+            if (type.Equals(@base)) return true;
+            if (RuntimeUtility.IsInherits(type, @base)) return true;
+            return false;
         }
 
         #endregion

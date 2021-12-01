@@ -7,7 +7,7 @@ using System.Data;
 using System.Data.Common;
 using System.Text;
 
-using static Apewer.Source.OrmHelper;
+using static Apewer.Source.SourceUtility;
 using System.Data.SqlClient;
 
 #if NETFRAMEWORK
@@ -560,7 +560,7 @@ namespace Apewer.Source
         }
 
         /// <summary>获取按指定语句查询到的所有记录。</summary>
-        public Result<object[]> Query(Type model, string sql, IEnumerable<IDataParameter> parameters = null) => OrmHelper.Query(this, model, sql, parameters);
+        public Result<object[]> Query(Type model, string sql, IEnumerable<IDataParameter> parameters = null) => SourceUtility.Query(this, model, sql, parameters);
 
         /// <summary>获取按指定语句查询到的所有记录。</summary>
         public Result<T[]> Query<T>(string sql, IEnumerable<IDataParameter> parameters = null) where T : class, new()
@@ -575,35 +575,35 @@ namespace Apewer.Source
         }
 
         /// <summary>获取记录。</summary>
-        public Result<object[]> Query(Type model, long flag = 0) => OrmHelper.Query(this, model, (tn) =>
+        public Result<object[]> Query(Type model, long flag = 0) => SourceUtility.Query(this, model, (tn) =>
         {
             if (flag == 0) return $"select * from [{tn}]; ";
             return $"select * from [{tn}] where _flag={flag}; ";
         });
 
         /// <summary>获取记录。</summary>
-        public Result<T[]> Query<T>(long flag = 0) where T : class, IRecord, new() => OrmHelper.Query<T>(this, (tn) =>
+        public Result<T[]> Query<T>(long flag = 0) where T : class, IRecord, new() => SourceUtility.Query<T>(this, (tn) =>
         {
             if (flag == 0) return $"select * from [{tn}]; ";
             return $"select * from [{tn}] where _flag={flag}; ";
         });
 
         /// <summary>获取具有指定 Key 的记录。</summary>
-        public Result<object> Get(Type model, string key, long flag = 0) => OrmHelper.Get(this, model, key, (tn, sk) =>
+        public Result<object> Get(Type model, string key, long flag = 0) => SourceUtility.Get(this, model, key, (tn, sk) =>
         {
             if (flag == 0) return $"select top 1 * from [{tn}] _key='{sk}'; ";
             return $"select top 1 * from [{tn}] where _key='{sk}' and _key='{sk}'; ";
         });
 
         /// <summary>获取具有指定 Key 的记录。</summary>
-        public Result<T> Get<T>(string key, long flag = 0) where T : class, IRecord, new() => OrmHelper.Get<T>(this, key, (tn, sk) =>
+        public Result<T> Get<T>(string key, long flag = 0) where T : class, IRecord, new() => SourceUtility.Get<T>(this, key, (tn, sk) =>
         {
             if (flag == 0) return $"select top 1 * from [{tn}] _key='{sk}'; ";
             return $"select top 1 * from [{tn}] where _key='{sk}' and _key='{sk}'; ";
         });
 
         /// <summary>查询有效的 Key 值。</summary>
-        public Result<string[]> Keys(Type model, long flag = 0) => OrmHelper.Keys(this, model, (tn) =>
+        public Result<string[]> Keys(Type model, long flag = 0) => SourceUtility.Keys(this, model, (tn) =>
         {
             if (flag == 0) return $"select _key from [{tn}]; ";
             return $"select _key from [{tn}] where _flag={flag}; ";

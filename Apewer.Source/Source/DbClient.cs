@@ -299,7 +299,7 @@ namespace Apewer.Source
         /// <summary>使用指定语句查询，获取查询结果。</summary>
         /// <param name="sql">要执行的 SQL 语句。</param>
         /// <param name="parameters">为 SQL 语句提供的参数。</param>
-        public Result<T[]> Query<T>(string sql, IEnumerable<IDataParameter> parameters = null) where T : class, new() => OrmHelper.As<object, T>(Query(typeof(T), sql, parameters));
+        public Result<T[]> Query<T>(string sql, IEnumerable<IDataParameter> parameters = null) where T : class, new() => SourceUtility.As<object, T>(Query(typeof(T), sql, parameters));
 
         /// <summary>使用指定语句查询，获取查询结果。</summary>
         /// <param name="model">目标记录的类型。</param>
@@ -318,7 +318,7 @@ namespace Apewer.Source
                 {
                     try
                     {
-                        var array = OrmHelper.Fill(query, model);
+                        var array = SourceUtility.Fill(query, model);
                         result = new Result<object[]>(array);
                     }
                     catch (Exception ex)

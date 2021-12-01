@@ -225,18 +225,18 @@ namespace Apewer.Source
         }
 
         /// <summary>获取指定列的所有值，无效值不加入结果。</summary>
-        public T[] ReadColumn<T>(int column = 0, Func<object, T> formatter = null) => OrmHelper.Column(this, (r) => (formatter ?? GetValueFormatter<T>()).Invoke(Value(r, column)));
+        public T[] ReadColumn<T>(int column = 0, Func<object, T> formatter = null) => SourceUtility.Column(this, (r) => (formatter ?? GetValueFormatter<T>()).Invoke(Value(r, column)));
 
         /// <summary>获取指定列的所有值，无效值不加入结果。</summary>
         /// <exception cref="ArgumentNullException"></exception>
-        public T[] ReadColumn<T>(string column, Func<object, T> formatter = null) => OrmHelper.Column(this, (r) => (formatter ?? GetValueFormatter<T>()).Invoke(Value(r, column)));
+        public T[] ReadColumn<T>(string column, Func<object, T> formatter = null) => SourceUtility.Column(this, (r) => (formatter ?? GetValueFormatter<T>()).Invoke(Value(r, column)));
 
         /// <summary>获取指定列的所有值，无效值不加入结果。</summary>
-        public string[] ReadColumn(int column = 0) => OrmHelper.Column(this, (r) => this.Text(r, column));
+        public string[] ReadColumn(int column = 0) => SourceUtility.Column(this, (r) => this.Text(r, column));
 
         /// <summary>获取指定列的所有值，无效值不加入结果。</summary>
         /// <exception cref="ArgumentNullException"></exception>
-        public string[] ReadColumn(string column) => OrmHelper.Column(this, (r) => this.Text(r, column));
+        public string[] ReadColumn(string column) => SourceUtility.Column(this, (r) => this.Text(r, column));
 
         #endregion
 

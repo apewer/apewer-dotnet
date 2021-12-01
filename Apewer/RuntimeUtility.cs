@@ -534,7 +534,7 @@ namespace Apewer
         /// <param name="background">设置线程为后台线程。</param>
         /// <param name="try">忽略 Action 抛出的异常。</param>
         /// <remarks>对返回的 Thread 调用 Abort 可结束线程的执行。</remarks>
-        public static Thread StartThread(Action action, bool background = true, bool @try = false)
+        public static Thread StartThread(Action action, bool background = false, bool @try = false)
         {
             if (action == null) return null;
             var thread = new Thread(new ThreadStart(() => Invoke(action, @try)));

@@ -60,6 +60,24 @@ namespace Apewer
         /// <summary>当前的元素数量。</summary>
         public int Count { get => _count; }
 
+        /// <summary>指定元素在数组中的偏移位置。</summary>
+        public int IndexOf(T value)
+        {
+            var array = _array;
+            var length = _count;
+            if (length < 1) return -1;
+            for (var i = 0; i < length; i++)
+            {
+                var item = array[i];
+                if (item == null) continue;
+                if (item.Equals(value)) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>已包含指定的元素。</summary>
+        public bool Contains(T value) => IndexOf(value) > -1;
+
         /// <summary>添加元素。</summary>
         public void Add(T item)
         {
