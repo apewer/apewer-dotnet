@@ -1,6 +1,10 @@
 ﻿
 ### 最新提交
 
+### 6.5.9
+- Source：修正 Query<T> 填充无特性类型时的报错；
+- Source：新增 Query.ToArray 方法，支持 dynamic。
+
 ### 6.5.8
 - Source：SqlClient 新增 CreateStore 方法，支持创建数据库。
 

@@ -378,11 +378,12 @@ namespace Apewer.Source
         }
 
         /// <summary>创建数据库，返回错误信息。</summary>
-        /// <param name="storeName">数据库名称。</param>
+        /// <param name="name">数据库名称。</param>
+        /// <param name="logMaxSizeMB">日志文件的最大 MB 数，指定非正数将不限制增长。</param>
         /// <returns>成功时候返回 NULL 值，失败时返回错误信息。</returns>
-        public string CreateStore(string storeName)
+        public string CreateStore(string name, int logMaxSizeMB = 1024)
         {
-            var store = storeName.Escape().ToTrim();
+            var store = name.Escape().ToTrim();
             if (store.IsEmpty()) return "创建失败：未指定数据库名称。";
             if (ConnectionString.IsEmpty()) return "创建失败：未指定数据库连接方式。";
 
@@ -402,13 +403,14 @@ namespace Apewer.Source
                 var ldfPath = Path.Combine(dir, store) + "_log.ldf";
 
                 // 创建库。
+                var maxLog = logMaxSizeMB > 0 ? $"{logMaxSizeMB}MB" : "UNLIMITED";
                 var sql1 = $@"
 CREATE DATABASE [{store}]
 ON PRIMARY
 (
     NAME = N'{store}',
     FILENAME = N'{mdfPath}',
-    SIZE = 8192KB,
+    SIZE = 4MB,
     MAXSIZE = UNLIMITED,
     FILEGROWTH = 4MB
 )
@@ -416,18 +418,22 @@ LOG ON
 (
     NAME = N'{store}_log',
     FILENAME = N'{ldfPath}',
-    SIZE = 8MB,
-    MAXSIZE = 1024MB,
-    FILEGROWTH = 4MB
+    SIZE = 1MB,
+    MAXSIZE = {maxLog},
+    FILEGROWTH = 1MB
 )
 COLLATE Chinese_PRC_CI_AS
 ";
                 var create = source.Execute(sql1, null, false);
                 if (!create.Success) return TextUtility.Merge("创建失败：", create.Message);
 
-                // 设计兼容性级别。
-                var sql2 = $"ALTER DATABASE [{store}] SET COMPATIBILITY_LEVEL = 0";
+                // 设置兼容性级别。
+                var sql2 = $"alter database [{store}] set compatibility_level = 0";
                 source.Execute(sql2, null, false);
+
+                // 设置恢复默认为“简单”
+                var sql3 = $"alter database [{store}] set recovery simple";
+                source.Execute(sql3, null, false);
 
                 return null;
             }

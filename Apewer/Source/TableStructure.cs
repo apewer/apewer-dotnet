@@ -120,12 +120,15 @@ namespace Apewer.Source
             ts._attribute = ta;
             ts._key = key;
             ts._flag = flag;
-            ts._name = ta.Name;
-            ts._description = ta.Description;
-            ts._allprops = ta.AllProperties;
-            ts._independent = ta.Independent;
             ts._columns = columns;
             ts._model = model;
+            if (ta != null)
+            {
+                ts._name = ta.Name;
+                ts._description = ta.Description;
+                ts._allprops = ta.AllProperties;
+                ts._independent = ta.Independent;
+            }
 
             // 加入缓存。
             if (useCache)
@@ -168,7 +171,7 @@ namespace Apewer.Source
             {
                 if (!str.StartsWith("_")) str = TextUtility.Merge("_", str);
             }
-            
+
             return str;
         }
 

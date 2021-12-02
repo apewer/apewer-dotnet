@@ -7,7 +7,7 @@ namespace Apewer.Source
 {
 
     /// <summary>查询数据表。</summary>
-    public interface IQuery : IDisposable
+    public interface IQuery : IDisposable, IToJson
     {
 
         #region 结果集的属性。
@@ -29,7 +29,7 @@ namespace Apewer.Source
 
         #endregion
 
-        #region 以对象获取结果集中的内容。
+        #region 读取 DateTime 对象。
 
         /// <summary>获取默认表中第 0 行、第 0 列的单元格内容。</summary>
         object Value();
@@ -51,6 +51,13 @@ namespace Apewer.Source
         /// <param name="rowIndex">行索引，从 0 开始。</param>
         /// <param name="columnName">列名称。</param>
         object Value(int rowIndex, string columnName);
+
+        #endregion
+
+        #region 模型化。
+
+        /// <summary>转换为模型数组。</summary>
+        ObjectSet[] ToArray();
 
         #endregion
 

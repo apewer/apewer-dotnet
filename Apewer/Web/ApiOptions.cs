@@ -105,7 +105,10 @@ namespace Apewer.Web
         /// <br />WithDuration =  TRUE
         /// <br />WithParameters =  TRUE
         /// </remarks>
-        public ApiOptions() => Debug();
+        public ApiOptions()
+        {
+            Debug();
+        }
 
         [Conditional("DEBUG")]
         void Debug()

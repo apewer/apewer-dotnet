@@ -415,7 +415,7 @@ namespace Apewer
         /// <summary>判断指定对象是否为默认值。</summary>
         public static bool IsDefault(object value)
         {
-            if (value == null) return true;
+            if (value.IsNull()) return true;
             var type = value.GetType();
             if (type.IsValueType) return value.Equals(Activator.CreateInstance(type));
             return false;

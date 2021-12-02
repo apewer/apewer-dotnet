@@ -4,7 +4,7 @@ using System;
 using System.Windows.Forms;
 
 /// <summary>扩展方法。</summary>
-public static class Extensions
+public static class Extensions_Apewer_Windows
 {
 
     #region Surface

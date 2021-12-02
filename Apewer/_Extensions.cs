@@ -21,6 +21,9 @@ public static class Extensions_Apewer
     /// <summary>不是 NULL 值。</summary>
     public static bool NotNull(this object @this) => @this != null && !@this.Equals(DBNull.Value);
 
+    /// <summary>是默认值。</summary>
+    public static bool IsDefault(this object @this) => RuntimeUtility.IsDefault(@this);
+
     #region Class Utility
 
     /// <summary>克隆对象，创建新对象。可指定包含对象的属性和字段。</summary>

@@ -240,7 +240,7 @@ namespace Apewer.Source
 
         #endregion
 
-        #region IToJson
+        #region 模型化、IToJson
 
         /// <summary>转换为 Json 对象。</summary>
         public Json ToJson()
@@ -251,7 +251,7 @@ namespace Apewer.Source
             var table = _table;
             if (!_disposed && table != null)
             {
-                var columnsCount = _table.Columns.Count;
+                var columnsCount = table.Columns.Count;
                 for (var c = 0; c < columnsCount; c++)
                 {
                     var dc = table.Columns[c];
@@ -262,7 +262,7 @@ namespace Apewer.Source
                 }
 
                 var rowsCount = table.Rows.Count;
-                for (var r = 0; r < _table.Rows.Count; r++)
+                for (var r = 0; r < rowsCount; r++)
                 {
                     var row = Json.NewArray();
                     for (var c = 0; c < columnsCount; c++)
@@ -294,6 +294,54 @@ namespace Apewer.Source
             return jsonObject;
         }
 
+        /// <summary>转换为模型数组。</summary>
+        public ObjectSet[] ToArray()
+        {
+            var oss = null as ObjectSet[];
+            var table = _table;
+            if (!_disposed && table != null)
+            {
+                var width = table.Columns.Count;
+                var names = new string[width];
+                for (var c = 0; c < width; c++)
+                {
+                    var name = table.Columns[c].ColumnName;
+                    if (name.IsEmpty()) continue;
+                    if (names.Contains(name)) continue;
+                    names[c] = name;
+                }
+
+                var unnamed = 1;
+                for (var c = 0; c < width; c++)
+                {
+                    if (names[c] != null) continue;
+                    while (true)
+                    {
+                        var name = "unnamed_" + unnamed.ToString();
+                        unnamed++;
+                        if (names.Contains(name)) continue;
+                        names[c] = name;
+                        break;
+                    }
+                }
+
+                var height = table.Rows.Count;
+                oss = new ObjectSet[height];
+                for (var r = 0; r < height; r++)
+                {
+                    var os = new ObjectSet();
+                    var dict = os.Origin;
+                    for (var c = 0; c < width; c++)
+                    {
+                        var v = Value(r, c);
+                        dict.Add(names[c], v.IsNull() ? null : v);
+                    }
+                    oss[r] = os;
+                }
+            }
+            return oss;
+        }
+
         #endregion
 
         #region Static
@@ -303,6 +351,7 @@ namespace Apewer.Source
         private static T TextFormatter<T>(object input) => (T)(Text(input) as object);
 
         private static ObjectDisposedException DisposedException { get { return new ObjectDisposedException(typeof(Query).FullName); } }
+
         #endregion
 
         #region Extension
