@@ -409,6 +409,12 @@ namespace Apewer.Source
                     {
                         return TextUtility.Merge("类型 ", column.Type.ToString(), " 不受支持。");
                     }
+
+                    if (!column.Independent)
+                    {
+                        if (column.PrimaryKey) type = type + " primary key";
+                    }
+
                     sqlcolumns.Add(type);
                 }
                 var sql = TextUtility.Merge("create table [", structure.Name, "](", TextUtility.Join(", ", sqlcolumns), "); ");
@@ -430,8 +436,16 @@ namespace Apewer.Source
             if (string.IsNullOrEmpty(table)) table = structure.Name;
             if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
+            // 排除字段。
+            var excluded = new List<string>();
+            foreach (var ca in structure.Columns)
+            {
+                // 排除不使用 ORM 的属性。
+                if (ca.Independent || ca.Incremental) excluded.Add(ca.Field);
+            }
+
             // 准备参数。
-            var ps = structure.CreateParameters(record, Parameter);
+            var ps = structure.CreateParameters(record, Parameter, excluded);
             var psc = ps.Length;
             if (psc < 1) return "数据模型不包含字段。";
 
@@ -476,8 +490,17 @@ namespace Apewer.Source
             if (string.IsNullOrEmpty(table)) table = structure.Name;
             if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
+            // 排除字段。
+            var excluded = new List<string>();
+            if (structure.Key != null) excluded.Add(structure.Key.Field);
+            foreach (var ca in structure.Columns)
+            {
+                // 排除不使用 ORM 的属性、自增属性和主键属性。
+                if (ca.Independent || ca.Incremental || ca.PrimaryKey) excluded.Add(ca.Field);
+            }
+
             // 准备参数。
-            var ps = structure.CreateParameters(record, Parameter, "_key");
+            var ps = structure.CreateParameters(record, Parameter, excluded);
             var psc = ps.Length;
             if (psc < 1) return "数据模型不包含字段。";
 

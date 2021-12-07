@@ -20,9 +20,12 @@ namespace Apewer.Source
         private string _field = null;
         private int _length = 0;
         private ColumnType _type;
+        private bool _incremental = false;
+        private bool _primarykey = false;
 
         private bool _independent = false;
         private bool _valid = true;
+        private bool _nullable = false;
 
         private void Init(string field, ColumnType type, int length)
         {
@@ -66,11 +69,20 @@ namespace Apewer.Source
         /// <summary>此特性有效。</summary>
         public bool Valid { get => _valid; }
 
-        /// <summary>Independent 特性。</summary>
+        /// <summary>此列不被管理，Insert、Update 和 Create Table 将忽略此列。</summary>
         public bool Independent { get => _independent; }
 
         /// <summary>使用此特性的属性。</summary>
         public PropertyInfo Property { get => _property; }
+
+        /// <summary>属性对应的字段是主键。</summary>
+        public bool PrimaryKey { get => _primarykey; }
+
+        /// <summary>属性对应的字段是自动增长的整数。</summary>
+        public bool Incremental { get => _incremental; }
+
+        /// <summary>属性可为 NULL 值。</summary>
+        public bool Nullale { get => _nullable; }
 
         #endregion
 
@@ -101,12 +113,20 @@ namespace Apewer.Source
             if (getter == null || getter.IsStatic) return null;
             if (setter == null || setter.IsStatic) return null;
 
+            // 检查主键特性和自增特性。
+            var pt = property.PropertyType;
+            if (!ca._incremental && RuntimeUtility.Contains<IncrementalAttribute>(property))
+            {
+                if (pt.Equals(typeof(int)) || pt.Equals(typeof(long))) ca._incremental = true;
+            }
+            if (!ca._primarykey && RuntimeUtility.Contains<PrimaryKeyAttribute>(property)) ca._primarykey = true;
+
             // 检查列名称。
             if (TextUtility.IsBlank(ca.Field)) ca._field = property.Name;
 
             // 类型兼容。
-            var pt = property.PropertyType;
-            if (pt.Equals(typeof(byte[]).FullName)) ca._type = ColumnType.Bytes;
+            if (pt.Equals(typeof(byte[]))) ca._type = ColumnType.Bytes;
+            else if (pt.Equals(typeof(bool))) ca._type = ColumnType.Boolean;
             else if (pt.Equals(typeof(Byte))) ca._type = ColumnType.Integer;
             else if (pt.Equals(typeof(SByte))) ca._type = ColumnType.Integer;
             else if (pt.Equals(typeof(Int16))) ca._type = ColumnType.Integer;
@@ -132,6 +152,20 @@ namespace Apewer.Source
                         break;
                 }
             }
+#if !NET20
+            else if (pt.Equals(typeof(Nullable<Boolean>))) { ca._type = ColumnType.Boolean; ca._nullable = true; }
+            else if (pt.Equals(typeof(Nullable<Byte>))) { ca._type = ColumnType.Integer; ca._nullable = true; }
+            else if (pt.Equals(typeof(Nullable<SByte>))) { ca._type = ColumnType.Integer; ca._nullable = true; }
+            else if (pt.Equals(typeof(Nullable<Int16>))) { ca._type = ColumnType.Integer; ca._nullable = true; }
+            else if (pt.Equals(typeof(Nullable<UInt16>))) { ca._type = ColumnType.Integer; ca._nullable = true; }
+            else if (pt.Equals(typeof(Nullable<Int32>))) { ca._type = ColumnType.Integer; ca._nullable = true; }
+            else if (pt.Equals(typeof(Nullable<UInt32>))) { ca._type = ColumnType.Integer; ca._nullable = true; }
+            else if (pt.Equals(typeof(Nullable<Int64>))) { ca._type = ColumnType.Integer; ca._nullable = true; }
+            else if (pt.Equals(typeof(Nullable<Single>))) { ca._type = ColumnType.Float; ca._nullable = true; }
+            else if (pt.Equals(typeof(Nullable<Double>))) { ca._type = ColumnType.Float; ca._nullable = true; }
+            else if (pt.Equals(typeof(Nullable<Decimal>))) { ca._type = ColumnType.Float; ca._nullable = true; }
+            else if (pt.Equals(typeof(Nullable<DateTime>))) { ca._type = ColumnType.DateTime; ca._nullable = true; }
+#endif
             else
             {
                 ca._type = ColumnType.NVarChar191;

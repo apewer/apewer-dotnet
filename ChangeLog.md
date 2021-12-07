@@ -1,6 +1,14 @@
 ﻿
 ### 最新提交
 
+### 6.5.10
+- Source：新增 Incremental 特性，用于标记自动增长字段；
+- Source：新增 PrimaryKey 特性，用于标记主键字段；
+- Source：添加 IEnumerable<T>.DataTable() 扩展方法；
+- Source：SqlClient 支持 Bit 类型；
+- Source：SqlClient 新增 BulkCopy 方法；
+- ObjectSet：实现 GetDynamicMemberNames 的重写。
+
 ### 6.5.9
 - Source：修正 Query<T> 填充无特性类型时的报错；
 - Source：新增 Query.ToArray 方法，支持 dynamic。

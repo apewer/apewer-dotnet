@@ -332,14 +332,20 @@ namespace Apewer
         {
             if (attributes == null) return false;
             if (attributes.Length < 1) return false;
-            return true;
+            var type = typeof(T);
+            foreach (var attribute in attributes)
+            {
+                if (type.Equals(attribute.GetType())) return true;
+            }
+            return false;
         }
 
         /// <summary>判断指定类型具有特性。</summary>
         public static bool Contains<T>(ICustomAttributeProvider model, bool inherit = false) where T : Attribute
         {
             if (model == null) return false;
-            return Contains<T>(model.GetCustomAttributes(typeof(T), inherit));
+            var attributes = model.GetCustomAttributes(inherit);
+            return Contains<T>(attributes);
         }
 
         /// <summary>判断基类。</summary>

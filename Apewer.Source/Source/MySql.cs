@@ -400,7 +400,7 @@ namespace Apewer.Source
 
                 var columns = new List<string>(structure.Columns.Length);
                 var columnsAdded = 0;
-                var primarykey = null as string;
+                var primarykeys = new List<string>();
                 foreach (var column in structure.Columns)
                 {
                     // 检查 Independent 特性。
@@ -409,11 +409,14 @@ namespace Apewer.Source
                     // 字段。
                     var type = Declaration(column);
                     if (type.IsEmpty()) return TextUtility.Merge("类型 ", column.Type.ToString(), " 不受支持。");
+                    if (!column.Independent)
+                    {
+                        if (column.PrimaryKey) primarykeys.Add(column.Field);
+                        if (column.Incremental) type += " auto_increment";
+                    }
+
                     columns.Add(type);
                     columnsAdded++;
-
-                    // 主键。
-                    if (column.Property.Name == "Key") primarykey = column.Field;
                 }
                 columns.Capacity = columnsAdded;
                 var table = structure.Name;
@@ -421,14 +424,8 @@ namespace Apewer.Source
 
                 // 设置主键。
                 string sql;
-                if (!structure.Independent && !string.IsNullOrEmpty(primarykey))
-                {
-                    sql = TextUtility.Merge("create table `", table, "`(", joined, ", primary key (", primarykey, ") ) engine=innodb default charset=utf8mb4; ");
-                }
-                else
-                {
-                    sql = TextUtility.Merge("create table `", table, "`(", joined, ") engine=innodb default charset=utf8mb4; ");
-                }
+                var sqlPrimaryKey = primarykeys.Count < 1 ? "" : (", primary key (" + string.Join(", ", primarykeys.ToArray()) + ")");
+                sql = TextUtility.Merge("create table `", table, "`(", joined, sqlPrimaryKey, ") engine=innodb default charset=utf8mb4; ");
 
                 return sql;
             }
@@ -487,7 +484,15 @@ namespace Apewer.Source
             if (string.IsNullOrEmpty(table)) table = structure.Name;
             if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
-            var ps = structure.CreateParameters(record, Parameter);
+            // 排除字段。
+            var excluded = new List<string>();
+            foreach (var ca in structure.Columns)
+            {
+                // 排除不使用 ORM 的属性。
+                if (ca.Independent || ca.Incremental) excluded.Add(ca.Field);
+            }
+
+            var ps = structure.CreateParameters(record, Parameter, excluded);
             var psc = ps.Length;
             if (psc < 1) return "数据模型不包含字段。";
 
@@ -522,7 +527,16 @@ namespace Apewer.Source
             if (string.IsNullOrEmpty(table)) table = structure.Name;
             if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
-            var ps = structure.CreateParameters(record, Parameter, "_key");
+            // 排除字段。
+            var excluded = new List<string>();
+            if (structure.Key != null) excluded.Add(structure.Key.Field);
+            foreach (var ca in structure.Columns)
+            {
+                // 排除不使用 ORM 的属性、自增属性和主键属性。
+                if (ca.Independent || ca.Incremental || ca.PrimaryKey) excluded.Add(ca.Field);
+            }
+
+            var ps = structure.CreateParameters(record, Parameter, excluded);
             var psc = ps.Length;
             if (psc < 1) return "数据模型不包含字段。";
 

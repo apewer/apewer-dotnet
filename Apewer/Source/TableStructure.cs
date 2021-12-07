@@ -221,7 +221,7 @@ namespace Apewer.Source
         }
 
         /// <summary>生成 IDataParameter 列表，用于 Insert 和 Update 方法。</summary>
-        public IDataParameter[] CreateParameters(object record, Func<Parameter, IDataParameter> callback, params string[] excludeds)
+        public IDataParameter[] CreateParameters(object record, Func<Parameter, IDataParameter> callback, IEnumerable<string> excludeds)
         {
             if (record == null || callback == null) return null;
 

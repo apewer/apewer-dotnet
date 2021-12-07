@@ -105,6 +105,11 @@ namespace Apewer
     public partial class ObjectSet<T> : DynamicObject
     {
 
+        public override IEnumerable<string> GetDynamicMemberNames()
+        {
+            return new List<string>(_origin.Keys).ToArray();
+        }
+
         /// <summary></summary>
         public override bool TryGetMember(GetMemberBinder binder, out object result)
         {

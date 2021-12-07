@@ -164,6 +164,7 @@ namespace Apewer.Source
             else if (pt.Equals(typeof(string))) setter.Invoke(record, new object[] { value.ToString() });
 
             else if (pt.Equals(typeof(DateTime))) setter.Invoke(record, new object[] { value });
+            else if (pt.Equals(typeof(bool))) setter.Invoke(record, new object[] { Boolean(value) });
             else if (pt.Equals(typeof(byte))) setter.Invoke(record, new object[] { Byte(value) });
             else if (pt.Equals(typeof(sbyte))) setter.Invoke(record, new object[] { SByte(value) });
             else if (pt.Equals(typeof(short))) setter.Invoke(record, new object[] { Int16(value) });
@@ -176,7 +177,9 @@ namespace Apewer.Source
             else if (pt.Equals(typeof(double))) setter.Invoke(record, new object[] { Double(value) });
             else if (pt.Equals(typeof(decimal))) setter.Invoke(record, new object[] { Decimal(value) });
 
+#if !NET20
             else if (pt.Equals(typeof(Nullable<DateTime>))) setter.Invoke(record, new object[] { new Nullable<DateTime>((DateTime)value) });
+            else if (pt.Equals(typeof(Nullable<bool>))) setter.Invoke(record, new object[] { new Nullable<bool>(Boolean(value)) });
             else if (pt.Equals(typeof(Nullable<byte>))) setter.Invoke(record, new object[] { new Nullable<byte>(Byte(value)) });
             else if (pt.Equals(typeof(Nullable<sbyte>))) setter.Invoke(record, new object[] { new Nullable<sbyte>(SByte(value)) });
             else if (pt.Equals(typeof(Nullable<short>))) setter.Invoke(record, new object[] { new Nullable<short>(Int16(value)) });
@@ -188,6 +191,7 @@ namespace Apewer.Source
             else if (pt.Equals(typeof(Nullable<float>))) setter.Invoke(record, new object[] { new Nullable<float>(Single(value)) });
             else if (pt.Equals(typeof(Nullable<double>))) setter.Invoke(record, new object[] { new Nullable<double>(Double(value)) });
             else if (pt.Equals(typeof(Nullable<decimal>))) setter.Invoke(record, new object[] { new Nullable<decimal>(Decimal(value)) });
+#endif
 
             else
             {
@@ -523,6 +527,61 @@ namespace Apewer.Source
             }
 
             return t;
+        }
+
+        #endregion
+
+        #region DataTable
+
+        /// <summary>将多个实体元素转换为 DataTable。</summary>
+        /// <typeparam name="T">实体元素的类型。</typeparam>
+        /// <param name="items">实体元素。</param>
+        /// <exception cref="ArgumentNullException"></exception>
+        public static DataTable DataTable<T>(this IEnumerable<T> items, string tableName = null)
+        {
+            if (items == null) throw new ArgumentNullException(nameof(items));
+
+            // 解析表结构。
+            var it = typeof(T);
+            var ts = TableStructure.Parse(it);
+            var cas = ts.Columns;
+            var width = cas.Length;
+
+            // 初始化列。
+            var table = new DataTable();
+            var gs = new MethodInfo[width];
+            var pts = new Type[width];
+            for (var i = 0; i < width; i++)
+            {
+                var ca = cas[i];
+                var p = ca.Property;
+                var pt = p.PropertyType;
+                var g = p.GetGetMethod();
+                if (g != null)
+                {
+                    gs[i] = g;
+                    pts[i] = pt;
+                    table.Columns.Add(ca.Field, pt);
+                }
+            }
+
+            // 添加行。
+            foreach (var item in items)
+            {
+                if (item == null) continue;
+                var values = new ArrayBuilder<object>(width);
+                for (var i = 0; i < width; i++)
+                {
+                    if (gs[i] == null) continue;
+
+                    var v = gs[i].Invoke(item, null);
+                    values.Add(v);
+                }
+                table.Rows.Add(values.Export());
+            }
+
+            if (tableName.NotEmpty()) table.TableName = tableName;
+            return table;
         }
 
         #endregion

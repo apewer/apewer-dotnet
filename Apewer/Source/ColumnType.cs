@@ -20,7 +20,7 @@ namespace Apewer.Source
         Bytes,
 
         /// <summary>日期和时间类型（System.DateTime）。</summary>
-        DateTime, 
+        DateTime,
 
         /// <summary>可变长度的字符串（System.String），必须指定长度。</summary>
         VarChar,
@@ -44,7 +44,10 @@ namespace Apewer.Source
         NVarCharMax,
 
         /// <summary>可变长度的字符串（System.String）。</summary>
-        NText
+        NText,
+
+        /// <summary>布尔类型（System.Boolean）。</summary>
+        Boolean
 
     }
 

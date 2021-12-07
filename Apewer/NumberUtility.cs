@@ -297,6 +297,7 @@ namespace Apewer
         /// <summary>获取布尔对象。</summary>
         public static bool Boolean(object any)
         {
+            if (any.IsNull()) return false;
             if (any is bool _bool) return _bool;
             if (any is byte _byte) return _byte == 1;
             if (any is sbyte _sbyte) return _sbyte == 1;
@@ -306,10 +307,13 @@ namespace Apewer
             if (any is uint _uint) return _uint == 1;
             if (any is long _long) return _long == 1;
             if (any is ulong _ulong) return _ulong == 1;
+            if (any is float _float) return _float == 1;
+            if (any is double _double) return _double == 1;
+            if (any is decimal _decimal) return _decimal == 1;
             if (any is string _string)
             {
-                _string = TextUtility.Lower(_string);
-                if (_string == "true" || _string == "yes" || _string == "y") return true;
+                var lower = TextUtility.Lower(_string);
+                if (lower == "true" || lower == "yes" || lower == "y" || lower == "1") return true;
             }
             return false;
         }

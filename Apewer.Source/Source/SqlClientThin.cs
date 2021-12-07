@@ -194,7 +194,7 @@ namespace Apewer.Source
             if (string.IsNullOrEmpty(table)) table = structure.Name;
             if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
-            var ps = structure.CreateParameters(record, Parameter);
+            var ps = structure.CreateParameters(record, Parameter, null);
             var psc = ps.Length;
             if (psc < 1) return "数据模型不包含字段。";
 
@@ -230,7 +230,7 @@ namespace Apewer.Source
             if (string.IsNullOrEmpty(table)) table = structure.Name;
             if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
-            var ps = structure.CreateParameters(record, Parameter, "_key");
+            var ps = structure.CreateParameters(record, Parameter, null);
             var psc = ps.Length;
             if (psc < 1) return "数据模型不包含字段。";
 
