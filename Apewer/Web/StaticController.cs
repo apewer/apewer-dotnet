@@ -113,7 +113,7 @@ namespace Apewer.Web
         }
 
         /// <summary>从扩展名获取内容类型。</summary>
-        protected virtual string ContentType(string extension) => Mime(extension);
+        protected virtual string ContentType(string extension) => NetworkUtility.Mime(extension);
 
         /// <summary>从扩展名和文件路径获取过期时间。</summary>
         /// <remarks>默认值：0，不缓存。</remarks>
@@ -138,7 +138,7 @@ namespace Apewer.Web
 
             // 按扩展名获取 Content-Type。
             var type = ContentType(ext);
-            if (string.IsNullOrEmpty(type)) type = Mime(ext);
+            if (string.IsNullOrEmpty(type)) type = NetworkUtility.Mime(ext);
 
             // Server Side Includes
             if (AllowSSI && ext == "html" || ext == "htm" || ext == "shtml")
@@ -394,125 +394,6 @@ namespace Apewer.Web
                     return true;
             }
             return false;
-        }
-
-        static string Mime(string extension)
-        {
-            const string Default = "application/octet-stream";
-            if (string.IsNullOrEmpty(extension)) return Default;
-
-            var lower = extension.ToLower();
-            switch (lower)
-            {
-                // text/plain; charset=utf-8
-                case "css": return "text/css";
-                case "htm": return "text/html";
-                case "html": return "text/html";
-                case "ini": return "text/ini";
-                case "js": return "application/javascript";
-                case "json": return "text/json";
-                case "shtml": return "text/html";
-                case "sh": return "text/plain";
-                case "txt": return "text/plain";
-            }
-            switch (lower)
-            {
-                case "jad": return "text/vnd.sun.j2me.app-descriptor";
-                case "m3u8": return "text/vnd.apple.mpegurl"; // application/vnd.apple.mpegurl
-                case "xml": return "text/xml";
-                case "htc": return "text/x-component";
-                case "mml": return "text/mathml";
-                case "wml": return "text/vnd.wap.wml";
-            }
-            switch (lower)
-            {
-                case "3gp": return "video/3gpp";
-                case "3gpp": return "video/3gpp";
-                case "7z": return "application/x-7z-compressed";
-                case "ai": return "application/postscript";
-                case "asf": return "video/x-ms-asf";
-                case "asx": return "video/x-ms-asf";
-                case "atom": return "application/atom+xml";
-                case "avi": return "video/x-msvideo";
-                case "bmp": return "image/x-ms-bmp";
-                case "cco": return "application/x-cocoa";
-                case "crt": return "application/x-x509-ca-cert";
-                case "der": return "application/x-x509-ca-cert";
-                case "doc": return "application/msword";
-                case "docx": return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-                case "ear": return "application/java-archive";
-                case "eot": return "application/vnd.ms-fontobject";
-                case "eps": return "application/postscript";
-                case "flv": return "video/x-flv";
-                case "gif": return "image/gif";
-                case "hqx": return "application/mac-binhex40";
-                case "ico": return "image/x-icon";
-                case "jar": return "application/java-archive";
-                case "jardiff": return "application/x-java-archive-diff";
-                case "jng": return "image/x-jng";
-                case "jnlp": return "application/x-java-jnlp-file";
-                case "jpeg": return "image/jpeg";
-                case "jpg": return "image/jpeg";
-                case "kar": return "audio/midi";
-                case "kml": return "application/vnd.google-earth.kml+xml";
-                case "kmz": return "application/vnd.google-earth.kmz";
-                case "m4a": return "audio/x-m4a";
-                case "m4v": return "video/x-m4v";
-                case "mid": return "audio/midi";
-                case "midi": return "audio/midi";
-                case "mng": return "video/x-mng";
-                case "mov": return "video/quicktime";
-                case "mp3": return "audio/mpeg";
-                case "mp4": return "video/mp4";
-                case "mpeg": return "video/mpeg";
-                case "mpg": return "video/mpeg";
-                case "odg": return "application/vnd.oasis.opendocument.graphics";
-                case "odp": return "application/vnd.oasis.opendocument.presentation";
-                case "ods": return "application/vnd.oasis.opendocument.spreadsheet";
-                case "odt": return "application/vnd.oasis.opendocument.text";
-                case "ogg": return "audio/ogg";
-                case "pdb": return "application/x-pilot";
-                case "pdf": return "application/pdf";
-                case "pem": return "application/x-x509-ca-cert";
-                case "pl": return "application/x-perl";
-                case "pm": return "application/x-perl";
-                case "png": return "image/png";
-                case "ppt": return "application/vnd.ms-powerpoint";
-                case "pptx": return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
-                case "prc": return "application/x-pilot";
-                case "ps": return "application/postscript";
-                case "ra": return "audio/x-realaudio";
-                case "rar": return "application/x-rar-compressed";
-                case "rpm": return "application/x-redhat-package-manager";
-                case "rss": return "application/rss+xml";
-                case "rtf": return "application/rtf";
-                case "run": return "application/x-makeself";
-                case "sea": return "application/x-sea";
-                case "sit": return "application/x-stuffit";
-                case "svg": return "image/svg+xml";
-                case "svgz": return "image/svg+xml";
-                case "swf": return "application/x-shockwave-flash";
-                case "tcl": return "application/x-tcl";
-                case "tif": return "image/tiff";
-                case "tiff": return "image/tiff";
-                case "tk": return "application/x-tcl";
-                case "ts": return "video/mp2t";
-                case "war": return "application/java-archive";
-                case "wbmp": return "image/vnd.wap.wbmp";
-                case "webm": return "video/webm";
-                case "webp": return "image/webp";
-                case "wmlc": return "application/vnd.wap.wmlc";
-                case "wmv": return "video/x-ms-wmv";
-                case "woff": return "font/woff";
-                case "woff2": return "font/woff2";
-                case "xhtml": return "application/xhtml+xml";
-                case "xls": return "application/vnd.ms-excel";
-                case "xlsx": return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-                case "xpi": return "application/x-xpinstall";
-                case "xspf": return "application/xspf+xml";
-                case "zip": return "application/zip";
-            }
-            return Default;
         }
 
         #endregion

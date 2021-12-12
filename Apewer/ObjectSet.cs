@@ -16,7 +16,9 @@ namespace Apewer
     {
 
         /// <summary></summary>
-        public ObjectSet(bool trimKey = false) : base(trimKey) { }
+        /// <param name="trimKey">使用 get 和 set 访问器时候修建 Key。</param>
+        /// <param name="always">对动态属性的访问始终返回 TRUE 值。</param>
+        public ObjectSet(bool trimKey = false, bool always = false) : base(trimKey, always) { }
 
     }
 
@@ -26,10 +28,9 @@ namespace Apewer
     {
 
         private Dictionary<string, T> _origin;
-
         private bool _trimkey = false;
-
         private bool _locked = false;
+        internal bool _always = false;
 
         /// <summary>获取或设置字典内容。</summary>
         public T this[string key] { get { return Get(key); } set { Set(key, value); } }
@@ -42,9 +43,12 @@ namespace Apewer
         internal bool TrimKey { get { return _trimkey; } set { _trimkey = value; } }
 
         /// <summary>构造函数。</summary>
-        public ObjectSet(bool trimKey = false)
+        /// <param name="trimKey">使用 get 和 set 访问器时候修建 Key。</param>
+        /// <param name="always">对动态属性的访问始终返回 TRUE 值。</param>
+        public ObjectSet(bool trimKey = false, bool always = false)
         {
             _trimkey = trimKey;
+            _always = always;
             _origin = new Dictionary<string, T>();
         }
 
@@ -105,6 +109,7 @@ namespace Apewer
     public partial class ObjectSet<T> : DynamicObject
     {
 
+        /// <summary></summary>
         public override IEnumerable<string> GetDynamicMemberNames()
         {
             return new List<string>(_origin.Keys).ToArray();
@@ -115,13 +120,33 @@ namespace Apewer
         {
             var contains = false;
             result = Get(binder.Name, ref contains);
+            if (_always) return true;
             return contains;
         }
 
         /// <summary></summary>
         public override bool TrySetMember(SetMemberBinder binder, object value)
         {
-            return Set(binder.Name, (T)value);
+            var setted =  Set(binder.Name, (T)value);
+            if (_always) return true;
+            return setted;
+        }
+
+        internal static ExpandoObject Expando(ObjectSet<T> os)
+        {
+            if (os == null) return null;
+            var eo = new ExpandoObject();
+            var dict = eo as IDictionary<string, object>;
+            foreach (var kvp in os._origin) dict.Add(kvp.Key, kvp.Value);
+            return eo;
+        }
+
+        internal static ExpandoObject[] Expando(ObjectSet<T>[] oss)
+        {
+            if (oss == null) return null;
+            var eos = new ExpandoObject[oss.Length];
+            for (var i = 0; i < oss.Length; i++) eos[i] = Expando(oss[i]);
+            return eos;
         }
 
     }

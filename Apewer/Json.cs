@@ -11,6 +11,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text;
+using static Apewer.NumberUtility;
 
 namespace Apewer
 {
@@ -257,13 +258,15 @@ namespace Apewer
                 if (_jvalue != null)
                 {
                     if (_jvalue.Value == null) return null;
-                    if (_jvalue.Value is JToken) return new Json((JToken)_jvalue.Value);
+                    if (_jvalue.Value is JValue jvalue) return jvalue.Value;
+                    if (_jvalue.Value is JToken jtoken) return new Json(jtoken);
                     else return _jvalue.Value;
                 }
                 if (_jproperty != null)
                 {
                     if (_jproperty.Value == null) return null;
-                    if (_jproperty.Value is JToken) return new Json((JToken)_jproperty.Value);
+                    if (_jproperty.Value is JValue jvalue) return jvalue.Value;
+                    if (_jproperty.Value is JToken jtoken) return new Json(jtoken);
                     else return _jproperty.Value;
                 }
                 return null;
@@ -1185,26 +1188,26 @@ namespace Apewer
                     if (recursively) continue;
 
                     // 处理 Type 对象。
-                    if (value.GetType().Equals(typeof(Type)) && (previous.Length > 2))
-                    {
-                        value = ((Type)value).FullName;
-                    }
+                    if (value.GetType().Equals(typeof(Type)) && (previous.Length > 2)) value = ((Type)value).FullName;
 
                     // 处理 Assembly 对象。
-                    if (value.GetType().Equals(typeof(Assembly)) && (previous.Length > 2))
-                    {
-                        value = ((Assembly)value).FullName;
-                    }
+                    if (value.GetType().Equals(typeof(Assembly)) && (previous.Length > 2)) value = ((Assembly)value).FullName;
 
                     if (value == null) { json.AddItem(); }
                     else if (value is DateTime) { json.AddItem(value.ToString()); }
-                    else if (value is Boolean) { json.AddItem((Boolean)value); }
-                    else if (value is Int32) { json.AddItem((Int32)value); }
-                    else if (value is Int64) { json.AddItem((Int64)value); }
-                    else if (value is Single) { json.AddItem((Single)value); }
-                    else if (value is Double) { json.AddItem((Double)value); }
-                    else if (value is Decimal) { json.AddItem((Decimal)value); }
-                    else if (value is String) { json.AddItem((String)value); }
+                    else if (value is bool) { json.AddItem((bool)value); }
+                    else if (value is byte) { json.AddItem((byte)value); }
+                    else if (value is sbyte) { json.AddItem((sbyte)value); }
+                    else if (value is short) { json.AddItem((short)value); }
+                    else if (value is ushort) { json.AddItem((ushort)value); }
+                    else if (value is int) { json.AddItem((int)value); }
+                    else if (value is uint) { json.AddItem((uint)value); }
+                    else if (value is long) { json.AddItem((long)value); }
+                    else if (value is ulong) { json.AddItem(value.ToString()); }
+                    else if (value is float) { json.AddItem((float)value); }
+                    else if (value is double) { json.AddItem((double)value); }
+                    else if (value is decimal) { json.AddItem((decimal)value); }
+                    else if (value is string) { json.AddItem((string)value); }
                     else if (value is Json) { json.AddItem(value as Json); }
                     else
                     {
@@ -1214,7 +1217,12 @@ namespace Apewer
                             recursive.Add(previous);
                             recursive.Add(value);
 
-                            if (value is IDictionary) { json.AddItem(From(value as IDictionary, lower, recursive, depth, force)); }
+                            if (value is IDictionary<string, object> asExpando)
+                            {
+                                var expando = new Dictionary<string, object>(asExpando);
+                                json.AddItem(From(expando, lower, recursive, depth, force));
+                            }
+                            else if (value is IDictionary) { json.AddItem(From(value as IDictionary, lower, recursive, depth, force)); }
                             else if (value is IList) { json.AddItem(From(value as IList, lower, recursive, depth, force)); }
                             else { json.AddItem(From(value, lower, recursive, depth, force)); }
                         }
@@ -1298,13 +1306,19 @@ namespace Apewer
 
                         if (value == null) { json.AddItem(); }
                         else if (value is DateTime) { json.SetProperty(field, value.ToString()); }
-                        else if (value is Boolean) { json.SetProperty(field, (Boolean)value); }
-                        else if (value is Int32) { json.SetProperty(field, (Int32)value); }
-                        else if (value is Int64) { json.SetProperty(field, (Int64)value); }
-                        else if (value is Single) { json.SetProperty(field, (Single)value); }
-                        else if (value is Double) { json.SetProperty(field, (Double)value); }
-                        else if (value is Decimal) { json.SetProperty(field, (Decimal)value); }
-                        else if (value is String) { json.SetProperty(field, (String)value); }
+                        else if (value is bool) { json.SetProperty(field, (bool)value); }
+                        else if (value is byte) { json.SetProperty(field, (byte)value); }
+                        else if (value is sbyte) { json.SetProperty(field, (sbyte)value); }
+                        else if (value is short) { json.SetProperty(field, (short)value); }
+                        else if (value is ushort) { json.SetProperty(field, (ushort)value); }
+                        else if (value is int) { json.SetProperty(field, (int)value); }
+                        else if (value is uint) { json.SetProperty(field, (uint)value); }
+                        else if (value is long) { json.SetProperty(field, (long)value); }
+                        else if (value is ulong) { json.SetProperty(field, value.ToString()); }
+                        else if (value is float) { json.SetProperty(field, (float)value); }
+                        else if (value is double) { json.SetProperty(field, (double)value); }
+                        else if (value is decimal) { json.SetProperty(field, (decimal)value); }
+                        else if (value is string) { json.SetProperty(field, (string)value); }
                         else if (value is Json) { json.SetProperty(field, value as Json); }
                         else
                         {
@@ -1347,8 +1361,9 @@ namespace Apewer
 
             if (entity is Json) { if (lower) Lower(entity as Json); return entity as Json; }
             else if (entity is String) { return From((String)entity); }
-            else if (entity is IDictionary) { return From(entity as IDictionary, (bool)lower); }
-            else if (entity is IList) { return From(entity as IList, (bool)lower); }
+            else if (entity is IDictionary<string, object> asExpando) { return From(new Dictionary<string, object>(asExpando), (bool)lower, depth, force); }
+            else if (entity is IDictionary) { return From(entity as IDictionary, (bool)lower, depth, force); }
+            else if (entity is IList) { return From(entity as IList, (bool)lower, depth, force); }
 
             var independent = RuntimeUtility.Contains<IndependentAttribute>(type);
             var checker = entity as IToJsonChecker;
@@ -1522,14 +1537,8 @@ namespace Apewer
         {
             try
             {
-                if (entity is Array array)
-                {
-                    array.SetValue(item, index);
-                }
-                else if (entity is IList list)
-                {
-                    list.Add(entity);
-                }
+                if (entity is Array array) array.SetValue(item, index);
+                else if (entity is IList list) list.Add(entity);
             }
             catch (Exception ex)
             {
@@ -1563,17 +1572,17 @@ namespace Apewer
                 var ji = jis[index];
                 if (subtype.Equals(typeof(Json))) Add(array, ji, index);
                 else if (subtype.Equals(typeof(string))) Add(array, (ji.TokenType == JTokenType.Null) ? null : ji.Text, index);
-                else if (subtype.Equals(typeof(byte))) Add(array, NumberUtility.Byte(ji.Text), index);
-                else if (subtype.Equals(typeof(short))) Add(array, NumberUtility.Int16(ji.Text), index);
-                else if (subtype.Equals(typeof(int))) Add(array, NumberUtility.Int32(ji.Text), index);
-                else if (subtype.Equals(typeof(long))) Add(array, NumberUtility.Int64(ji.Text), index);
-                else if (subtype.Equals(typeof(sbyte))) Add(array, NumberUtility.SByte(ji.Text), index);
-                else if (subtype.Equals(typeof(ushort))) Add(array, NumberUtility.UInt16(ji.Text), index);
-                else if (subtype.Equals(typeof(uint))) Add(array, NumberUtility.UInt32(ji.Text), index);
-                else if (subtype.Equals(typeof(ulong))) Add(array, NumberUtility.UInt64(ji.Text), index);
-                else if (subtype.Equals(typeof(float))) Add(array, NumberUtility.Single(ji.Text), index);
-                else if (subtype.Equals(typeof(double))) Add(array, NumberUtility.Double(ji.Text), index);
-                else if (subtype.Equals(typeof(decimal))) Add(array, NumberUtility.Decimal(ji.Text), index);
+                else if (subtype.Equals(typeof(byte))) Add(array, Byte(ji.Text), index);
+                else if (subtype.Equals(typeof(short))) Add(array, Int16(ji.Text), index);
+                else if (subtype.Equals(typeof(int))) Add(array, Int32(ji.Text), index);
+                else if (subtype.Equals(typeof(long))) Add(array, Int64(ji.Text), index);
+                else if (subtype.Equals(typeof(sbyte))) Add(array, SByte(ji.Text), index);
+                else if (subtype.Equals(typeof(ushort))) Add(array, UInt16(ji.Text), index);
+                else if (subtype.Equals(typeof(uint))) Add(array, UInt32(ji.Text), index);
+                else if (subtype.Equals(typeof(ulong))) Add(array, UInt64(ji.Text), index);
+                else if (subtype.Equals(typeof(float))) Add(array, Single(ji.Text), index);
+                else if (subtype.Equals(typeof(double))) Add(array, Double(ji.Text), index);
+                else if (subtype.Equals(typeof(decimal))) Add(array, Decimal(ji.Text), index);
                 else
                 {
                     var serializable = force ? true : CanSerialize(subtype, false);
@@ -1608,86 +1617,72 @@ namespace Apewer
 
             var pt = property.PropertyType;
             var ptname = property.PropertyType.FullName;
-            var parameter = new object[1] { null };
 
             if (ptname == typeof(Json).FullName)
             {
-                if (value is Json)
-                {
-                    parameter[0] = value;
-                    setter.Invoke(entity, parameter);
-                }
+                if (value is Json) setter.Invoke(entity, new object[] { value });
             }
             else
             {
-                switch (ptname)
+                if (pt.Equals(typeof(DateTime)))
                 {
-                    case "System.DateTime":
-                        try
+                    try
+                    {
+                        setter.Invoke(entity, new object[] { DateTime.Parse(value.ToString()) });
+                    }
+                    catch (Exception exception)
+                    {
+                        if (AllowException) throw exception;
+                        setter.Invoke(entity, new object[] { "" });
+                    }
+                }
+                else if (pt.Equals(typeof(string)))
+                {
+                    if (value is Json asJson) setter.Invoke(entity, new object[] { ((Json)value).TokenType == JTokenType.Null ? null : ((Json)value).Text });
+                    else setter.Invoke(entity, new object[] { value.ToString() });
+                }
+                else if (pt.Equals(typeof(bool))) setter.Invoke(entity, new object[] { Boolean(value) });
+                else if (pt.Equals(typeof(byte))) setter.Invoke(entity, new object[] { Byte(value) });
+                else if (pt.Equals(typeof(sbyte))) setter.Invoke(entity, new object[] { SByte(value) });
+                else if (pt.Equals(typeof(short))) setter.Invoke(entity, new object[] { Int16(value) });
+                else if (pt.Equals(typeof(ushort))) setter.Invoke(entity, new object[] { UInt16(value) });
+                else if (pt.Equals(typeof(int))) setter.Invoke(entity, new object[] { Int32(value) });
+                else if (pt.Equals(typeof(uint))) setter.Invoke(entity, new object[] { UInt32(value) });
+                else if (pt.Equals(typeof(long))) setter.Invoke(entity, new object[] { Int64(value) });
+                else if (pt.Equals(typeof(ulong))) setter.Invoke(entity, new object[] { UInt64(value) });
+                else if (pt.Equals(typeof(float))) setter.Invoke(entity, new object[] { Float(value) });
+                else if (pt.Equals(typeof(double))) setter.Invoke(entity, new object[] { Double(value) });
+                else if (pt.Equals(typeof(decimal))) setter.Invoke(entity, new object[] { Decimal(value) });
+                else
+                {
+                    var serializable = force;
+                    if (!serializable) serializable = CanSerialize(property.PropertyType, false);
+                    if (serializable && (value is Json))
+                    {
+                        switch (((Json)value).TokenType)
                         {
-                            parameter[0] = DateTime.Parse(value.ToString());
-                            setter.Invoke(entity, parameter);
+                            case JTokenType.Object:
+                                var subobject = Activator.CreateInstance(property.PropertyType);
+                                Object(subobject, (Json)value, ignoreCase, ignoreCharacters, force);
+                                setter.Invoke(entity, new object[] { subobject });
+                                break;
+                            case JTokenType.Array:
+                                object subarray;
+                                if (pt.BaseType != null && pt.BaseType.Equals(typeof(Array)))
+                                {
+                                    subarray = new object();
+                                    var length = ((Json)value).GetItems().Length;
+                                    subarray = pt.InvokeMember("Set", BindingFlags.CreateInstance, null, subarray, new object[] { length });
+                                }
+                                else
+                                {
+                                    subarray = Activator.CreateInstance(property.PropertyType);
+                                }
+                                Array(subarray, (Json)value, ignoreCase, ignoreCharacters, force);
+                                setter.Invoke(entity, new object[] { subarray });
+                                break;
                         }
-                        catch (Exception exception)
-                        {
-                            if (AllowException) throw exception;
-                            parameter[0] = TextUtility.Empty;
-                            setter.Invoke(entity, parameter);
-                        }
-                        break;
-                    case "System.String":
-                        if (value is Json) parameter[0] = ((Json)value).TokenType == JTokenType.Null ? null : ((Json)value).Text;
-                        else parameter[0] = value.ToString();
-                        setter.Invoke(entity, parameter);
-                        break;
-                    case "System.Int32":
-                        parameter[0] = NumberUtility.Int32(value.ToString());
-                        setter.Invoke(entity, parameter);
-                        break;
-                    case "System.Int64":
-                        parameter[0] = NumberUtility.Int64(value.ToString());
-                        setter.Invoke(entity, parameter);
-                        break;
-                    case "System.Double":
-                        parameter[0] = NumberUtility.Double(value.ToString());
-                        setter.Invoke(entity, parameter);
-                        break;
-                    case "System.Decimal":
-                        parameter[0] = NumberUtility.Decimal(value.ToString());
-                        setter.Invoke(entity, parameter);
-                        break;
-                    default:
-                        var serializable = force;
-                        if (!serializable) serializable = CanSerialize(property.PropertyType, false);
-                        if (serializable && (value is Json))
-                        {
-                            switch (((Json)value).TokenType)
-                            {
-                                case JTokenType.Object:
-                                    var subobject = Activator.CreateInstance(property.PropertyType);
-                                    Object(subobject, (Json)value, ignoreCase, ignoreCharacters, force);
-                                    parameter[0] = subobject;
-                                    setter.Invoke(entity, parameter);
-                                    break;
-                                case JTokenType.Array:
-                                    object subarray;
-                                    if (pt.BaseType != null && pt.BaseType.Equals(typeof(Array)))
-                                    {
-                                        subarray = new object();
-                                        var length = ((Json)value).GetItems().Length;
-                                        subarray = pt.InvokeMember("Set", BindingFlags.CreateInstance, null, subarray, new object[] { length });
-                                    }
-                                    else
-                                    {
-                                        subarray = Activator.CreateInstance(property.PropertyType);
-                                    }
-                                    Array(subarray, (Json)value, ignoreCase, ignoreCharacters, force);
-                                    parameter[0] = subarray;
-                                    setter.Invoke(entity, parameter);
-                                    break;
-                            }
-                        }
-                        break;
+                    }
                 }
             }
         }
@@ -1725,7 +1720,12 @@ namespace Apewer
             if (value is Json) return SetProperty(name, (Json)value);
             if (value is string) return SetProperty(name, (string)value);
             if (value is bool) return SetProperty(name, (bool)value);
+            if (value is byte) return SetProperty(name, (byte)value);
+            if (value is sbyte) return SetProperty(name, (sbyte)value);
+            if (value is short) return SetProperty(name, (short)value);
+            if (value is ushort) return SetProperty(name, (ushort)value);
             if (value is int) return SetProperty(name, (int)value);
+            if (value is uint) return SetProperty(name, (uint)value);
             if (value is long) return SetProperty(name, (long)value);
             if (value is float) return SetProperty(name, (float)value);
             if (value is double) return SetProperty(name, (double)value);
@@ -2017,45 +2017,16 @@ namespace Apewer
         }
 
         /// <summary>序列化指定对象为 JSON 字符串。</summary>
-        /// <param name="object">将要序列化的对象。</param>
-        /// <param name="onError">发生错误时的返回值。</param>
-        /// <param name="indented">使子对象缩进。</param>
-        public static string SerializeObject(object @object, bool indented = false, string onError = null)
-        {
-            try
-            {
-                return JsonConvert.SerializeObject(@object, indented ? Formatting.Indented : Formatting.None);
-            }
-            catch { return onError; }
-        }
+        /// <exception cref="Exception"></exception>
+        public static string SerializeObject(object @object, Type type = null, bool indented = false, string onError = null) => JsonConvert.SerializeObject(@object, type, indented ? Formatting.Indented : Formatting.None, null);
 
         /// <summary>反序列化 JSON 字符串为指定的类型。</summary>
-        /// <typeparam name="T">要反序列化的类型。</typeparam>
-        /// <param name="json">将要反序列化的 JSON 字符串。</param>
-        /// <param name="onError">发生错误时的返回值。</param>
-        public static T DeserializeObject<T>(string json, T onError = default(T))
-        {
-            try
-            {
-                return JsonConvert.DeserializeObject<T>(json);
-            }
-            catch { return onError; }
-        }
+        /// <exception cref="Exception"></exception>
+        public static T DeserializeObject<T>(string json) => (T)DeserializeObject(json, typeof(T));
 
-        /// <summary>反序列化 JSON 字符串为指定的匿名类型。</summary>
-        /// <typeparam name="T">要反序列化的类型</typeparam>
-        /// <param name="json">将要反序列化的 JSON 字符串。</param>
-        /// <param name="anonymousObject">匿名对象。</param>
-        /// <param name="onError">发生错误时的返回值。</param>
-        /// <returns>匿名对象。</returns>
-        public static T DeserializeAnonymous<T>(string json, T anonymousObject, T onError = default(T))
-        {
-            try
-            {
-                return JsonConvert.DeserializeAnonymousType(json, anonymousObject);
-            }
-            catch { return onError; }
-        }
+        /// <summary>反序列化 JSON 字符串为指定的类型。</summary>
+        /// <exception cref="Exception"></exception>
+        public static object DeserializeObject(string json, Type type = null) => JsonConvert.DeserializeObject(json, type, (JsonSerializerSettings)null);
 
 #if !NET20
 

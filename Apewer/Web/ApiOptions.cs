@@ -47,8 +47,8 @@ namespace Apewer.Web
         public bool UpgradeHttps { get; set; } = false;
 
         /// <summary>在响应中包含 Access-Control 属性。</summary>
-        /// <remarks>默认值：包含。</remarks>
-        public bool WithAccessControl { get; set; } = true;
+        /// <remarks>默认值：不包含。</remarks>
+        public bool WithAccessControl { get; set; } = false;
 
         /// <summary>在响应中包含时间属性。</summary>
         /// <remarks>默认值：不包含。</remarks>

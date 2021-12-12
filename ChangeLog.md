@@ -1,6 +1,9 @@
 ﻿
 ### 最新提交
 
+### 6.6.0
+- AspNetBridge：新命名空间，支持桥接 ASP.NET 的 API。
+
 ### 6.5.10
 - Source：新增 Incremental 特性，用于标记自动增长字段；
 - Source：新增 PrimaryKey 特性，用于标记主键字段；

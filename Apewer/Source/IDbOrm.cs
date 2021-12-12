@@ -10,7 +10,7 @@ namespace Apewer.Source
     public interface IDbOrm
     {
 
-        #region Orm
+        #region object
 
         /// <summary>初始化指定类型，以创建表或增加字段。</summary>
         /// <param name="model">要初始化的类型。</param>
@@ -26,6 +26,21 @@ namespace Apewer.Source
         /// <param name="table">插入到指定表。当不指定时，由 record 类型决定。</param>
         /// <returns>错误信息。当成功时候返回空字符串。</returns>
         public string Insert(object record, string table = null);
+
+        /// <summary>使用指定语句查询，获取查询结果。</summary>
+        /// <param name="model">目标记录的类型。</param>
+        /// <param name="sql">要执行的 SQL 语句。</param>
+        /// <param name="parameters">为 SQL 命令提供参数。</param>
+        public Result<object[]> Query(Type model, string sql, IEnumerable<IDataParameter> parameters = null);
+
+        /// <summary>使用指定语句查询，获取查询结果。</summary>
+        /// <param name="sql">要执行的 SQL 语句。</param>
+        /// <param name="parameters">为 SQL 命令提供参数。</param>
+        public Result<T[]> Query<T>(string sql, IEnumerable<IDataParameter> parameters = null) where T : class, new();
+
+        #endregion
+
+        #region record
 
         /// <summary>更新记录。</summary>
         /// <param name="record">要插入的记录实体。</param>
@@ -46,32 +61,21 @@ namespace Apewer.Source
         /// <param name="model">目标记录的类型。</param>
         /// <param name="key">目标记录的主键。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<object> Get(Type model, string key, long flag = 0);
+        public Result<object> Record(Type model, string key, long flag = 0);
 
         /// <summary>获取具有指定 Key 的记录，并要求记录具有指定的 Flag 属性。</summary>
         /// <param name="key">目标记录的主键。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<T> Get<T>(string key, long flag = 0) where T : class, IRecord, new();
-
-        /// <summary>使用指定语句查询，获取查询结果。</summary>
-        /// <param name="model">目标记录的类型。</param>
-        /// <param name="sql">要执行的 SQL 语句。</param>
-        /// <param name="parameters">为 SQL 命令提供参数。</param>
-        public Result<object[]> Query(Type model, string sql, IEnumerable<IDataParameter> parameters = null);
-
-        /// <summary>使用指定语句查询，获取查询结果。</summary>
-        /// <param name="sql">要执行的 SQL 语句。</param>
-        /// <param name="parameters">为 SQL 命令提供参数。</param>
-        public Result<T[]> Query<T>(string sql, IEnumerable<IDataParameter> parameters = null) where T : class, new();
+        public Result<T> Record<T>(string key, long flag = 0) where T : class, IRecord, new();
 
         /// <summary>查询所有记录。</summary>
         /// <param name="model">目标记录的类型。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<object[]> Query(Type model, long flag = 0);
+        public Result<object[]> Records(Type model, long flag = 0);
 
         /// <summary>查询所有记录。</summary>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<T[]> Query<T>(long flag = 0) where T : class, IRecord, new();
+        public Result<T[]> Records<T>(long flag = 0) where T : class, IRecord, new();
 
         #endregion
 

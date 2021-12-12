@@ -367,10 +367,9 @@ namespace Apewer.Web
 
         #region ApiResponse
 
-        internal static ApiModel Model(ApiResponse response, string type, ApiModel model)
+        internal static ApiModel Model(ApiResponse response, ApiModel model)
         {
             if (response == null && model == null) return null;
-            if (!string.IsNullOrEmpty(type)) model.ContentType = type;
             response.Model = model;
             return model;
         }

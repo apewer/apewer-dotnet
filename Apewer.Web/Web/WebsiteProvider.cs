@@ -37,7 +37,6 @@ namespace Apewer.Web
         /// <summary>写入响应前的检查，返回错误信息。</summary>
         public override string PreWrite()
         {
-
             // 从 Response 头中移除 Server 和 X-Powered-By 属性。
 #if NETFX
             var keys = new List<string>(response.Headers.AllKeys);
@@ -48,6 +47,9 @@ namespace Apewer.Web
             if (keys.Contains("X-Powered-By")) response.Headers.Remove("X-Powered-By");
             return null;
         }
+
+        /// <summary></summary>
+        public override void Sent() => response.Flush();
 
         /// <summary>停止并关闭响应流。</summary>
         public override void End() => End(false);
@@ -88,7 +90,11 @@ namespace Apewer.Web
         #region Response
 
         /// <summary>设置 HTTP 状态。</summary>
-        public override void SetStatus(string status) => response.Status = status;
+        public override void SetStatus(int status, int subStatus = 0)
+        {
+            response.StatusCode = status;
+            if (subStatus > 0) response.SubStatusCode = subStatus;
+        }
 
         /// <summary>设置响应的头。</summary>
         public override string SetHeader(string name, string value)

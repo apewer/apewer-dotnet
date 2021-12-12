@@ -260,7 +260,7 @@ namespace Apewer
         {
             if (@object == null) return default(T);
             if (@object is T) return (T)@object;
-            var text = (@object is string) ? (string)@object : "";
+            var text = (@object is string) ? (string)@object : @object.ToString();
             var trim = Trim(text);
             if (trim == null) return default;
 

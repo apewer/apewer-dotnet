@@ -6,10 +6,15 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Data;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Text;
+
+#if !NET20
+using System.Dynamic;
+#endif
 
 /// <summary>扩展方法。</summary>
 public static class Extensions_Apewer
@@ -56,6 +61,23 @@ public static class Extensions_Apewer
 
     /// <summary>以安全的方式获取消息内容，对无效的 Exception 返回 NULL 值。</summary>
     public static string Message(this Exception ex) => RuntimeUtility.Message(ex);
+
+    #endregion
+
+    #region Dynamic
+
+#if !NET20
+
+    /// <summary>转换 <see cref="ObjectSet{T}"/> 到 <see cref="ExpandoObject"/> 对象。</summary>
+    public static ExpandoObject Expando<T>(this ObjectSet<T> os) => ObjectSet<T>.Expando(os);
+
+    /// <summary>转换 <see cref="ObjectSet{T}"/> 数组到 <see cref="ExpandoObject"/> 数组。</summary>
+    public static ExpandoObject[] Expando<T>(this ObjectSet<T>[] oss) => ObjectSet<T>.Expando(oss);
+
+    /// <summary>设置 <see cref="ObjectSet{T}"/> 的 Always 属性，对动态属性的访问始终返回 TRUE 值。</summary>
+    public static void SetAlways<T>(this ObjectSet<T> os, bool always) => os._always = always;
+
+#endif
 
     #endregion
 
@@ -476,6 +498,14 @@ public static class Extensions_Apewer
     /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
     public static string Text(this IQuery @this, int row, string column) => @this == null ? null : Query.Text(@this.Value(row, column));
 
+    /// <summary>转换 <see cref="System.Data.DataTable"/> 到 <see cref="ObjectSet{T}"/> 数组，每行记录为一个 ObjectSet 对象。</summary>
+    /// <returns>当参数 table 无效时返回 0 长度的 <see cref="ObjectSet{T}"/> 数组。</returns>
+    public static ObjectSet[] ObjectSet(this DataTable @this) => SourceUtility.ObjectSet(@this);
+
+    /// <summary>转换 <see cref="System.Data.DataTable"/> 到 <see cref="ObjectSet{T}"/> 数组，每行记录为一个 ObjectSet 对象。</summary>
+    /// <returns>当参数 table 无效时返回 0 长度的 <see cref="ObjectSet{T}"/> 数组。</returns>
+    public static ObjectSet[] ObjectSet(this IQuery @this) => @this == null ? null : SourceUtility.ObjectSet(@this.Table);
+
     #endregion
 
     #region Web
@@ -488,19 +518,19 @@ public static class Extensions_Apewer
     public static void Error(this ApiResponse @this, string message = "未知错误。") => ApiUtility.Error(@this, message);
 
     /// <summary>输出字节数组。</summary>
-    public static void Bytes(this ApiResponse @this, byte[] bytes, string type = "application/octet-stream") => ApiUtility.Model(@this, type, new ApiBytesModel() { Bytes = bytes });
+    public static void Bytes(this ApiResponse @this, byte[] bytes, string type = "application/octet-stream") => ApiUtility.Model(@this, new ApiBytesModel(bytes, type));
 
     /// <summary>输出 UTF-8 文本。</summary>
-    public static void Text(this ApiResponse @this, string text, string contentType = "text/plain; charset=utf-8") => ApiUtility.Model(@this, null, new ApiTextModel() { Text = text, ContentType = contentType });
+    public static void Text(this ApiResponse @this, string text, string contentType = "text/plain") => ApiUtility.Model(@this, new ApiTextModel(text, contentType));
 
     /// <summary>输出 Json 文本。</summary>
-    public static void Json(this ApiResponse @this, Json json, bool indented = true, bool camel = false) => ApiUtility.Model(@this, null, new ApiJsonModel() { Json = json, Indented = indented, Camel = camel });
+    public static void Json(this ApiResponse @this, Json json, bool indented = true, bool camel = false) => ApiUtility.Model(@this, new ApiJsonModel(json, camel, indented));
 
     /// <summary>输出文件。</summary>
-    public static void File(this ApiResponse @this, string path, string name = null) => ApiUtility.Model(@this, null, new ApiFileModel() { Path = path, Attachment = name });
+    public static void File(this ApiResponse @this, string path, string name = null) => ApiUtility.Model(@this, new ApiFileModel(path, name));
 
     /// <summary>重定向。</summary>
-    public static void Redirect(this ApiResponse @this, string location) => ApiUtility.Model(@this, null, new ApiRedirectModel() { Location = location });
+    public static void Redirect(this ApiResponse @this, string location) => ApiUtility.Model(@this, new ApiRedirectModel() { Location = location });
 
     /// <summary>设置响应，当发生错误时设置响应。返回错误信息。</summary>
     public static string Set(this ApiResponse @this, IList list, bool lower = true, int depth = -1, bool force = false) => ApiUtility.Respond(@this, list, lower, depth, force);

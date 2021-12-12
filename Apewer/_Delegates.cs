@@ -86,6 +86,27 @@ namespace Apewer
     /// <summary>封装一个方法，该方法不具有参数且不返回值。</summary>
     public delegate void Action();
 
+    /// <summary>封装一个方法，该方法不具有参数且不返回值。</summary>
+    public delegate void Action<T1, T2>();
+
+    /// <summary>封装一个方法，该方法不具有参数且不返回值。</summary>
+    public delegate void Action<T1, T2, T3>();
+
+    /// <summary>封装一个方法，该方法不具有参数且不返回值。</summary>
+    public delegate void Action<T1, T2, T3, T4>();
+
+    /// <summary>封装一个方法，该方法不具有参数且不返回值。</summary>
+    public delegate void Action<T1, T2, T3, T4, T5>();
+
+    /// <summary>封装一个方法，该方法不具有参数且不返回值。</summary>
+    public delegate void Action<T1, T2, T3, T4, T5, T6>();
+
+    /// <summary>封装一个方法，该方法不具有参数且不返回值。</summary>
+    public delegate void Action<T1, T2, T3, T4, T5, T6, T7>();
+
+    /// <summary>封装一个方法，该方法不具有参数且不返回值。</summary>
+    public delegate void Action<T1, T2, T3, T4, T5, T6, T7, T8>();
+
     /// <summary>表示当事件提供数据时将处理该事件的方法。</summary>
     /// <typeparam name="TEventArgs">事件生成的事件数据的类型。</typeparam>
     /// <param name="sender">事件源。</param>

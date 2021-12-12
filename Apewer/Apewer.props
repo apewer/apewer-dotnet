@@ -9,12 +9,13 @@
 		<Description></Description>
 		<RootNamespace>Apewer</RootNamespace>
 		<Product>Apewer Libraries</Product>
-		<Version>6.5.10</Version>
+		<Version>6.6.0</Version>
 	</PropertyGroup>
 
 	<!-- 生成 -->
 	<PropertyGroup>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
 		<LangVersion>latest</LangVersion>
 	</PropertyGroup>
 

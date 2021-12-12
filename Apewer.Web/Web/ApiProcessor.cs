@@ -115,7 +115,7 @@ namespace Apewer.Web
             {
                 if (lowerPath.StartsWith("/favicon.ico"))
                 {
-                    Output(Provider, Options, null, null);
+                    Output(Provider, Options, null, null, null);
                     return "已取消对 favicon.ico 的请求。";
                 }
             }
@@ -126,7 +126,7 @@ namespace Apewer.Web
                 if (lowerPath.StartsWith("/robots.txt"))
                 {
                     const string text = "User-agent: *\nDisallow: / \n";
-                    Output(Provider, Options, "text/plain", TextUtility.Bytes(text));
+                    Output(Provider, Options, null, "text/plain", TextUtility.Bytes(text));
                     return "已取消对 robots.txt 的请求。";
                 }
             }

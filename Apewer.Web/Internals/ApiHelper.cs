@@ -2,6 +2,7 @@
 using Apewer.Web;
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text;
 
 namespace Apewer.Internals
@@ -76,8 +77,16 @@ namespace Apewer.Internals
         internal static object[] ReadParameters(ApiRequest request, ApiFunction function)
         {
             if (request == null || function == null) return null;
+            return ReadParameters(request, function.Parameters);
 
-            var pis = function.Parameters;
+        }
+
+        // 为带有形参的 Function 准备实参。
+        internal static object[] ReadParameters(ApiRequest request, ParameterInfo[] parameters)
+        {
+            if (request == null || parameters == null || parameters.Length < 1) return null;
+
+            var pis = parameters;
             if (pis == null) return null;
 
             var count = pis.Length;
@@ -86,18 +95,84 @@ namespace Apewer.Internals
             // 当 Function 仅有一个参数时，尝试生成模型。
             if (count == 1)
             {
-                if (function.ParamIsRecord)
+                var pin = pis[0].Name;
+                var pit = pis[0].ParameterType;
+
+                // POST
+                if (request.Method == HttpMethod.POST)
                 {
-                    try
+                    // string
+                    if (pit.Equals(typeof(string))) return new object[] { request.Parameters.GetValue(pin, true) };
+
+                    // json
+                    if (pit.Equals(typeof(Json))) return new object[] { request.PostJson };
+
+#if !NET20
+                    // dynamic
+                    if (pit.Equals(typeof(object)))
                     {
-                        var record = Activator.CreateInstance(pis[0].ParameterType);
-                        Json.Object(record, request.Data, true, null, true);
-                        return new object[] { record };
+                        try
+                        {
+                            // var expando = new System.Dynamic.ExpandoObject();
+                            // var dict = expando as IDictionary<string, object>;
+                            var expando = new ObjectSet(false, true);
+                            var dict = expando.Origin();
+                            if (request.Form != null)
+                            {
+                                foreach (var kvp in request.Form)
+                                {
+                                    if (dict.ContainsKey(kvp.Key)) continue;
+                                    dict.Add(kvp.Key, kvp.Value);
+                                }
+                            }
+                            else if (request.PostJson)
+                            {
+                                var jprops = request.PostJson.GetProperties();
+                                foreach (var jprop in jprops)
+                                {
+                                    var name = jprop.Name;
+                                    if (dict.ContainsKey(name)) continue;
+                                    var value = jprop.Value;
+                                    if (value != null)
+                                    {
+                                       
+                                    }
+                                    dict.Add(name, value);
+                                }
+                            }
+                            return new object[] { expando };
+                        }
+                        catch { }
                     }
-                    catch { }
-                    return new object[] { null };
+#endif
+
+                    // class
+                    if (pit.IsClass)
+                    {
+                        try
+                        {
+                            var entity = Activator.CreateInstance(pit);
+                            var setted = false;
+                            if (!setted) setted = ReadParameter(request.Data, entity);
+                            if (!setted) setted = ReadParameter(request.PostJson, entity);
+                            return new object[] { entity };
+                        }
+                        catch { }
+                    }
+
+                    if (request.PostJson) return new object[] { request.PostJson };
+                    if (request.Form != null) return new object[] { request.Form };
+                    if (request.PostText.NotEmpty()) return new object[] { request.PostText };
+                    return new object[] { request.PostData };
                 }
-                // 未知类型的参数，继续使用通用方法获取。
+                else
+                {
+                    // string
+                    if (pit.Equals(typeof(string))) return new object[] { request.Parameters.GetValue(pin, true) };
+
+                    // json
+                    if (pit.Equals(typeof(Json))) return new object[] { Json.From(request.Parameters.GetValue(pin, true)) };
+                }
             }
 
             var ps = new object[count];
@@ -111,10 +186,31 @@ namespace Apewer.Internals
             return ps;
         }
 
+        static bool ReadParameter(Json json, object entity)
+        {
+            if (!json) return false;
+            if (json.IsObject)
+            {
+                var properties = json.GetProperties();
+                if (properties.Length < 1) return false;
+                Json.Object(entity, json, true, null, true);
+                return true;
+            }
+            if (json.IsArray)
+            {
+                var items = json.GetItems();
+                if (items.Length < 1) return false;
+                Json.Object(entity, json, true, null, true);
+                return true;
+            }
+            return false;
+        }
+
         static object ReadParameter(string text, Type type)
         {
             if (type.Equals(typeof(object)) || type.Equals(typeof(string))) return text;
-            if (type.Equals(typeof(byte[]))) return TextUtility.FromBase64(text);
+
+            if (type.Equals(typeof(bool))) return NumberUtility.Boolean(text);
             if (type.Equals(typeof(float))) return NumberUtility.Single(text);
             if (type.Equals(typeof(double))) return NumberUtility.Double(text);
             if (type.Equals(typeof(decimal))) return NumberUtility.Decimal(text);
@@ -126,6 +222,10 @@ namespace Apewer.Internals
             if (type.Equals(typeof(uint))) return NumberUtility.UInt32(text);
             if (type.Equals(typeof(long))) return NumberUtility.Int64(text);
             if (type.Equals(typeof(ulong))) return NumberUtility.UInt64(text);
+
+            if (type.Equals(typeof(byte[]))) return TextUtility.FromBase64(text);
+            if (type.Equals(typeof(Json))) return Json.From(text);
+
             return type.IsValueType ? Activator.CreateInstance(type) : null;
         }
 
@@ -252,6 +352,10 @@ namespace Apewer.Internals
                                     request.Data = data ?? Json.NewObject();
                                 }
                             }
+
+                            // 尝试解析 Form，需要 application/x-www-form-urlencoded
+                            var contentType = headers.GetValue("content-type", true) ?? "";
+                            if (contentType.Contains("urlencoded")) request.Form = ApiUtility.Parameters(text);
                         }
                     }
                 }
@@ -328,6 +432,12 @@ namespace Apewer.Internals
                 {
                     merged.Add("Content-Security-Policy", "upgrade-insecure-requests");
                 }
+
+                // 包含 API 的处理时间。
+                if (options.WithDuration && response != null)
+                {
+                    merged.Add("Duration", response.Duration.ToString() + "ms");
+                }
             }
             if (response != null)
             {
@@ -398,12 +508,12 @@ namespace Apewer.Internals
             return text;
         }
 
-        internal static void Output(ApiProvider provider, ApiOptions options, string type, byte[] bytes)
+        internal static void Output(ApiProvider provider, ApiOptions options, ApiResponse response, string type, byte[] bytes)
         {
             var preWrite = provider.PreWrite();
             if (!string.IsNullOrEmpty(preWrite)) return;
 
-            var headers = PrepareHeaders(options, null);
+            var headers = PrepareHeaders(options, response);
             foreach (var header in headers) provider.SetHeader(header.Key, header.Value);
 
             provider.SetCache(0);
@@ -412,6 +522,7 @@ namespace Apewer.Internals
             var length = bytes == null ? 0 : bytes.Length;
             provider.SetContentLength(length);
             if (length > 0) provider.ResponseBody().Write(bytes);
+            provider.Sent();
         }
 
         internal static void Output(ApiProvider provider, ApiOptions options, ApiResponse response, ApiRequest request, HttpMethod method)
@@ -420,9 +531,8 @@ namespace Apewer.Internals
             if (!string.IsNullOrEmpty(preWrite)) return;
 
             // 设置头。
-            var headers = PrepareHeaders(options, null);
+            var headers = PrepareHeaders(options, response);
             foreach (var header in headers) provider.SetHeader(header.Key, header.Value);
-
             var model = response.Model;
             if (model != null)
             {
@@ -438,6 +548,7 @@ namespace Apewer.Internals
             provider.SetContentLength(json.Length);
             var stream = provider.ResponseBody();
             if (stream != null && stream.CanWrite) stream.Write(json);
+            provider.Sent();
         }
 
         #endregion

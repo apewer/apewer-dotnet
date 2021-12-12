@@ -612,7 +612,7 @@ namespace Apewer
         private static Class<bool> _InIIS = null;
 
         /// <summary>当前应用程序由 IIS 托管。</summary>
-        public static bool InIIS()
+        private static bool InIIS()
         {
             if (_InIIS != null) return _InIIS.Value;
 

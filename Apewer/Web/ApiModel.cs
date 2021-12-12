@@ -1,11 +1,14 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Net;
+using System.Text;
 
 namespace Apewer.Web
 {
 
     /// <summary>Response 模型。</summary>
-    public abstract class ApiModel
+    public abstract class ApiModel : IToJson
     {
 
         #region
@@ -44,47 +47,60 @@ namespace Apewer.Web
         /// <summary>在 Response 头中添加用于设置文件名的属性。</summary>
         protected void SetAttachment()
         {
-            if (Provider == null) return;
+            if (_provider == null) return;
             var name = Attachment;
             if (string.IsNullOrEmpty(name)) return;
             var encoded = TextUtility.EncodeUrl(name);
-            Provider.SetHeader("Content-Disposition", $"attachment; filename={encoded}");
+            _provider.SetHeader("Content-Disposition", $"attachment; filename={encoded}");
+        }
+
+        private void OutputCommon()
+        {
+            if (_provider == null) return;
+
+            var status = Status > 0 ? Status : 200;
+            if (status != 200) _provider.SetStatus(status);
+
+            var headers = Headers;
+            if (headers != null)
+            {
+                foreach (var header in headers)
+                {
+                    if (header.Key.IsEmpty()) continue;
+                    if (header.Value.IsEmpty()) continue;
+                    _provider.SetHeader(header.Key, header.Value);
+                }
+            }
+
+            SetAttachment();
+            _provider.SetCache(Expires);
+            _provider.SetContentType(ContentType);
         }
 
         /// <summary>以指定参数输出。</summary>
         protected void Output(byte[] bytes)
         {
-            if (Provider == null) return;
-            try
-            {
-                SetAttachment();
-                Provider.SetCache(Expires);
-                Provider.SetContentType(ContentType);
-
-                var length = bytes == null ? 0 : bytes.Length;
-                Provider.SetContentLength(length);
-                if (length > 0) Provider.ResponseBody().Write(bytes);
-            }
-            catch { }
+            if (_provider == null) return;
+            OutputCommon();
+            var length = bytes == null ? 0 : bytes.Length;
+            _provider.SetContentLength(length);
+            if (length > 0) _provider.ResponseBody().Write(bytes);
         }
 
         /// <summary>以指定参数输出。</summary>
         protected void Output(Stream stream, bool dispose)
         {
-            if (Provider == null) return;
-            try
-            {
-                SetAttachment();
-                Provider.SetCache(Expires);
-                Provider.SetContentType(ContentType);
-                Provider.SetContentLength(stream.Length - stream.Position);
-                Provider.ResponseBody().Write(stream);
-            }
-            catch { }
-            if (dispose) RuntimeUtility.Dispose(stream);
+            if (_provider == null) return;
+            OutputCommon();
+            _provider.SetContentLength(stream.Length - stream.Position);
+            _provider.ResponseBody().Write(stream);
         }
 
         #endregion
+
+        /// <summary>状态。</summary>
+        /// <remarks>默认值：200。</remarks>
+        public virtual int Status { get; set; }
 
         /// <summary>内容类型。</summary>
         public virtual string ContentType { get; set; }
@@ -95,6 +111,9 @@ namespace Apewer.Web
         /// <summary>设置文件名，告知客户端此附件处理此响应。</summary>
         public virtual string Attachment { get; set; }
 
+        /// <summary>设置 Response 头。</summary>
+        public virtual StringPairs Headers { get; set; }
+
         /// <summary>执行输出。</summary>
         /// <remarks>此方法由 API 调用器发起调用，用户程序不应主动调用。</remarks>
         /// <exception cref="InvalidOperationException"></exception>
@@ -103,9 +122,19 @@ namespace Apewer.Web
         /// <summary>创建对象实例，并设置默认属性。</summary>
         public ApiModel()
         {
+            Status = 200;
             ContentType = "application/octet-stream";
             Expires = 0;
             Attachment = null;
+        }
+
+        /// <summary></summary>
+        public Json ToJson()
+        {
+            var json = new Json();
+            json.SetProperty("status", Status);
+            json.SetProperty("content-type", ContentType);
+            return json;
         }
 
     }
@@ -119,6 +148,13 @@ namespace Apewer.Web
 
         /// <summary>输出字节数组。</summary>
         public override void Output() => Output(Bytes);
+
+        /// <summary>创建对象实例，并设置默认属性。</summary>
+        public ApiBytesModel(byte[] bytes = null, string contentType = "application/octet-stream")
+        {
+            Bytes = bytes;
+            ContentType = contentType;
+        }
 
     }
 
@@ -143,7 +179,11 @@ namespace Apewer.Web
         }
 
         /// <summary>创建对象实例，并设置默认属性。</summary>
-        public ApiStreamModel() => AutoDispose = true;
+        public ApiStreamModel(Stream stream = null, bool autoDispose = true)
+        {
+            Stream = stream;
+            AutoDispose = autoDispose;
+        }
 
     }
 
@@ -151,8 +191,18 @@ namespace Apewer.Web
     public class ApiFileModel : ApiModel
     {
 
+        string _path;
+
+        void SetPath(string path)
+        {
+            if (string.IsNullOrEmpty(path)) throw new FileNotFoundException("没有指定文件路径。");
+            if (!File.Exists(path)) throw new FileNotFoundException($"文件 {path} 不存在。");
+            _path = path;
+        }
+
         /// <summary>将要读取的文件所在路径，用于向 Body 写入。</summary>
-        public string Path { get; set; }
+        /// <exception cref="FileNotFoundException"></exception>
+        public string Path { get => _path; set => SetPath(value); }
 
         /// <summary>输出指定路径的文件。</summary>
         public override void Output()
@@ -169,6 +219,15 @@ namespace Apewer.Web
             }
             catch { }
         }
+
+        /// <summary></summary>
+        /// <exception cref="FileNotFoundException"></exception>
+        public ApiFileModel(string path, string name = null)
+        {
+            SetPath(path);
+            Attachment = name;
+        }
+
     }
 
     /// <summary>输出文本的 Response 模型。</summary>
@@ -182,7 +241,11 @@ namespace Apewer.Web
         public override void Output() => Output(TextUtility.Bytes(Text));
 
         /// <summary>创建对象实例，并设置默认属性。</summary>
-        public ApiTextModel() => ContentType = "text/plain; charset=utf-8";
+        public ApiTextModel(string text = null, string contentType = "text/plain")
+        {
+            ContentType = contentType;
+            Text = text;
+        }
 
     }
 
@@ -210,10 +273,12 @@ namespace Apewer.Web
         }
 
         /// <summary>创建对象实例，并设置默认属性。</summary>
-        public ApiJsonModel()
+        public ApiJsonModel(Json json = null, bool camel = false, bool indented = true)
         {
-            ContentType = "text/plain; charset=utf-8";
-            Indented = true;
+            ContentType = "application/json";
+            Camel = camel;
+            Indented = indented;
+            Json = json;
         }
 
     }
@@ -234,35 +299,97 @@ namespace Apewer.Web
             Provider.SetRedirect(Location);
         }
 
+        /// <summary>重定向到指定的 URL。</summary>
+        public ApiRedirectModel(string location = null)
+        {
+            Location = location;
+        }
+
+    }
+
+    /// <summary>输出说明 Exception 的 Response 模型。</summary>
+    public class ApiExceptionModel : ApiModel
+    {
+
+        /// <summary>要输出的 Exception。</summary>
+        public Exception Exception { get; set; }
+
+        /// <summary>解析 Exception 的内容并输出。</summary>
+        public override void Output()
+        {
+            Status = 500;
+            ContentType = "text/plain";
+            Output(ToString().Bytes());
+        }
+
+        /// <summary></summary>
+        public ApiExceptionModel(Exception exception = null)
+        {
+            Exception = exception;
+        }
+
+        /// <summary></summary>
+        public override string ToString()
+        {
+            var ex = Exception;
+            var sb = new StringBuilder();
+            if (ex == null)
+            {
+                sb.Append("Invalid Exception");
+            }
+            else
+            {
+                try
+                {
+                    sb.Append(Exception.GetType().FullName);
+
+                    var props = ex.GetType().GetProperties();
+                    foreach (var prop in props)
+                    {
+                        var getter = prop.GetGetMethod();
+                        if (getter == null) continue;
+
+                        var value = getter.Invoke(ex, null);
+                        if (value == null) continue;
+
+                        sb.Append("\r\n\r\n");
+                        sb.Append(prop.Name);
+                        sb.Append(" : ");
+                        sb.Append(prop.PropertyType.FullName);
+
+                        sb.Append("\r\n");
+                        if (value is Json) sb.Append(((Json)value).ToString(true));
+                        else sb.Append(value.ToString() ?? "");
+                    }
+
+                    // sb.Append("\r\n\r\nToString\r\n");
+                    // sb.Append("\r\n");
+                    // sb.Append(ex.ToString());
+                }
+                catch { }
+            }
+            sb.Append("\r\n");
+            var text = sb.ToString();
+            return text;
+        }
+
     }
 
     /// <summary>输出带有指定 Status 的 Response 模型。</summary>
     public class ApiStatusModel : ApiModel
     {
 
-        /// <summary>状态。</summary>
-        /// <remarks>默认值：200。</remarks>
-        public int Status { get; set; } = 200;
-
         /// <summary>向 Body 写入的字节数组。</summary>
         public byte[] Bytes { get; set; }
 
         /// <summary>执行重定向。</summary>
-        public override void Output()
-        {
-            var status = Status > 0 ? Status : 200;
-            Provider.SetStatus(status.ToString());
-            Output(Bytes);
-        }
+        public override void Output() => Output(Bytes);
 
         /// <summary></summary>
-        public ApiStatusModel() { }
+        public ApiStatusModel(int status = 200) => Status = status;
 
         /// <summary></summary>
-        public ApiStatusModel(int status)
-        {
-            Status = status;
-        }
+        public ApiStatusModel(HttpStatusCode status) => Status = (int)status;
 
     }
 

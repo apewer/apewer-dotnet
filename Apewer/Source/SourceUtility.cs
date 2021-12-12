@@ -495,6 +495,34 @@ namespace Apewer.Source
             return value;
         }
 
+        /// <summary>查询。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        public static IQuery Query(this IDbClient dbClient, string sql, IEnumerable<KeyValuePair<string, object>> parameters)
+        {
+            if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
+            return dbClient.Query(sql, Parameters(dbClient, parameters));
+        }
+
+        /// <summary>执行 SQL 语句，并加入参数。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        public static IExecute Execute(this IDbClient dbClient, string sql, IEnumerable<KeyValuePair<string, object>> parameters, bool autoTransaction = true)
+        {
+            if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
+            return dbClient.Execute(sql, Parameters(dbClient, parameters), autoTransaction);
+        }
+
+        /// <exception cref="ArgumentNullException"></exception>
+        static List<IDataParameter> Parameters(IDbClient dbClient, IEnumerable<KeyValuePair<string, object>> parameters)
+        {
+            if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
+            var ps = new List<IDataParameter>();
+            if (parameters != null)
+            {
+                foreach (var parameter in parameters) ps.Add(dbClient.Parameter(parameter.Key, parameter.Value));
+            }
+            return ps;
+        }
+
         #endregion
 
         #region SQL
@@ -529,6 +557,9 @@ namespace Apewer.Source
             return t;
         }
 
+        /// <summary>限定名称文本，只允许包含字母、数字和下划线。</summary>
+        public static string SafeName(this string name) => TextUtility.Restrict(name, "0123456789_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
+
         #endregion
 
         #region DataTable
@@ -536,6 +567,7 @@ namespace Apewer.Source
         /// <summary>将多个实体元素转换为 DataTable。</summary>
         /// <typeparam name="T">实体元素的类型。</typeparam>
         /// <param name="items">实体元素。</param>
+        /// <param name="tableName">设置 <see cref="DataTable"/> 的名称。</param>
         /// <exception cref="ArgumentNullException"></exception>
         public static DataTable DataTable<T>(this IEnumerable<T> items, string tableName = null)
         {
@@ -582,6 +614,36 @@ namespace Apewer.Source
 
             if (tableName.NotEmpty()) table.TableName = tableName;
             return table;
+        }
+
+        /// <summary>转换 <see cref="System.Data.DataTable"/> 到 <see cref="ObjectSet{T}"/> 数组，每行记录为一个 ObjectSet 对象。</summary>
+        /// <returns>当参数 table 无效时返回 0 长度的 <see cref="ObjectSet{T}"/> 数组。</returns>
+        internal static ObjectSet[] ObjectSet(this DataTable table)
+        {
+            if (table == null) return new ObjectSet[0];
+
+            var cc = table.Columns.Count;
+            var cns = new string[cc];
+            for (var c = 0; c < cc; c++) cns[c] = table.Columns[c].ColumnName;
+
+            var rc = table.Rows.Count;
+            var oss = new ObjectSet[rc];
+            for (var r = 0; r < table.Rows.Count; r++)
+            {
+                var os = new ObjectSet();
+                var osd = os.Origin;
+                for (var c = 0; c < cc; c++)
+                {
+                    var cn = cns[c];
+                    if (string.IsNullOrEmpty(cn)) continue;
+                    if (osd.ContainsKey(cn)) continue;
+                    var v = table.Rows[r][c];
+                    if (v.IsNull()) v = null;
+                    osd.Add(cn, v);
+                }
+                oss[r] = os;
+            }
+            return oss;
         }
 
         #endregion

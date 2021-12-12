@@ -74,6 +74,9 @@ namespace Apewer.Web
         /// <summary></summary>
         public Json PostJson { get; set; }
 
+        /// <summary>已解码的 POST 参数，仅当内容类型为 application/x-www-form-urlencoded 时有效。</summary>
+        public StringPairs Form { get; set; }
+
         /// <summary></summary>
         public Json Data
         {

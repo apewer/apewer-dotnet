@@ -12,6 +12,9 @@
 		<handlers>
 			<add name="HttpHandler" path="*" verb="*" type="Apewer.Web.ApiProgram" />
 		</handlers>
+		<httpErrors errorMode="Detailed" existingResponse="PassThrough">
+			<clear/>
+		</httpErrors>
 		<modules runAllManagedModulesForAllRequests="true">
 			<add name="HttpModule" type="Apewer.Web.ApiProgram" />
 		</modules>

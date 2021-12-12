@@ -7,6 +7,7 @@ using System.Data;
 using System.Data.OleDb;
 using System.IO;
 using System.Text;
+using static Apewer.Source.SourceUtility;
 #endif
 
 namespace Apewer.Source
@@ -24,261 +25,335 @@ namespace Apewer.Source
 
 #if NETFRAMEWORK
 
-    public partial class Access : IDbAdo
+    public partial class Access : DbClient
     {
 
         #region 连接
 
         string _connstr = null;
-        OleDbConnection _connection = null;
-        Timeout _timeout = null;
-
-        /// <summary>获取或设置日志记录。</summary>
-        public Logger Logger { get; set; }
-
-        /// <summary>获取或设置超时。</summary>
-        public Timeout Timeout { get => _timeout; }
 
         /// <summary>构造函数。</summary>
-        public Access(string connectrionString, Timeout timeout)
+        public Access(string connectrionString, Timeout timeout = null) : base(timeout)
         {
             _connstr = connectrionString;
-            _timeout = timeout ?? Timeout.Default;
+        }
+
+        OleDbConnection OleDbConnection { get => (OleDbConnection)Connection; }
+
+        #endregion
+
+        #region public
+
+        /// <summary></summary>
+        public override string[] ColumnNames(string tableName)
+        {
+            // OleDbConnection.GetOleDbSchemaTable(OleDbSchemaGuid.Tables, new object[] { null, null, null, "TABLE" });
+            var table = OleDbConnection.GetOleDbSchemaTable(OleDbSchemaGuid.Columns, new object[] { null, null, tableName.ToString(), null });
+            using (var query = new Query(table))
+            {
+                var names = new ArrayBuilder<string>();
+                for (var i = 0; i < query.Rows; i++)
+                {
+                    names.Add(query.Text(i, "COLUMN_NAME"));
+                }
+                return names.Export();
+            }
+        }
+
+        /// <summary></summary>
+        public override string[] StoreNames() => throw new InvalidOperationException();
+
+        /// <summary></summary>
+        public override string[] TableNames() => TextColumn("select name from msysobjects where type=1 and flags = 0");
+
+        /// <summary></summary>
+        public override string Insert(object record, string table = null)
+        {
+            if (record == null) return "参数无效。";
+            FixProperties(record);
+
+            var structure = TableStructure.Parse(record.GetType());
+            if (structure == null) return "无法解析记录模型。";
+            if (string.IsNullOrEmpty(table)) table = structure.Name;
+            if (string.IsNullOrEmpty(table)) return "表名称无效。";
+
+            // 排除字段。
+            var excluded = new List<string>();
+            foreach (var ca in structure.Columns)
+            {
+                // 排除不使用 ORM 的属性。
+                if (ca.Independent || ca.Incremental) excluded.Add(ca.Field);
+            }
+
+            var ps = structure.CreateParameters(record, Parameter, excluded);
+            var psc = ps.Length;
+            if (psc < 1) return "数据模型不包含字段。";
+
+            var names = new List<string>(psc);
+            var values = new List<string>(psc);
+            foreach (var column in ps)
+            {
+                //names.Add(TextGenerator.Merge("[", column, "]"));
+                names.Add(TextUtility.Merge(column));
+                values.Add("@" + column);
+            }
+            var sb = new StringBuilder();
+            sb.Append("insert into [", table, "](", string.Join(", ", names.ToArray()), ") ");
+            sb.Append("values(", string.Join(", ", values.ToArray()), "); ");
+            var sql = sb.ToString();
+
+            var execute = Execute(sql, ps);
+            if (execute.Success) return TextUtility.Empty;
+            return execute.Message;
+        }
+
+        /// <summary></summary>
+        public override string Update(IRecord record, string table = null)
+        {
+            if (record == null) return "参数无效。";
+            FixProperties(record);
+            SetUpdated(record);
+
+            var structure = TableStructure.Parse(record.GetType());
+            if (structure == null) return "无法解析记录模型。";
+            if (structure.Independent) return "无法更新带有 Independent 特性的模型。";
+            if (string.IsNullOrEmpty(table)) table = structure.Name;
+            if (string.IsNullOrEmpty(table)) return "表名称无效。";
+
+            // 排除字段。
+            var excluded = new List<string>();
+            if (structure.Key != null) excluded.Add(structure.Key.Field);
+            foreach (var ca in structure.Columns)
+            {
+                // 排除不使用 ORM 的属性、自增属性和主键属性。
+                if (ca.Independent || ca.Incremental || ca.PrimaryKey) excluded.Add(ca.Field);
+            }
+
+            var ps = structure.CreateParameters(record, Parameter, excluded);
+            var psc = ps.Length;
+            if (psc < 1) return "数据模型不包含字段。";
+
+            var items = new List<string>();
+            foreach (var p in ps)
+            {
+                var pn = p.ParameterName;
+                items.Add(TextUtility.Merge("[", pn, "] = @", pn));
+            }
+            var key = record.Key.SafeKey();
+            var sql = $"update [{table}] set {string.Join(", ", items.ToArray())} where [{structure.Key.Field}]='{key}'";
+
+            var execute = Execute(sql, ps);
+            if (execute.Success) return TextUtility.Empty;
+            return execute.Message;
         }
 
         #endregion
 
-        #region 连接
+        #region protected
 
-        /// <summary>获取当前的 OldDbConnection 对象。</summary>
-        public IDbConnection Connection { get => _connection; }
+        /// <summary></summary>
+        protected override string NewConnectionString() => _connstr;
 
-        /// <summary>数据库是否已经连接。</summary>
-        public bool Online
+        /// <summary></summary>
+        protected override IDbConnection CreateConnection() => new OleDbConnection();
+
+        /// <summary></summary>
+        protected override IDataAdapter CreateDataAdapter(IDbCommand command) => new OleDbDataAdapter((OleDbCommand)command);
+
+        /// <summary></summary>
+        protected override IDataParameter CreateParameter() => new OleDbParameter();
+
+        /// <summary></summary>
+        protected override string Initialize(TableStructure structure)
         {
-            get
+            var model = structure.Model;
+
+            // 检查现存表。
+            var exists = false;
+            var tables = TableNames();
+            if (tables.Length > 0)
             {
-                if (_connection != null)
+                var lower = structure.Name.ToLower();
+                foreach (var table in tables)
                 {
-                    if (_connection.State == ConnectionState.Open) return true;
+                    if (TextUtility.IsBlank(table)) continue;
+                    if (table.ToLower() == lower)
+                    {
+                        exists = true;
+                        break;
+                    }
                 }
-                return false;
             }
-        }
 
-        /// <summary>连接数据库，若未连接则尝试连接。</summary>
-        /// <returns>错误信息。</returns>
-        public string Connect()
-        {
-            if (_connection == null)
+            if (exists)
             {
-                _connection = new OleDbConnection();
-                _connection.ConnectionString = _connstr;
+                // 获取已存在的列名。
+                var columns = ColumnNames(structure.Name);
+                if (columns.Length > 0)
+                {
+                    var lower = new List<string>();
+                    foreach (var column in columns)
+                    {
+                        if (TextUtility.IsBlank(column)) continue;
+                        lower.Add(column.ToLower());
+                    }
+                    columns = lower.ToArray();
+                }
+
+                // 增加列。
+                foreach (var column in structure.Columns)
+                {
+                    // 检查 Independent 特性。
+                    if (structure.Independent && column.Independent) continue;
+
+                    // 去重。
+                    var lower = column.Field.ToLower();
+                    if (columns.Contains(lower)) continue;
+
+                    var type = Declaration(column);
+                    if (string.IsNullOrEmpty(type)) return TextUtility.Merge("类型 ", column.Type.ToString(), " 不受支持。");
+
+                    var sql = TextUtility.Merge("alter table [", structure.Name, "] add ", type, "; ");
+                    var execute = Execute(sql);
+                    if (execute.Success == false) return execute.Message;
+                }
+                return TextUtility.Empty;
             }
             else
             {
-                if (_connection.State == ConnectionState.Open) return null;
-            }
-            try
-            {
-                _connection.Open();
-                if (_connection.State == ConnectionState.Open) return null;
-            }
-            catch (Exception ex)
-            {
-                Logger.Error(nameof(Access), "Connect", ex, _connstr);
-                Close();
-                return ex.Message;
-            }
-            return "连接失败。";
-        }
-
-        /// <summary>释放对象所占用的系统资源。</summary>
-        public void Close()
-        {
-            if (_connection != null)
-            {
-                if (_transaction != null)
+                var sqlcolumns = new List<string>();
+                foreach (var column in structure.Columns)
                 {
-                    if (_autocommit) Commit();
-                    else Rollback();
-                }
-                _connection.Close();
-                _connection.Dispose();
-                _connection = null;
-            }
-        }
+                    // 检查 Independent 特性。
+                    if (structure.Independent && column.Independent) continue;
 
-        /// <summary>释放资源。</summary>
-        public void Dispose() => Close();
-
-        #endregion
-
-        #region Transaction
-
-        private IDbTransaction _transaction = null;
-        private bool _autocommit = false;
-
-        /// <summary>启动事务。</summary>
-        public string Begin(bool commit = true) => Begin(commit, null);
-
-        /// <summary>启动事务。</summary>
-        public string Begin(bool commit, Class<IsolationLevel> isolation)
-        {
-            var connect = Connect();
-            if (connect.NotEmpty()) return connect;
-            if (_transaction != null) return "存在已启动的事务，无法再次启动。";
-            try
-            {
-                _transaction = isolation ? _connection.BeginTransaction(isolation.Value) : _connection.BeginTransaction();
-                _autocommit = commit;
-                return null;
-            }
-            catch (Exception ex)
-            {
-                Logger.Error(nameof(Access), "Begin", ex.Message());
-                return ex.Message();
-            }
-        }
-
-        /// <summary>提交事务。</summary>
-        public string Commit()
-        {
-            if (_transaction == null) return "事务不存在。";
-            try
-            {
-                _transaction.Commit();
-                RuntimeUtility.Dispose(_transaction);
-                _transaction = null;
-                return null;
-            }
-            catch (Exception ex)
-            {
-                RuntimeUtility.Dispose(_transaction);
-                _transaction = null;
-                Logger.Error(nameof(Access), "Commit", ex.Message());
-                return ex.Message();
-            }
-        }
-
-        /// <summary>从挂起状态回滚事务。</summary>
-        public string Rollback()
-        {
-            if (_transaction == null) return "事务不存在。";
-            try
-            {
-                _transaction.Rollback();
-                RuntimeUtility.Dispose(_transaction);
-                _transaction = null;
-                return null;
-            }
-            catch (Exception ex)
-            {
-                RuntimeUtility.Dispose(_transaction);
-                _transaction = null;
-                Logger.Error(nameof(Access), "Rollback", ex.Message);
-                return ex.Message();
-            }
-        }
-
-        #endregion
-
-        #region 查询和执行
-
-        /// <summary>使用 SQL 语句进行查询。</summary>
-        public IQuery Query(string sql) => Query(sql, null);
-
-        /// <summary>使用 SQL 语句进行查询。</summary>
-        public IQuery Query(string sql, IEnumerable<IDataParameter> parameters)
-        {
-            if (sql.IsBlank()) return Example.InvalidQueryStatement;
-
-            var connected = Connect();
-            if (connected.NotEmpty()) return new Query(false, connected);
-
-            try
-            {
-                using (var command = new OleDbCommand())
-                {
-                    command.Connection = _connection;
-                    command.CommandTimeout = Timeout.Query;
-                    command.CommandText = sql;
-                    if (parameters != null)
+                    var type = Declaration(column);
+                    if (!column.Independent)
                     {
-                        foreach (var p in parameters)
-                        {
-                            if (p != null) command.Parameters.Add(p);
-                        }
+                        if (column.PrimaryKey) type = type + " primary key";
+                        if (column.Incremental) type += " identity";
                     }
-                    using (var ds = new DataSet())
-                    {
-                        using (var da = new OleDbDataAdapter(sql, _connection))
-                        {
-                            var name = "table_" + Guid.NewGuid().ToString("n");
-                            da.Fill(ds, name);
-                            var table = ds.Tables[name];
-                            return new Query(table);
-                        }
-                    }
+
+                    if (string.IsNullOrEmpty(type)) return TextUtility.Merge("类型 ", column.Type.ToString(), " 不受支持。");
+                    sqlcolumns.Add(type);
                 }
+                if (sqlcolumns.Count < 1) return $"无法对类型 {model.FullName} 创建表：没有定义任何字段。";
+                var sql = TextUtility.Merge("create table [", structure.Name, "](", string.Join(", ", sqlcolumns.ToArray()), "); ");
+                var execute = Execute(sql);
+                if (execute.Success) return TextUtility.Empty;
+                return execute.Message;
             }
-            catch (Exception exception)
-            {
-                Logger.Error(nameof(Access), "Query", exception, sql);
-                return new Query(exception);
-            }
+
         }
 
-        /// <summary>执行 SQL 语句。</summary>
-        public IExecute Execute(string sql) => Execute(sql, null);
-
-        /// <summary>执行 SQL 语句，并加入参数。</summary>
-        public IExecute Execute(string sql, IEnumerable<IDataParameter> parameters)
+        /// <summary></summary>
+        protected override string KeysSql(string tableName, string keyField, string flagField, long flagValue)
         {
-            if (sql.IsBlank()) return Example.InvalidExecuteStatement;
+            if (flagValue == 0) return $"select [{keyField}] from [{tableName}]";
+            else return $"select [{keyField}] from [{tableName}] where [{flagField}] = {flagValue}";
+        }
 
-            var connected = Connect();
-            if (connected.NotEmpty()) return new Execute(false, connected);
+        /// <summary></summary>
+        protected override string RecordSql(string tableName, string keyField, string keyValue, string flagField, long flagValue)
+        {
+            if (flagValue == 0) return $"select top 1 * from [{tableName}] where [{keyField}] = '{keyValue}'";
+            else return $"select top 1 * from [{tableName}] where [{keyField}] = '{keyValue}' and [{flagField}] = {flagValue}";
+        }
 
-            var inTransaction = _transaction != null;
-            if (!inTransaction) Begin();
-            try
-            {
-                using (var command = new OleDbCommand())
-                {
-                    command.Connection = _connection;
-                    command.Transaction = (OleDbTransaction)_transaction;
-                    command.CommandTimeout = Timeout.Execute;
-                    command.CommandText = sql;
-                    if (parameters != null)
-                    {
-                        foreach (var parameter in parameters)
-                        {
-                            if (parameter == null) continue;
-                            command.Parameters.Add(parameter);
-                        }
-                    }
-                    var rows = command.ExecuteNonQuery();
-                    if (!inTransaction) Commit(); // todo 此处应该检查事务提交产生的错误。
-                    return new Execute(true, rows);
-                }
-            }
-            catch (Exception exception)
-            {
-                Logger.Error(nameof(Access), "Execute", exception, sql);
-                if (!inTransaction) Rollback();
-                return new Execute(exception);
-            }
+        /// <summary></summary>
+        protected override string RecordsSql(string tableName, string flagField, long flagValue)
+        {
+            if (flagValue == 0) return $"select * from [{tableName}]";
+            else return $"select * from [{tableName}] where [{flagField}] = {flagValue}";
         }
 
         #endregion
 
         #region Parameter
 
-        /// <summary>创建参数列表。</summary>
-        public static List<IDbDataParameter> NewParameterList()
+        /// <summary>创建参数。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="InvalidOperationException"></exception>
+        static OleDbParameter Parameter(Parameter parameter)
         {
-            return new List<IDbDataParameter>();
+            if (parameter == null) throw new InvalidOperationException("参数无效。");
+            return Parameter(parameter.Name, parameter.Type, parameter.Size, parameter.Value);
+        }
+
+        /// <summary>创建参数。</summary>
+        public static OleDbParameter Parameter(string name, ColumnType type, int size, object value)
+        {
+            var vname = TextUtility.Trim(name);
+            if (TextUtility.IsBlank(vname)) return null;
+
+            var vtype = OleDbType.BigInt;
+            switch (type)
+            {
+                case ColumnType.Boolean:
+                    vtype = OleDbType.Boolean;
+                    break;
+                case ColumnType.Bytes:
+                    vtype = OleDbType.LongVarBinary;
+                    break;
+                case ColumnType.Integer:
+                    vtype = OleDbType.Integer;
+                    break;
+                case ColumnType.Float:
+                    vtype = OleDbType.Double;
+                    break;
+                case ColumnType.DateTime:
+                    vtype = OleDbType.Date;
+                    break;
+                case ColumnType.VarChar:
+                case ColumnType.VarChar191:
+                case ColumnType.VarCharMax:
+                    vtype = OleDbType.VarChar;
+                    break;
+                case ColumnType.NVarChar:
+                case ColumnType.NVarChar191:
+                case ColumnType.NVarCharMax:
+                    vtype = OleDbType.VarWChar;
+                    break;
+                case ColumnType.Text:
+                    vtype = OleDbType.LongVarChar;
+                    break;
+                case ColumnType.NText:
+                    vtype = OleDbType.LongVarWChar;
+                    break;
+                default:
+                    throw new InvalidOperationException(TextUtility.Merge("类型 ", type.ToString(), " 不受支持。"));
+            }
+
+            var vsize = size;
+            switch (type)
+            {
+                case ColumnType.VarChar:
+                    vsize = NumberUtility.Restrict(vsize, 0, 8000);
+                    break;
+                case ColumnType.NVarChar:
+                    vsize = NumberUtility.Restrict(vsize, 0, 4000);
+                    break;
+                case ColumnType.VarChar191:
+                case ColumnType.NVarChar191:
+                    vsize = NumberUtility.Restrict(vsize, 0, 191);
+                    break;
+                default:
+                    vsize = 0;
+                    break;
+            }
+
+            var vvalue = value;
+            if (vvalue is string && vvalue != null && vsize > 0)
+            {
+                vvalue = TextUtility.Left((string)vvalue, vsize);
+            }
+
+            var parameter = new OleDbParameter();
+            parameter.ParameterName = vname;
+            parameter.OleDbType = vtype;
+            parameter.Value = vvalue;
+            if (vsize > 0) parameter.Size = vsize;
+            return parameter;
         }
 
         /// <summary>创建参数。</summary>
@@ -324,6 +399,62 @@ namespace Apewer.Source
             if (!string.IsNullOrEmpty(jo)) sb.Append("jet oledb:system database=", jo, "; ");
 
             return sb.ToString();
+        }
+
+        #endregion
+
+        #region static
+
+        static string Declaration(ColumnAttribute column)
+        {
+            var type = TextUtility.Empty;
+            var vcolumn = column;
+            var length = Math.Max(0, vcolumn.Length);
+            switch (vcolumn.Type)
+            {
+                case ColumnType.Boolean:
+                    type = "bit";
+                    break;
+                case ColumnType.Integer:
+                    type = "money";
+                    break;
+                case ColumnType.Float:
+                    type = "float";
+                    break;
+                case ColumnType.Bytes:
+                    type = "binary";
+                    break;
+                case ColumnType.DateTime:
+                    type = "datetime";
+                    break;
+                case ColumnType.VarChar:
+                    type = TextUtility.Merge("varchar(", Math.Min(8000, length).ToString(), ")");
+                    break;
+                case ColumnType.VarChar191:
+                    type = TextUtility.Merge("varchar(191)");
+                    break;
+                case ColumnType.VarCharMax:
+                    type = TextUtility.Merge("varchar(max)");
+                    break;
+                case ColumnType.Text:
+                    type = TextUtility.Merge("text");
+                    break;
+                case ColumnType.NVarChar:
+                    type = TextUtility.Merge("nvarchar(", Math.Min(4000, length).ToString(), ")");
+                    break;
+                case ColumnType.NVarChar191:
+                    type = TextUtility.Merge("nvarchar(191)");
+                    break;
+                case ColumnType.NVarCharMax:
+                    type = TextUtility.Merge("nvarchar(max)");
+                    break;
+                case ColumnType.NText:
+                    type = TextUtility.Merge("ntext");
+                    break;
+                default:
+                    return TextUtility.Empty;
+            }
+            return TextUtility.Merge("[", vcolumn.Field, "] ", type);
         }
 
         #endregion

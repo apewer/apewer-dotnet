@@ -118,7 +118,7 @@ namespace Apewer.Web
         #region Response
 
         /// <summary>设置 HTTP 状态。</summary>
-        public override void SetStatus(string status) => response.StatusCode = Convert.ToInt32(status);
+        public override void SetStatus(int status, int subStatus = 0) => response.StatusCode = status;
 
         /// <summary>设置响应的头。</summary>
         public override string SetHeader(string name, string value)

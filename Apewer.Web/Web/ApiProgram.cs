@@ -126,7 +126,9 @@ namespace Apewer.Web
     public partial class ApiProgram : IHttpHandler, IHttpModule
     {
 
-    #region IHttpHandler
+        #region IHttpHandler
+
+        static bool _initialized = false;
 
         /// <summary></summary>
         public bool IsReusable { get { return false; } }
@@ -134,13 +136,17 @@ namespace Apewer.Web
         /// <summary></summary>
         public void ProcessRequest(HttpContext context)
         {
-            _initializer?.Invoke();
+            if (!_initialized)
+            {
+                _initialized = true;
+                _initializer?.Invoke();
+            }
             _invoker.Invoke(new WebsiteProvider(context));
         }
 
-    #endregion
+        #endregion
 
-    #region IHttpModule
+        #region IHttpModule
 
         /// <summary></summary>
         public void Dispose() { }
@@ -167,7 +173,7 @@ namespace Apewer.Web
         {
         }
 
-    #endregion
+        #endregion
 
     }
 

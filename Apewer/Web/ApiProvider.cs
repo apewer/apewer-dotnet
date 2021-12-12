@@ -25,6 +25,9 @@ namespace Apewer.Web
         /// <summary>写入响应前的检查，可返回错误信息以终止输出。</summary>
         public virtual string PreWrite() { return null; }
 
+        /// <summary>发送完毕后执行。</summary>
+        public virtual void Sent() { }
+
         /// <summary>结束本次请求和响应。</summary>
         public virtual void End() { }
 
@@ -64,7 +67,7 @@ namespace Apewer.Web
         #region Response
 
         /// <summary>设置 HTTP 状态。</summary>
-        public abstract void SetStatus(string status);
+        public abstract void SetStatus(int status, int subStatus = 0);
 
         /// <summary>设置响应的头。</summary>
         public abstract string SetHeader(string name, string value);
