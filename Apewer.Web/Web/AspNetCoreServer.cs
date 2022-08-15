@@ -37,9 +37,11 @@ namespace Apewer.Web
         {
             try
             {
-                _builder = Host.CreateDefaultBuilder().ConfigureWebHostDefaults((builder) =>
+                _builder = Host.CreateDefaultBuilder();
+                _builder.ConfigureWebHostDefaults((builder) =>
                 {
                     Configure(builder);
+                    builder.UseIIS();
                     builder.UseStartup<TStartup>();
                 });
 
@@ -75,6 +77,7 @@ namespace Apewer.Web
         #region 用于派生类的属性。
 
         private int _port = -1;
+        private bool _compression = false;
         private long _maxbody = 1073741824L;
         private X509Certificate2 _certificate = null;
         private SslProtocols _ssl = SslProtocols.Tls;
@@ -94,17 +97,24 @@ namespace Apewer.Web
         }
 
         /// <summary>请求的最大 Body 大小，单位为字节，最小为 1 MB。默认值：1073741824（1 GB）。</summary>
-        public virtual long MaxBody
+        public long MaxBody
         {
             get { return _maxbody; }
             set { if (!_running) _maxbody = value.Restrict(1048576L, 1073741824L); }
         }
 
         /// <summary>使用 SSL 时的协议。默认值：TLS 1.0。</summary>
-        public virtual SslProtocols SslProtocol
+        public SslProtocols SslProtocol
         {
             get { return _ssl; }
             set { if (!_running) _ssl = value; }
+        }
+
+        /// <summary>尝试启用压缩。默认值：不启用。</summary>
+        public bool Compression
+        {
+            get { return _compression; }
+            set { if (!_running) _compression = value; }
         }
 
         #endregion

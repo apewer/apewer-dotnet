@@ -13,31 +13,23 @@ namespace Apewer.Web
 
         private System.Net.HttpListener _listener;
         private Thread _thread;
-        private int _port = 80;
-        private string _ip = "127.0.0.1";
+        private string _prefix = "http://*:0/";
 
         /// <summary></summary>
         public Action<HttpListenerContext> Action { get; set; }
 
         /// <summary></summary>
-        public string IP
+        public string Prefix
         {
-            get { return _ip; }
-            set { _ip = NetworkUtility.IsIP(value) ? value : "127.0.0.1"; }
-        }
-
-        /// <summary></summary>
-        public int Port
-        {
-            get { return _port; }
-            set { _port = Math.Max(ushort.MinValue, Math.Min(ushort.MaxValue, value)); }
+            get { return _prefix; }
+            set { _prefix = value ?? ""; }
         }
 
         /// <summary></summary>
         public Exception Start()
         {
-            var prefix = $"http://{_ip}:{Port}/";
-            Logger.Web.Info(this, $"准备在 {prefix} 启动。");
+            var prefix = Prefix;
+            Logger.Web.Info(this, $"准备在 {Prefix} 启动。");
 
             _listener = new System.Net.HttpListener();
             try

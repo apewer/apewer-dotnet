@@ -10,6 +10,10 @@ namespace Apewer.Web
     public class ApiOptions
     {
 
+        /// <summary>允许压缩。</summary>
+        /// <remarks>默认值：不允许。</remarks>
+        public bool AllowCompression { get; set; } = false;
+
         /// <summary>设置 Access-Control-Max-Age 的值。</summary>
         /// <remarks>默认值：60。</remarks>
         public int AccessControlMaxAge { get; set; } = 60;

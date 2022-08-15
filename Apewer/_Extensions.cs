@@ -17,7 +17,7 @@ using System.Dynamic;
 #endif
 
 /// <summary>扩展方法。</summary>
-public static class Extensions_Apewer
+public static class Extensions
 {
 
     /// <summary>是 NULL 值。</summary>
@@ -30,9 +30,6 @@ public static class Extensions_Apewer
     public static bool IsDefault(this object @this) => RuntimeUtility.IsDefault(@this);
 
     #region Class Utility
-
-    /// <summary>克隆对象，创建新对象。可指定包含对象的属性和字段。</summary>
-    public static T Clone<T>(this T @this, T failed = default(T), bool properties = true, bool fields = false) where T : new() => RuntimeUtility.Clone(@this, failed, properties, fields);
 
     /// <summary>调用 Get 方法。</summary>
     public static object Get(this PropertyInfo @this, object instance) => RuntimeUtility.InvokeGet<object>(instance, @this);
@@ -61,6 +58,21 @@ public static class Extensions_Apewer
 
     /// <summary>以安全的方式获取消息内容，对无效的 Exception 返回 NULL 值。</summary>
     public static string Message(this Exception ex) => RuntimeUtility.Message(ex);
+
+#if NET20
+
+    /// <summary>为指定对象设置属性值。</summary>
+    /// <param name="property">属性。</param>
+    /// <param name="obj">要设置属性的对象。</param>
+    /// <param name="value">属性值。</param>
+    /// <exception cref="ArgumentNullException"></exception>
+    public static void SetValue(this PropertyInfo property , object obj, object value)
+    {
+        if (property == null) throw new ArgumentNullException(nameof(property));
+        property.SetValue(obj, value, null);
+    }
+
+#endif
 
     #endregion
 
@@ -107,6 +119,9 @@ public static class Extensions_Apewer
     #endregion
 
     #region String、StringBuilder
+
+    /// <summary>转换文本为驼峰形式。</summary>
+    public static string Camel(this string @this) => TextUtility.Camel(@this);
 
     /// <summary>转换为 Boolean 值。</summary>
     public static bool Boolean(this object @this) => NumberUtility.Boolean(@this);
@@ -201,6 +216,9 @@ public static class Extensions_Apewer
     /// <summary>约束字符串中的字符，只包含指定的字符。</summary>
     public static string Restrict(this string text, string chars) => TextUtility.Restrict(text, chars);
 
+    /// <summary>连接字符串。</summary>
+    public static string Join(this IEnumerable<string> strings, string separator) => TextUtility.Join(separator, strings);
+
     #endregion
 
     #region Byte[]
@@ -264,6 +282,28 @@ public static class Extensions_Apewer
 
     #endregion
 
+    #region ArrayBuilder
+
+    /// <summary>拼接 <see cref="char"/> 为字符串。</summary>
+    /// <returns>连接后的字符串，返回值不为 NULL。</returns>
+    public static string Text(this ArrayBuilder<char> ab) => ArrayBuilder<char>.Text(ab);
+
+    /// <summary>拼接 <see cref="char"/> 为字符串。</summary>
+    /// <returns>连接后的字符串，返回值不为 NULL。</returns>
+    /// <exception cref="ArgumentOutOfRangeException"></exception>
+    public static string Text(this ArrayBuilder<char> ab, int start, int count) => ArrayBuilder<char>.Text(ab, start, count);
+
+    /// <summary>使用指定的分隔符连接 <see cref="ArrayBuilder{T}"/> 中的元素，指定分隔符为 NULL 将忽略分隔符。</summary>
+    /// <returns>连接后的字符串，返回值不为 NULL。</returns>
+    public static string Join(this ArrayBuilder<string> ab, string separator = null) => ArrayBuilder<string>.Join(ab, separator);
+
+    /// <summary>使用指定的分隔符连接 <see cref="ArrayBuilder{T}"/> 中的元素，指定分隔符为 NULL 将忽略分隔符。</summary>
+    /// <returns>连接后的字符串，返回值不为 NULL。</returns>
+    /// <exception cref="ArgumentOutOfRangeException"></exception>
+    public static string Join(this ArrayBuilder<string> ab, string separator, int startIndex, int maxCount) => ArrayBuilder<string>.Join(ab, separator, startIndex, maxCount);
+
+    #endregion
+
     #region Json
 
     /// <summary>Json 对象可用。</summary>
@@ -322,20 +362,20 @@ public static class Extensions_Apewer
     public static void Exception(this Logger logger, object sender, Exception exception) => logger?.InnerException(sender, exception);
 
     /// <summary>记录错误。多个 Content 参数将以“ | ”分隔。</summary>
-    public static void Error(this Logger logger, object sender, params object[] content) => logger?.InnerError(sender, content);
+    public static void Error(this Logger logger, object sender, params object[] content) => logger?.Colorful(sender, "Error", ConsoleColor.DarkRed, content, null);
 
     /// <summary>记录警告。多个 Content 参数将以“ | ”分隔。</summary>
-    public static void Warning(this Logger logger, object sender, params object[] content) => logger?.InnerWarning(sender, content);
+    public static void Warning(this Logger logger, object sender, params object[] content) => logger?.Colorful(sender, "Warning", ConsoleColor.DarkYellow, content, null);
 
     /// <summary>记录警告。多个 Content 参数将以“ | ”分隔。</summary>
-    public static void Info(this Logger logger, object sender, params object[] content) => logger?.InnerInfo(sender, content);
+    public static void Info(this Logger logger, object sender, params object[] content) => logger?.Colorful(sender, "Info", ConsoleColor.DarkBlue, content, null);
 
     /// <summary>记录文本。多个 Content 参数将以“ | ”分隔。</summary>
-    public static void Text(this Logger logger, object sender, params object[] content) => logger?.InnerText(sender, content);
+    public static void Text(this Logger logger, object sender, params object[] content) => logger?.Colorful(sender, null, null, content, null);
 
     /// <summary>记录调试。多个 Content 参数将以“ | ”分隔。</summary>
     [Conditional("DEBUG")]
-    public static void Debug(this Logger logger, object sender, params object[] content) => logger?.InnerDebug(sender, content);
+    public static void Debug(this Logger logger, object sender, params object[] content) => logger?.Colorful(sender, null, null, content, null);
 
     #endregion
 
@@ -348,7 +388,7 @@ public static class Extensions_Apewer
     public static long Read(this Stream @this, Stream destination, Action<long> progress = null) => BytesUtility.Read(@this, destination, progress);
 
     /// <summary>读取源流中的数据，并将数据写入目标流，获取写入的字节数。</summary>
-    public static long Read(this Stream @this, Stream destination, Func<long, bool> progress = null) => BytesUtility.Read(@this, destination, progress);
+    public static long Read(this Stream @this, Stream destination, Func<long, bool> progress) => BytesUtility.Read(@this, destination, progress);
 
     /// <summary>读取源流中的数据，获取写入的字节。</summary>
     public static byte[] Read(this Stream @this, bool dispose) => BytesUtility.Read(@this, 1024, dispose);
@@ -402,11 +442,14 @@ public static class Extensions_Apewer
     /// <summary>判断集合为空。</summary>
     public static bool IsEmpty<T>(this IEnumerable<T> @this) => CollectionHelper.IsEmpty(@this);
 
-    /// <summary></summary>
+    /// <summary>判断集合存在元素。</summary>
     public static bool NotEmpty<T>(this IEnumerable<T> @this) => CollectionHelper.NotEmpty(@this);
 
-    /// <summary></summary>
-    public static bool Contains<T>(this IEnumerable<T> @this, T cell) => CollectionHelper.Contains(@this, cell);
+    /// <summary>检查集合是否包含 item。</summary>
+    public static bool Contains<T>(this IEnumerable<T> @this, T item) => CollectionHelper.Contains(@this, item);
+
+    /// <summary>获取 item 在集合中的偏移位置，不存在时返回 -1。</summary>
+    public static int IndexOf<T>(this IEnumerable<T> objects, T item) => CollectionHelper.IndexOf(objects, item);
 
     /// <summary>获取集合中元素的数量。</summary>
     public static int Count<T>(this IEnumerable<T> @this) => CollectionHelper.Count(@this);
@@ -418,11 +461,9 @@ public static class Extensions_Apewer
     public static T[] Slice<T>(this IEnumerable<T> @this, int start = 0, int count = -1, Func<T> stuffer = null) => CollectionHelper.Slice<T>(@this, start, count, stuffer);
 
     /// <summary>安全转换为 List&lt;<typeparamref name="T"/>&gt; 对象。可指定排除 NULL 值元素。</summary>
-    /// <typeparam name="T"></typeparam>
     public static List<T> List<T>(this IEnumerable<T> @this, bool excludeNull = false) => CollectionHelper.ToList<T>(@this, excludeNull);
 
     /// <summary>安全转换为 &lt;<typeparamref name="T"/>&gt;[] 对象。可指定排除 NULL 值元素。</summary>
-    /// <typeparam name="T"></typeparam>
     public static T[] Array<T>(IEnumerable<T> @this, bool excludeNull = false) => CollectionHelper.ToArray<T>(@this, excludeNull);
 
     /// <summary>对列表中的元素排序。</summary>
@@ -449,14 +490,44 @@ public static class Extensions_Apewer
     /// <summary>生成 StringPairs 对象实例为副本。</summary>
     public static StringPairs StringPairs(this NameValueCollection @this) => Apewer.StringPairs.From(@this);
 
-    /// <summary>解析源对象。</summary>
-    public static Dictionary<string, string> Origin(this TextSet instance) => instance == null ? null : instance.Origin;
+    /// <summary>对数组排序。</summary>
+    /// <exception cref="NullReferenceException"></exception>
+    public static void Sort<T>(this T[] @this, Func<T, T, int> func) { if (@this != null && func != null) System.Array.Sort(@this, new Comparison<T>(func)); }
+
+    /// <summary>对数组升序排序。</summary>
+    /// <exception cref="NullReferenceException"></exception>
+    public static void Ascend<T>(this T[] @this) where T : IComparable<T> { if (@this != null) Sort(@this, (a, b) => a.CompareTo(b)); }
+
+    /// <summary>对数组升序排序。</summary>
+    /// <exception cref="NullReferenceException"></exception>
+    public static void Ascend<T, TProp>(this T[] @this, Func<T, TProp> func) where TProp : IComparable<TProp> { if (@this != null && func != null) Sort(@this, (a, b) => func(a).CompareTo(func(b))); }
+
+    /// <summary>对数组降序排序。</summary>
+    /// <exception cref="NullReferenceException"></exception>
+    public static void Descend<T>(this T[] @this) where T : IComparable<T> { if (@this != null) Sort(@this, (a, b) => 0 - a.CompareTo(b)); }
+
+    /// <summary>对数组降序排序。</summary>
+    /// <exception cref="NullReferenceException"></exception>
+    public static void Descend<T, TProp>(this T[] @this, Func<T, TProp> func) where TProp : IComparable<TProp> { if (@this != null && func != null) Sort(@this, (a, b) => 0 - func(a).CompareTo(func(b))); }
+
+    #endregion
+
+    #region Sets
 
     /// <summary>解析源对象。</summary>
     public static Dictionary<string, object> Origin(this ObjectSet instance) => instance == null ? null : instance.Origin;
 
     /// <summary>解析源对象。</summary>
     public static Dictionary<string, T> Origin<T>(this ObjectSet<T> instance) => instance == null ? null : instance.Origin;
+
+    /// <summary>清空元素。</summary>
+    public static void Clear(this ObjectSet instance) => instance?.Origin?.Clear();
+
+    /// <summary>解析源对象。</summary>
+    public static Dictionary<string, string> Origin(this TextSet instance) => instance == null ? null : instance.Origin;
+
+    /// <summary>清空元素。</summary>
+    public static void Clear(this TextSet instance) => instance?.Origin?.Clear();
 
     #endregion
 
@@ -469,28 +540,28 @@ public static class Extensions_Apewer
     public static Class<DateTime> DateTime(this IQuery @this, int row, string column) => @this == null ? null : Query.DateTime(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
-    public static Int32 Int32(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0 : Int32(@this.Text(row, column));
+    public static Int32 Int32(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0 : NumberUtility.Int32(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
-    public static Int32 Int32(this IQuery @this, int row, string column) => @this == null ? 0 : Int32(@this.Text(row, column));
+    public static Int32 Int32(this IQuery @this, int row, string column) => @this == null ? 0 : NumberUtility.Int32(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
-    public static Int64 Int64(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0L : Int64(@this.Text(row, column));
+    public static Int64 Int64(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0L : NumberUtility.Int64(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
-    public static Int64 Int64(this IQuery @this, int row, string column) => @this == null ? 0L : Int64(@this.Text(row, column));
+    public static Int64 Int64(this IQuery @this, int row, string column) => @this == null ? 0L : NumberUtility.Int64(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
-    public static Decimal Decimal(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0M : Decimal(@this.Text(row, column));
+    public static Decimal Decimal(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0M : NumberUtility.Decimal(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
-    public static Decimal Decimal(this IQuery @this, int row, string column) => @this == null ? 0M : Decimal(@this.Text(row, column));
+    public static Decimal Decimal(this IQuery @this, int row, string column) => @this == null ? 0M : NumberUtility.Decimal(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>>
-    public static Double Double(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0D : Double(@this.Text(row, column));
+    public static Double Double(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0D : NumberUtility.Double(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>>
-    public static Double Double(this IQuery @this, int row, string column) => @this == null ? 0D : Double(@this.Text(row, column));
+    public static Double Double(this IQuery @this, int row, string column) => @this == null ? 0D : NumberUtility.Double(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
     public static string Text(this IQuery @this, int row = 0, int column = 0) => @this == null ? null : Query.Text(@this.Value(row, column));
@@ -505,6 +576,12 @@ public static class Extensions_Apewer
     /// <summary>转换 <see cref="System.Data.DataTable"/> 到 <see cref="ObjectSet{T}"/> 数组，每行记录为一个 ObjectSet 对象。</summary>
     /// <returns>当参数 table 无效时返回 0 长度的 <see cref="ObjectSet{T}"/> 数组。</returns>
     public static ObjectSet[] ObjectSet(this IQuery @this) => @this == null ? null : SourceUtility.ObjectSet(@this.Table);
+
+    /// <summary>转换 <see cref="DataTable"/> 为 CSV 文本，不存在表时返回 NULL 值。可指定是否包含表头。</summary>
+    public static string Csv(this DataTable table, bool withHead = false) => SourceUtility.Csv(table, withHead);
+
+    /// <summary>转换 <see cref="DataTable"/> 为 CSV 文本，不存在表时返回 NULL 值。可指定是否包含表头。</summary>
+    public static string Csv(this IQuery query, bool withHead = false) => query == null ? null : SourceUtility.Csv(query.Table, withHead);
 
     #endregion
 

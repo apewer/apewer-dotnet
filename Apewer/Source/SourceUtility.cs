@@ -67,14 +67,10 @@ namespace Apewer.Source
         public static object[] Fill(this IQuery query, Type model)
         {
             if (query == null) return new object[0];
+            if (query.Table == null) return new object[0];
             if (model == null) return new object[0];
 
-            var ts = TableStructure.Parse(model);
-            if (ts == null) return new object[0];
-
-            var output = new object[query.Rows];
-            for (int r = 0; r < query.Rows; r++) output[r] = Row(query, r, model, ts);
-            return output;
+            return Fill(query.Table, model);
         }
 
         /// <summary>获取指定列的所有值，无效值不加入结果。</summary>
@@ -137,7 +133,7 @@ namespace Apewer.Source
                 }
                 if (field == null)
                 {
-                    if (ts.Attribute != null && ts.AllProperties) continue;
+                    if (ts && ts.Table.AllProperties) continue;
                     field = property.Name;
                 }
 
@@ -254,7 +250,7 @@ namespace Apewer.Source
             if (sqlGetter == null) return new Result<object[]>("SQL 语句获取函数无效。");
             try
             {
-                var tableName = TableStructure.Parse(model).Name;
+                var tableName = TableStructure.Parse(model).TableName;
                 if (string.IsNullOrEmpty(tableName)) return new Result<object[]>("表名无效。");
                 return Query(database, model, sqlGetter(tableName), null);
             }
@@ -288,7 +284,7 @@ namespace Apewer.Source
             {
                 record = Activator.CreateInstance(model);
                 var ts = TableStructure.Parse(model);
-                var tableName = ts.Name;
+                var tableName = ts.TableName;
                 if (string.IsNullOrEmpty(tableName)) return new Result<object>("表名无效。");
                 var sql = sqlGetter(tableName, safetyKey);
 
@@ -333,7 +329,7 @@ namespace Apewer.Source
                 return new Result<string[]>(ex);
             }
 
-            var tableName = tableStructure.Name;
+            var tableName = tableStructure.TableName;
             if (string.IsNullOrEmpty(tableName)) return new Result<string[]>("表名无效。");
 
             var sql = sqlGetter(tableName);
@@ -505,7 +501,7 @@ namespace Apewer.Source
 
         /// <summary>执行 SQL 语句，并加入参数。</summary>
         /// <exception cref="ArgumentNullException"></exception>
-        public static IExecute Execute(this IDbClient dbClient, string sql, IEnumerable<KeyValuePair<string, object>> parameters, bool autoTransaction = true)
+        public static IExecute Execute(this IDbClient dbClient, string sql, IEnumerable<KeyValuePair<string, object>> parameters, bool autoTransaction = false)
         {
             if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
             return dbClient.Execute(sql, Parameters(dbClient, parameters), autoTransaction);
@@ -564,37 +560,229 @@ namespace Apewer.Source
 
         #region DataTable
 
+        /// <summary>解析 DataTable，填充没行到到指定的类型中，形成数组。</summary>
+        /// <param name="table">将要读取的表。</param>
+        /// <param name="compatible">当类型不同时，尝试转换以兼容。</param>
+        /// <returns>由指定类型组成的数组。</returns>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentException"></exception>
+        public static T[] Fill<T>(this DataTable table, bool compatible = true)
+        {
+            if (table == null) throw new ArgumentNullException(nameof(table), $"参数 {table} 无效。");
+            var objects = Fill(table, typeof(T), compatible);
+            var count = objects.Length;
+            var array = new T[count];
+            for (var i = 0; i < count; i++) array[i] = (T)objects[i];
+            return array;
+        }
+
+        /// <summary>解析 DataTable，填充没行到到指定的类型中，形成数组。</summary>
+        /// <param name="table">将要读取的表。</param>
+        /// <param name="model">要填充的目标类型，必须是可实例化的引用类型。</param>
+        /// <param name="compatible">当类型不同时，尝试转换以兼容。</param>
+        /// <returns>由指定类型组成的数组。</returns>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentException"></exception>
+        public static object[] Fill(this DataTable table, Type model, bool compatible = true)
+        {
+            if (table == null) throw new ArgumentNullException(nameof(table), $"参数 {table} 无效。");
+            if (model == null) throw new ArgumentNullException(nameof(model), $"参数 {model} 无效。");
+
+            // 检查模型是否允许填充。
+            var ts = TableStructure.Parse(model, true, true);
+            if (ts == null) throw new ArgumentException($"无法填充到类型 {model.FullName} 中。");
+
+            // 检查行数。
+            var rows = table.Rows;
+            var rowsCount = rows.Count;
+            if (rowsCount < 1) return new object[0];
+
+            // 确定数组。
+            var array = new object[rowsCount];
+            for (var i = 0; i < rowsCount; i++) array[i] = Activator.CreateInstance(model, true);
+
+            // 检查列数。
+            var columns = table.Columns;
+            var columnsCount = columns.Count;
+            if (columnsCount < 1) return array;
+
+            // 解析表头，仅保留有名称的列。
+            var sc = 0;
+            var sfs = new string[columnsCount];
+            var sts = new Type[columnsCount];
+            var sis = new int[columnsCount];
+            for (var i = 0; i < columnsCount; i++)
+            {
+                var column = columns[i];
+                var key = column.ColumnName.Lower();
+                if (string.IsNullOrEmpty(key)) continue;
+                if (sfs.Contains(key)) continue;
+                sfs[sc] = key;
+                sts[sc] = column.DataType;
+                sis[sc] = i;
+                sc++;
+            }
+            if (sc < 1) return array;
+
+            // 解析模型列。
+            var dc = 0;
+            var dfs = new string[ts.Columns.Length];
+            var dts = new ColumnAttribute[ts.Columns.Length];
+            for (var i = 0; i < ts.Columns.Length; i++)
+            {
+                var ca = ts.Columns[i];
+                var key = ca.Field.Lower();
+                if (string.IsNullOrEmpty(key)) continue;
+                if (dfs.Contains(key)) continue;
+                dfs[dc] = key;
+                dts[dc] = ca;
+                dc++;
+            }
+            if (dc < 1) return array;
+
+            // 遍历、填充。
+            for (var r = 0; r < rowsCount; r++)
+            {
+                var record = array[r];
+
+                // 遍历 table 的列。
+                for (var s = 0; s < sc; s++)
+                {
+                    var sf = sfs[s];
+
+                    // 遍历 model 的列。
+                    for (var d = 0; d < dc; d++)
+                    {
+                        var df = dfs[d];
+                        if (df != sf) continue;
+
+                        // 取值、填充。
+                        var value = rows[r][sis[s]];
+                        Fill(record, dts[d], sts[s], value, compatible);
+                        break;
+                    }
+                }
+            }
+
+            return array;
+        }
+
+        static bool Fill(object record, ColumnAttribute ca, Type st, object value, bool compatible)
+        {
+            // 如果是 NULL 则忽略填充。
+            if (value.IsNull()) return false;
+
+            // 获取属性的类型，必须与 table 中的类型相同。
+            var prop = ca.Property;
+            if (prop.PropertyType == st)
+            {
+                prop.SetValue(record, value, null);
+                return true;
+            }
+
+            // 类型不同且不需要兼容时，不填充。
+            if (!compatible) return false;
+
+            // 根据属性类型设置值。
+            var pt = prop.PropertyType;
+            if (pt.Equals(typeof(object))) prop.SetValue(record, value, null);
+            else if (pt.Equals(typeof(byte[]))) prop.SetValue(record, (byte[])value, null);
+            else if (pt.Equals(typeof(string))) prop.SetValue(record, value.ToString(), null);
+
+            else if (pt.Equals(typeof(DateTime))) prop.SetValue(record, value, null);
+            else if (pt.Equals(typeof(bool))) prop.SetValue(record, Boolean(value), null);
+            else if (pt.Equals(typeof(byte))) prop.SetValue(record, Byte(value), null);
+            else if (pt.Equals(typeof(sbyte))) prop.SetValue(record, SByte(value), null);
+            else if (pt.Equals(typeof(short))) prop.SetValue(record, Int16(value), null);
+            else if (pt.Equals(typeof(ushort))) prop.SetValue(record, UInt16(value), null);
+            else if (pt.Equals(typeof(int))) prop.SetValue(record, Int32(value), null);
+            else if (pt.Equals(typeof(uint))) prop.SetValue(record, UInt32(value), null);
+            else if (pt.Equals(typeof(long))) prop.SetValue(record, Int64(value), null);
+            else if (pt.Equals(typeof(ulong))) prop.SetValue(record, UInt64(value), null);
+            else if (pt.Equals(typeof(float))) prop.SetValue(record, Single(value), null);
+            else if (pt.Equals(typeof(double))) prop.SetValue(record, Double(value), null);
+            else if (pt.Equals(typeof(decimal))) prop.SetValue(record, Decimal(value), null);
+
+            else if (pt.Equals(typeof(Nullable<DateTime>))) prop.SetValue(record, new Nullable<DateTime>((DateTime)value), null);
+            else if (pt.Equals(typeof(Nullable<bool>))) prop.SetValue(record, new Nullable<bool>(Boolean(value)), null);
+            else if (pt.Equals(typeof(Nullable<byte>))) prop.SetValue(record, new Nullable<byte>(Byte(value)), null);
+            else if (pt.Equals(typeof(Nullable<sbyte>))) prop.SetValue(record, new Nullable<sbyte>(SByte(value)), null);
+            else if (pt.Equals(typeof(Nullable<short>))) prop.SetValue(record, new Nullable<short>(Int16(value)), null);
+            else if (pt.Equals(typeof(Nullable<ushort>))) prop.SetValue(record, new Nullable<int>(UInt16(value)), null);
+            else if (pt.Equals(typeof(Nullable<int>))) prop.SetValue(record, new Nullable<int>(Int32(value)), null);
+            else if (pt.Equals(typeof(Nullable<uint>))) prop.SetValue(record, new Nullable<uint>(UInt32(value)), null);
+            else if (pt.Equals(typeof(Nullable<long>))) prop.SetValue(record, new Nullable<long>(Int64(value)), null);
+            else if (pt.Equals(typeof(Nullable<ulong>))) prop.SetValue(record, new Nullable<ulong>(UInt64(value)), null);
+            else if (pt.Equals(typeof(Nullable<float>))) prop.SetValue(record, new Nullable<float>(Single(value)), null);
+            else if (pt.Equals(typeof(Nullable<double>))) prop.SetValue(record, new Nullable<double>(Double(value)), null);
+            else if (pt.Equals(typeof(Nullable<decimal>))) prop.SetValue(record, new Nullable<decimal>(Decimal(value)), null);
+
+            else
+            {
+                try
+                {
+                    prop.SetValue(record, value, null);
+                    return true;
+                }
+                catch { }
+            }
+            return false;
+        }
+
         /// <summary>将多个实体元素转换为 DataTable。</summary>
         /// <typeparam name="T">实体元素的类型。</typeparam>
         /// <param name="items">实体元素。</param>
         /// <param name="tableName">设置 <see cref="DataTable"/> 的名称。</param>
         /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="DuplicateNameException"></exception>
+        /// <exception cref="InvalidExpressionException"></exception>
         public static DataTable DataTable<T>(this IEnumerable<T> items, string tableName = null)
         {
             if (items == null) throw new ArgumentNullException(nameof(items));
 
             // 解析表结构。
             var it = typeof(T);
-            var ts = TableStructure.Parse(it);
+            var ts = TableStructure.Parse(it, true, true);
+            if (ts == null || ts.Columns == null || ts.Columns.Length < 1)
+            {
+                foreach (var item in items)
+                {
+                    if (item == null) continue;
+
+                    var itemType = item.GetType();
+                    ts = TableStructure.Parse(itemType, true, true);
+                    if (ts == null) throw new TypeLoadException($"无法解析 {itemType.FullName} 的结构。");
+                    it = itemType;
+                    break;
+                }
+                if (ts == null) throw new TypeLoadException($"无法解析 {it.FullName} 的结构。");
+            }
             var cas = ts.Columns;
             var width = cas.Length;
+            if (width < 1) throw new TypeLoadException($"类型 {it.FullName} 的结构中没有列。");
 
             // 初始化列。
             var table = new DataTable();
-            var gs = new MethodInfo[width];
-            var pts = new Type[width];
+            var pis = new PropertyInfo[width];
+            var fts = new Type[width];
             for (var i = 0; i < width; i++)
             {
                 var ca = cas[i];
-                var p = ca.Property;
-                var pt = p.PropertyType;
-                var g = p.GetGetMethod();
-                if (g != null)
+                var pi = ca.Property;
+                var pt = pi.PropertyType;
+
+                pis[i] = pi;
+                var ft = pt;
+                if (pt.IsGenericType && pt.GetGenericTypeDefinition() == typeof(Nullable<>))
                 {
-                    gs[i] = g;
-                    pts[i] = pt;
-                    table.Columns.Add(ca.Field, pt);
+                    pt.GetGenericArguments();
+                    ft = Nullable.GetUnderlyingType(pt);
                 }
+                fts[i] = ft;
+
+                var column = new DataColumn(ca.Field, ft);
+                column.AllowDBNull = true;
+                table.Columns.Add(column);
             }
 
             // 添加行。
@@ -604,15 +792,23 @@ namespace Apewer.Source
                 var values = new ArrayBuilder<object>(width);
                 for (var i = 0; i < width; i++)
                 {
-                    if (gs[i] == null) continue;
-
-                    var v = gs[i].Invoke(item, null);
-                    values.Add(v);
+                    var value = pis[i].GetValue(item, null);
+                    if (value is DateTime dt)
+                    {
+                        if (dt.Year < 1753)
+                        {
+                            values.Add(DBNull.Value);
+                            continue;
+                        }
+                    }
+                    values.Add(value);
                 }
                 table.Rows.Add(values.Export());
             }
 
             if (tableName.NotEmpty()) table.TableName = tableName;
+            else if (ts.TableName.NotEmpty()) table.TableName = ts.TableName;
+
             return table;
         }
 
@@ -622,28 +818,112 @@ namespace Apewer.Source
         {
             if (table == null) return new ObjectSet[0];
 
-            var cc = table.Columns.Count;
-            var cns = new string[cc];
-            for (var c = 0; c < cc; c++) cns[c] = table.Columns[c].ColumnName;
+            var columns = table.Columns.Count;
+            var fields = new string[columns];
+            for (var c = 0; c < columns; c++) fields[c] = table.Columns[c].ColumnName;
 
-            var rc = table.Rows.Count;
-            var oss = new ObjectSet[rc];
+            var rows = table.Rows.Count;
+            var dicts = new Dictionary<string, object>[rows];
             for (var r = 0; r < table.Rows.Count; r++)
             {
-                var os = new ObjectSet();
-                var osd = os.Origin;
-                for (var c = 0; c < cc; c++)
+                var dict = new Dictionary<string, object>(columns);
+                for (var c = 0; c < columns; c++)
                 {
-                    var cn = cns[c];
-                    if (string.IsNullOrEmpty(cn)) continue;
-                    if (osd.ContainsKey(cn)) continue;
+                    var field = fields[c];
+                    if (string.IsNullOrEmpty(field)) continue;
+                    if (dict.ContainsKey(field)) continue;
                     var v = table.Rows[r][c];
                     if (v.IsNull()) v = null;
-                    osd.Add(cn, v);
+                    dict.Add(field, v);
                 }
-                oss[r] = os;
+                dicts[r] = dict;
             }
+
+            var oss = new ObjectSet[rows];
+            for (var i = 0; i < rows; i++) oss[i] = new ObjectSet(dicts[i]);
             return oss;
+        }
+
+        internal static string Csv(DataTable table, bool withHead)
+        {
+            if (table == null) return null;
+
+            var columns = table.Columns.Count;
+            if (columns < 1) return "";
+            var sb = new StringBuilder();
+            if (withHead)
+            {
+                for (var c = 0; c < columns; c++)
+                {
+                    var v = table.Columns[c].ColumnName;
+                    CsvCell(sb, c, v);
+                }
+            }
+
+            var rows = table.Rows.Count;
+            for (var r = 0; r < rows; r++)
+            {
+                var row = table.Rows[r];
+                if (withHead || r > 0) sb.Append("\r\n");
+                for (var c = 0; c < columns; c++) CsvCell(sb, c, row[c]);
+            }
+
+            return sb.ToString();
+        }
+
+        private static void CsvCell(StringBuilder sb, int c, object v)
+        {
+            if (c > 0) sb.Append(",");
+            if (v == null || v.Equals(DBNull.Value)) return;
+
+            if (v is bool @bool)
+            {
+                sb.Append(@bool ? "TRUE" : "FALSE");
+                return;
+            }
+
+            if (v is DateTime @datetime)
+            {
+                sb.Append(@datetime.Lucid());
+                return;
+            }
+
+            if (v is byte || v is sbyte || v is short || v is ushort || v is int || v is uint || v is long || v is ulong || v is float || v is double || v is decimal)
+            {
+                sb.Append(v.ToString());
+                return;
+            }
+
+            if (v is char)
+            {
+                sb.Append((char)v);
+                return;
+            }
+
+            var s = (v is string @string) ? @string : v.ToString();
+            var length = s.Length;
+            if (length < 1) return;
+
+            var quote = false;
+            var comma = false;
+            var newline = false;
+            for (var i = 0; i < length; i++)
+            {
+                var @char = s[i];
+                if (@char == '\"') quote = true;
+                else if (@char == ',') comma = true;
+                else if (@char == '\r') newline = false;
+                else if (@char == '\n') newline = false;
+            }
+
+            if (quote || comma || newline)
+            {
+                sb.Append("\"");
+                s = s.Replace("\"", "\"\"");
+                sb.Append(s);
+                sb.Append("\"");
+            }
+            else sb.Append(s);
         }
 
         #endregion

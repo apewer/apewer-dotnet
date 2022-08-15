@@ -21,6 +21,14 @@ namespace Apewer
         /// <summary>文件操作线程锁。</summary>
         public static object Locker = new object();
 
+        #region NTFS 流
+
+        /// <summary>解锁下载的文件。</summary>
+        /// <remarks>此方法仅支持 Windows 系统。</remarks>
+        public static string DeleteZoneIdentifier(string path) => NtfsUnlocker.DeleteZoneIdentifier(path);
+
+        #endregion
+
         #region delete
 
         /// <summary>删除文件。</summary>
@@ -215,11 +223,14 @@ namespace Apewer
             return list;
         }
 
-        /// <summary>获取指定目录的子文件，可指定递归子目录。</summary>
+        /// <summary>获取指定目录的子文件。</summary>
+        /// <param name="dirPath">要查询的目录。</param>
+        /// <param name="recursive">递归子目录。</param>
+        /// <param name="recurPrecedence">优先排列递归项。</param>
         public static List<string> GetSubFiles(string dirPath, bool recursive = false, bool recurPrecedence = true) => GetSubFiles(dirPath, recursive ? -1 : 0, recurPrecedence);
 
         /// <summary>获取指定目录下子文件的路径。</summary>
-        /// <param name="dirPath">顶级目录。</param>
+        /// <param name="dirPath">要查询的目录。</param>
         /// <param name="recurDepth">子目录递归深度，指定为 0 时不递归，指定为 -1 时无限递归。</param>
         /// <param name="recurPrecedence">优先排列递归项。</param>
         public static List<string> GetSubFiles(string dirPath, int recurDepth, bool recurPrecedence = true)
@@ -533,7 +544,6 @@ namespace Apewer
         }
 
         #endregion
-
 
         /// <summary>获取文件的最后写入时间。</summary>
         public static DateTime GetFileLastWriteTime(string path, bool utc = false)

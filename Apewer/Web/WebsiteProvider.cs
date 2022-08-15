@@ -28,12 +28,6 @@ namespace Apewer.Web
 
         #region Implement
 
-        /// <summary>调用前的检查，返回错误信息。</summary>
-        public override string PreInvoke() { return null; }
-
-        /// <summary>读取请求前的检查，返回错误信息。</summary>
-        public override string PreRead() { return null; }
-
         /// <summary>写入响应前的检查，返回错误信息。</summary>
         public override string PreWrite()
         {
@@ -53,9 +47,6 @@ namespace Apewer.Web
 
         /// <summary>停止并关闭响应流。</summary>
         public override void End() => End(false);
-
-        /// <summary>释放非托管资源。</summary>
-        public override void Dispose() { }
 
         #endregion
 

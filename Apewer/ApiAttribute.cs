@@ -29,6 +29,9 @@ namespace Apewer
             _description = string.IsNullOrEmpty(description) ? null : description.Trim();
         }
 
+        /// <summary>从 <see cref="ApiAttribute"/> 到 Boolean 的隐式转换，判断 <see cref="ApiAttribute"/> 有效。</summary>
+        public static implicit operator bool(ApiAttribute instance) => instance != null;
+
     }
 
 }

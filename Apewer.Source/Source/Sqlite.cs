@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
 using System.Data.SQLite;
+using System.Drawing;
 using System.Text;
 //using Mono.Data.Sqlite;
 
@@ -14,14 +15,29 @@ namespace Apewer.Source
 {
 
     /// <summary>用于快速连接 SQLite 数据库的辅助。</summary>
-    public class Sqlite : DbClient
+    public sealed class Sqlite : DbClient
     {
 
         #region 基础
 
+        private SQLiteConnection _conn = null;
         private string _connstr = null;
         private string _path = null;
         private string _pass = null;
+
+        /// <summary>使用连接字符串创建数据库连接实例。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentException"></exception>
+        public Sqlite(IDbConnection connection, Timeout timeout = null) : base(timeout)
+        {
+            if (connection == null) throw new ArgumentNullException(nameof(connection), "指定的连接无效。");
+
+            var conn = connection as SQLiteConnection;
+            if (conn == null) throw new ArgumentException(nameof(connection), "指定的连接不是支持的类型。");
+
+            _conn = conn;
+            _connstr = conn.ConnectionString;
+        }
 
         /// <summary>创建连接实例。</summary>
         /// <remarks>注意：<br />- 构造函数不会创建不存在的文件；<br />- 参数 path 为文件路径，指定为空时将使用 :memory: 作为路径连接内存。</remarks>
@@ -31,6 +47,39 @@ namespace Apewer.Source
             _pass = pass;
             if (pass.IsEmpty()) _connstr = $"data source='{_path}'; version=3; ";
             else _connstr = $"data source='{_path}'; password={_pass}; version=3; ";
+        }
+
+        /// <summary>
+        /// <para>挂载数据库。</para>
+        /// <para>attach database "<paramref name="path"/>" as "<paramref name="alias"/>"</para>
+        /// </summary>
+        public string Attach(string path, string alias)
+        {
+            if (path.IsEmpty()) return "未指定数据库路径。";
+            if (alias.IsEmpty()) return "未指定别名。";
+
+            var connect = Connect();
+            if (connect.NotEmpty()) return connect;
+
+            var sql = $"attach database \"{path}\" as \"{alias}\"";
+            var execute = Execute(sql, null, false) as Execute;
+            return execute.Success ? null : execute.Message;
+        }
+
+        /// <summary>
+        /// <para>卸载数据库。</para>
+        /// <para>detach database "<paramref name="alias"/>"</para>
+        /// </summary>
+        public string Detach(string alias)
+        {
+            if (alias.IsEmpty()) return "未指定别名。";
+
+            var connect = Connect();
+            if (connect.NotEmpty()) return connect;
+
+            var sql = $"detach \"{alias}\"";
+            var execute = Execute(sql, null, false) as Execute;
+            return execute.Success ? null : execute.Message;
         }
 
         #endregion
@@ -47,15 +96,15 @@ namespace Apewer.Source
         public override string[] ColumnNames(string tableName) => TextColumn($"pragma table_info('{tableName.SafeName()}'); ");
 
         /// <summary>插入记录。返回错误信息。</summary>
-        public override string Insert(object record, string table = null)
+        public override string Insert(object record, string table = null, bool adjust = true)
         {
             if (record == null) return "参数无效。";
-            SourceUtility.FixProperties(record);
+            if (adjust) SourceUtility.FixProperties(record);
 
             // 解析模型，获取表名。
             var structure = TableStructure.Parse(record.GetType());
             if (structure == null) return "无法解析记录模型。";
-            if (string.IsNullOrEmpty(table)) table = structure.Name;
+            if (string.IsNullOrEmpty(table)) table = structure.TableName;
             if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
             // 排除字段。
@@ -73,9 +122,9 @@ namespace Apewer.Source
 
             // 合成 SQL 语句。
             var sb = new StringBuilder();
-            sb.Append("insert into [");
+            sb.Append("insert into ");
             sb.Append(table);
-            sb.Append("](");
+            sb.Append("(");
             for (var i = 0; i < psc; i++)
             {
                 if (i > 0) sb.Append(", ");
@@ -92,24 +141,27 @@ namespace Apewer.Source
             var sql = sb.ToString();
 
             // 执行。
-            var execute = Execute(sql, ps);
+            var execute = Execute(sql, ps, false);
             if (execute.Success && execute.Rows > 0) return TextUtility.Empty;
             return execute.Message;
         }
 
         /// <summary>更新记录，实体中的 Key 属性不被更新。返回错误信息。</summary>
         /// <remarks>无法更新带有 Independent 特性的模型（缺少 Key 属性）。</remarks>
-        public override string Update(IRecord record, string table = null)
+        public override string Update(IRecord record, string table = null, bool adjust = true)
         {
             if (record == null) return "参数无效。";
-            FixProperties(record);
-            SetUpdated(record);
+            if (adjust)
+            {
+                FixProperties(record);
+                SetUpdated(record);
+            }
 
             // 解析模型，获取表名。
             var structure = TableStructure.Parse(record.GetType());
             if (structure == null) return "无法解析记录模型。";
             if (structure.Independent) return "无法更新带有 Independent 特性的模型。";
-            if (string.IsNullOrEmpty(table)) table = structure.Name;
+            if (string.IsNullOrEmpty(table)) table = structure.TableName;
             if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
             // 排除字段。
@@ -118,7 +170,7 @@ namespace Apewer.Source
             foreach (var ca in structure.Columns)
             {
                 // 排除不使用 ORM 的属性、自增属性和主键属性。
-                if (ca.Independent || ca.Incremental || ca.PrimaryKey) excluded.Add(ca.Field);
+                if (ca.Independent || ca.Incremental || ca.PrimaryKey || ca.NoUpdate) excluded.Add(ca.Field);
             }
 
             // 准备参数。
@@ -129,10 +181,10 @@ namespace Apewer.Source
             // 合成 SQL 语句。
             var cs = new List<string>();
             foreach (var p in ps) cs.Add($"[{p.ParameterName}] = @{p.ParameterName}");
-            var sql = $"update [{table}] set {string.Join(", ", cs.ToArray())} where [{structure.Key.Field}] = '{record.Key.SafeKey()}'";
+            var sql = $"update {table} set {string.Join(", ", cs.ToArray())} where [{structure.Key.Field}] = '{record.Key.SafeKey()}'";
 
             // 执行。
-            var execute = Execute(sql, ps);
+            var execute = Execute(sql, ps, false);
             if (execute.Success && execute.Rows > 0) return TextUtility.Empty;
             return execute.Message;
         }
@@ -142,18 +194,20 @@ namespace Apewer.Source
         #region protected
 
         /// <summary></summary>
-        protected override string Initialize(TableStructure structure)
+        protected override string Initialize(TableStructure structure, string table)
         {
+            if (string.IsNullOrEmpty(table)) table = structure.TableName;
+
             // 检查现存表。
             var exists = false;
             var tables = TableNames();
             if (tables.Length > 0)
             {
-                var lower = structure.Name.ToLower();
-                foreach (var table in tables)
+                var lower = table.ToLower();
+                foreach (var tn in tables)
                 {
-                    if (TextUtility.IsBlank(table)) continue;
-                    if (table.ToLower() == lower)
+                    if (TextUtility.IsEmpty(tn)) continue;
+                    if (tn.ToLower() == lower)
                     {
                         exists = true;
                         break;
@@ -183,21 +237,25 @@ namespace Apewer.Source
 
                     sqlcolumns.Add(type);
                 }
-                var sql = TextUtility.Merge("create table [", structure.Name, "](", TextUtility.Join(", ", sqlcolumns), "); ");
-                var execute = Execute(sql);
+                var sql = TextUtility.Merge("create table [", table, "](", TextUtility.Join(", ", sqlcolumns), "); ");
+                var execute = Execute(sql, null, false);
                 if (execute.Success) return TextUtility.Empty;
                 return execute.Message;
             }
         }
 
         /// <summary></summary>
-        protected override string NewConnectionString() => _connstr;
+        public override string ConnectionString => _connstr;
 
         /// <summary></summary>
         protected override IDataAdapter CreateDataAdapter(IDbCommand command) => new SQLiteDataAdapter((SQLiteCommand)command);
 
         /// <summary></summary>
-        protected override IDbConnection CreateConnection() => new SQLiteConnection();
+        protected override IDbConnection GetConnection()
+        {
+            if (_conn == null) _conn = new SQLiteConnection(_connstr);
+            return _conn;
+        }
 
         /// <summary></summary>
         protected override IDataParameter CreateParameter() => new SQLiteParameter();
@@ -420,7 +478,7 @@ namespace Apewer.Source
             var p = new SQLiteParameter();
             p.ParameterName = n;
             p.TypeName = t;
-            p.Value = v;
+            p.Value = v ?? DBNull.Value;
             if (s > 0) p.Size = s;
             return p;
         }
@@ -432,7 +490,7 @@ namespace Apewer.Source
             p.ParameterName = field;
             p.DbType = type;
             p.Size = size;
-            p.Value = value;
+            p.Value = value ?? DBNull.Value;
             return p;
         }
 
@@ -442,7 +500,7 @@ namespace Apewer.Source
             var p = new SQLiteParameter();
             p.ParameterName = field;
             p.DbType = type;
-            p.Value = value;
+            p.Value = value ?? DBNull.Value;
             return p;
         }
 

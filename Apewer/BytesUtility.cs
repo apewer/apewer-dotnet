@@ -22,13 +22,20 @@ namespace Apewer
         /// <summary>默认缓冲区大小。</summary>
         public const int DefaultBuffer = 4096;
 
+        // 预置十六进制字符。
+        private static readonly char[] UpperHex = new char[] { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F' };
+        private static readonly char[] LowerHex = new char[] { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f' };
+
         #region ASCII
 
-        /// <summary>CRLF。</summary>
+        /// <summary>CRLF</summary>
         public static byte[] CRLF { get => new byte[] { 13, 10 }; }
 
-        /// <summary>0x00 空字符。</summary>
-        public static byte[] NULL { get => new byte[] { 0x00 }; }
+        /// <summary>CR</summary>
+        public static byte[] CR { get => new byte[] { 13 }; }
+
+        /// <summary>LF</summary>
+        public static byte[] LF { get => new byte[] { 10 }; }
 
         #endregion
 
@@ -211,9 +218,7 @@ namespace Apewer
             var length = bytes.Length;
             if (length < 1) return TextUtility.Empty;
 
-            char[] hex;
-            if (upper) hex = new char[] { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F' };
-            else hex = new char[] { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f' };
+            var hex = upper ? UpperHex : LowerHex;
             var chars = new char[length * 2];
             for (var i = 0; i < length; i++)
             {
@@ -738,7 +743,7 @@ namespace Apewer
         }
 
         /// <summary>向目标流写入数据，最多可写入 2147483648 字节。</summary>
-        public static int Write(Stream destination, byte[] bytes, Action<int> writed, int buffer = DefaultBuffer)
+        public static int Write(Stream destination, byte[] bytes, Action<long> writed, int buffer = DefaultBuffer)
         {
             if (destination == null || !destination.CanWrite) return 0;
             if (bytes == null || bytes.Length < 1 || bytes.LongLength > int.MaxValue) return 0;

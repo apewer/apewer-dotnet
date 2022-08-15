@@ -21,54 +21,7 @@ namespace MarkdownSharp
         /// <summary>
         /// Create a new Markdown instance using default options
         /// </summary>
-        public Markdown()
-        {
-        }
-
-#if NETFX || NETCORE
-
-        /// <summary>
-        /// Create a new Markdown instance and optionally load options from a configuration
-        /// file. There they should be stored in the appSettings section, available options are:
-        ///     Markdown.StrictBoldItalic (true/false)
-        ///     Markdown.EmptyElementSuffix (">" or " />" without the quotes)
-        ///     Markdown.LinkEmails (true/false)
-        ///     Markdown.AutoNewLines (true/false)
-        ///     Markdown.AutoHyperlink (true/false)
-        ///     Markdown.AsteriskIntraWordEmphasis (true/false)
-        /// </summary>
-        public Markdown(System.Collections.Specialized.NameValueCollection loadOptionsFromConfigFile = null)
-        {
-            if (loadOptionsFromConfigFile == null) return;
-
-            var settings = loadOptionsFromConfigFile; // ConfigurationManager.AppSettings;
-            foreach (string key in settings.Keys)
-            {
-                switch (key)
-                {
-                    case "Markdown.AutoHyperlink":
-                        AutoHyperlink = Convert.ToBoolean(settings[key]);
-                        break;
-                    case "Markdown.AutoNewlines":
-                        AutoNewLines = Convert.ToBoolean(settings[key]);
-                        break;
-                    case "Markdown.EmptyElementSuffix":
-                        EmptyElementSuffix = settings[key];
-                        break;
-                    case "Markdown.LinkEmails":
-                        LinkEmails = Convert.ToBoolean(settings[key]);
-                        break;
-                    case "Markdown.StrictBoldItalic":
-                        StrictBoldItalic = Convert.ToBoolean(settings[key]);
-                        break;
-                    case "Markdown.AsteriskIntraWordEmphasis":
-                        AsteriskIntraWordEmphasis = Convert.ToBoolean(settings[key]);
-                        break;
-                }
-            }
-        }
-
-#endif
+        public Markdown() { }
 
         /// <summary>
         /// Create a new Markdown instance and set the options from the MarkdownOptions object.

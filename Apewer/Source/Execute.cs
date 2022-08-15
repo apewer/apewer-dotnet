@@ -42,6 +42,12 @@ namespace Apewer.Source
             _message = RuntimeUtility.Message(exception);
         }
 
+        /// <summary>从 <see cref="Execute"/> 到 <see cref="Execute"/> 的隐式转换，判断 <see cref="Execute"/> 执行成功。</summary>
+        public static implicit operator bool(Execute instance)
+        {
+            return instance != null && instance.Success;
+        }
+
         #region IToJson
 
         /// <summary>转换为 Json 对象。</summary>

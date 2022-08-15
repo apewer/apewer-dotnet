@@ -15,6 +15,11 @@ namespace Apewer
     public class ObjectSet : ObjectSet<object>
     {
 
+        /// <summary>构造函数。</summary>
+        /// <param name="dictionary">引用指定的字典，指定 NULL 时创建新字典。</param>
+        /// <param name="always">对动态属性的访问始终返回 TRUE 值。</param>
+        public ObjectSet(Dictionary<string, object> dictionary, bool always = false) : base(dictionary, always) { }
+
         /// <summary></summary>
         /// <param name="trimKey">使用 get 和 set 访问器时候修建 Key。</param>
         /// <param name="always">对动态属性的访问始终返回 TRUE 值。</param>
@@ -41,6 +46,16 @@ namespace Apewer
         internal bool Locked { get { return _locked; } set { _locked = value; } }
 
         internal bool TrimKey { get { return _trimkey; } set { _trimkey = value; } }
+
+        /// <summary>构造函数。</summary>
+        /// <param name="dictionary">引用指定的字典，指定 NULL 时创建新字典。</param>
+        /// <param name="always">对动态属性的访问始终返回 TRUE 值。</param>
+        public ObjectSet(Dictionary<string, T> dictionary, bool always = false)
+        {
+            _trimkey = false;
+            _always = always;
+            _origin = dictionary ?? new Dictionary<string, T>();
+        }
 
         /// <summary>构造函数。</summary>
         /// <param name="trimKey">使用 get 和 set 访问器时候修建 Key。</param>
@@ -127,7 +142,7 @@ namespace Apewer
         /// <summary></summary>
         public override bool TrySetMember(SetMemberBinder binder, object value)
         {
-            var setted =  Set(binder.Name, (T)value);
+            var setted = Set(binder.Name, (T)value);
             if (_always) return true;
             return setted;
         }

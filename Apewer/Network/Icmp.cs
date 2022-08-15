@@ -23,6 +23,7 @@ namespace Apewer.Network
             if (!string.IsNullOrEmpty(ip) && (timeout > 0))
             {
                 var vip = NetworkUtility.IsIP(ip) ? ip : NetworkUtility.Resolve(ip);
+                if (vip.Contains(",")) vip = vip.Split(',')[0];
                 var op = new Ping();
                 var oo = new PingOptions();
                 oo.DontFragment = df;
@@ -30,9 +31,9 @@ namespace Apewer.Network
                 byte[] bs = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
                 var or = op.Send((string)vip, NumberUtility.Restrict(timeout, 1, ushort.MaxValue), bs, oo);
                 icmp._success = (or.Status == IPStatus.Success) ? true : false;
-                icmp._address = or.Address.ToString();
+                icmp._address = or.Address?.ToString();
                 icmp._time = or.RoundtripTime;
-                icmp._ttl = or.Options.Ttl;
+                icmp._ttl = or.Options == null ? -1 : or.Options.Ttl;
             }
             return icmp;
         }

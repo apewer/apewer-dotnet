@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Text;
 
 namespace Apewer.Internals
@@ -171,6 +172,55 @@ namespace Apewer.Internals
 
         public static bool NotEmpty<T>(IEnumerable<T> objects) => !IsEmpty<T>(objects);
 
+        public static int IndexOf<T>(IEnumerable<T> objects, T item)
+        {
+            if (objects == null) return -1;
+            if (objects is IList list) return list.IndexOf(item);
+
+            if (item == null)
+            {
+                if (objects is T[] array)
+                {
+                    var length = array.Length;
+                    for (var i = 0; i < length; i++)
+                    {
+                        if (array[i] == null) return i;
+                    }
+                    return -1;
+                }
+
+                var index = 0;
+                foreach (var obj in objects)
+                {
+                    if (obj == null) return index;
+                    index++;
+                }
+                return -1;
+            }
+            else
+            {
+                var comparer = EqualityComparer<T>.Default;
+
+                if (objects is T[] array)
+                {
+                    var length = array.Length;
+                    for (var i = 0; i < length; i++)
+                    {
+                        if (comparer.Equals(item, array[i])) return i;
+                    }
+                    return -1;
+                }
+
+                var index = 0;
+                foreach (var obj in objects)
+                {
+                    if (comparer.Equals(item, obj)) return index;
+                    index++;
+                }
+                return -1;
+            }
+        }
+
         // 判断集合包含特定值。
         public static bool Contains<T>(IEnumerable<T> objects, T cell)
         {
@@ -306,6 +356,55 @@ namespace Apewer.Internals
             if (list == null) return false;
             list.Add(new KeyValuePair<TKey, TValue>(key, value));
             return true;
+        }
+
+        internal static Dictionary<string, string[]> Dict(NameValueCollection collection)
+        {
+            if (collection == null) return null;
+            var count = collection.Count;
+            var dict = new Dictionary<string, string[]>();
+            for (var i = 0; i < count; i++)
+            {
+                var key = collection.GetKey(i);
+                var values = collection.GetValues(i);
+                dict.Add(key, values);
+            }
+            return dict;
+        }
+
+        public static object[] ParseParams(object cells)
+        {
+            var parsed = new ArrayBuilder<object>();
+            ParseParams(cells, parsed, 1);
+            return parsed;
+        }
+
+        static void ParseParams(object cells, ArrayBuilder<object> parsed, int depth)
+        {
+            if (cells.IsNull()) return;
+
+            if (cells is string str)
+            {
+                parsed.Add(cells);
+                return;
+            }
+
+            if (cells is IList items)
+            {
+                if (depth > 64)
+                {
+                    parsed.Add(nameof(IList));
+                    return;
+                }
+                var count = items.Count;
+                for (var i = 0; i < count; i++)
+                {
+                    ParseParams(items[i], parsed, depth + 1);
+                }
+                return;
+            }
+
+            parsed.Add(cells.ToString());
         }
 
     }

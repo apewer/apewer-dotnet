@@ -1,9 +1,11 @@
 ﻿using Apewer;
+using Apewer.Internals;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 #if !NET20
 using System.Dynamic;
 using System.IO;
@@ -12,6 +14,7 @@ using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text;
 using static Apewer.NumberUtility;
+using static Apewer.RuntimeUtility;
 
 namespace Apewer
 {
@@ -32,11 +35,18 @@ namespace Apewer
         [NonSerialized]
         private static bool _recursively = true;
 
+        [NonSerialized]
+        private static bool _forceall = false;
+
         /// <summary>允许产生 Exception，默认为不允许。</summary>
         public static bool AllowException { get { return _throw; } set { _throw = value; } }
 
         /// <summary>当存在递归引用时候包含递归项。指定为 True 时递归项为 Null 值，指定为 False 时不包含递归项。默认值：False。</summary>
         public static bool AllowRecursively { get { return _recursively; } set { _recursively = value; } }
+
+        /// <summary>将所有类型视为拥有 <see cref="SerializableAttribute" /> 特性。</summary>
+        /// <remarks>默认值：FALSE。</remarks>
+        public static bool ForceAll { get => _forceall; set => _forceall = value; }
 
         #endregion
 
@@ -1188,7 +1198,7 @@ namespace Apewer
                     if (recursively) continue;
 
                     // 处理 Type 对象。
-                    if (value.GetType().Equals(typeof(Type)) && (previous.Length > 2)) value = ((Type)value).FullName;
+                    if (value.GetType().Equals(typeof(Type)) && (previous.Length > 2)) value = FullName((Type)value);
 
                     // 处理 Assembly 对象。
                     if (value.GetType().Equals(typeof(Assembly)) && (previous.Length > 2)) value = ((Assembly)value).FullName;
@@ -1213,7 +1223,7 @@ namespace Apewer
                     {
                         if ((depth < 0) || (0 < depth && previous.Length < depth))
                         {
-                            var recursive = new ArrayBuilder<object>();
+                            var recursive = new ArrayBuilder<object>(16);
                             recursive.Add(previous);
                             recursive.Add(value);
 
@@ -1281,7 +1291,7 @@ namespace Apewer
                         {
                             if ((value != null) && (value is Type))
                             {
-                                json.SetProperty(field, ((Type)value).FullName);
+                                json.SetProperty(field, FullName((Type)value));
                                 continue;
                             }
                         }
@@ -1294,7 +1304,7 @@ namespace Apewer
                             // 处理 Type 对象。
                             if (value.GetType().Equals(typeof(Type)) && (previous.Length > 2))
                             {
-                                value = ((Type)value).FullName;
+                                value = FullName((Type)value);
                             }
 
                             // 处理 Assembly 对象。
@@ -1304,7 +1314,7 @@ namespace Apewer
                             }
                         }
 
-                        if (value == null) { json.AddItem(); }
+                        if (value == null) { json.SetProperty(field); }
                         else if (value is DateTime) { json.SetProperty(field, value.ToString()); }
                         else if (value is bool) { json.SetProperty(field, (bool)value); }
                         else if (value is byte) { json.SetProperty(field, (byte)value); }
@@ -1324,7 +1334,7 @@ namespace Apewer
                         {
                             if ((depth < 0) || (0 < depth && previous.Length < depth))
                             {
-                                var recursive = new ArrayBuilder<object>();
+                                var recursive = new ArrayBuilder<object>(16);
                                 recursive.Add(previous);
                                 recursive.Add(value);
 
@@ -1349,28 +1359,161 @@ namespace Apewer
         {
             if (entity == null) return null;
             if (entity is IToJson) return ((IToJson)entity).ToJson();
-            if (!force && !CanSerialize(entity.GetType(), false)) return null;
+            if (entity is string) return From(entity as string);
 
-            var type = null as Type;
-            try { type = entity.GetType(); }
-            catch (Exception exception)
+            // 递归检查。
+            var pab = new ArrayBuilder<object>(16);
+            if (previous != null) pab.Add(previous as IEnumerable<object>);
+            pab.Add(entity);
+            var end = depth > 0 && pab.Count >= depth;
+
+            // 不可递归类型：类型。
+            if (entity is Type)
             {
-                if (AllowException) throw exception;
-                return null;
+
+                var t = entity as Type;
+                if (t.Equals(typeof(void))) return null;
+                var tJson = NewObject();
+                if (end) tJson.SetProperty(lower ? "name" : "Name", FullName(t));
+                else
+                {
+                    tJson.SetProperty(lower ? "name" : "Name", t.Name);
+                    if (t.IsGenericType)
+                    {
+                        tJson.SetProperty(lower ? "generic" : "Generic", From(t.GetGenericArguments(), lower, pab, 2, true));
+                    }
+                    tJson.SetProperty(lower ? "namespace" : "Namespace", t.Namespace);
+                }
+                tJson.SetProperty(lower ? "assembly" : "Assembly", t.Assembly.Location);
+
+                if (end)
+                {
+                    tJson.SetProperty(lower ? "properties" : "Properties", t.GetProperties().Length);
+                    tJson.SetProperty(lower ? "methods" : "Methods", t.GetMethods().Length);
+                }
+                else
+                {
+                    tJson.SetProperty(lower ? "properties" : "Properties", From(t.GetProperties(), lower, new object[0], 1, true));
+                    tJson.SetProperty(lower ? "methods" : "Methods", From(t.GetMethods(), lower, new object[0], 1, true));
+                }
+                return tJson;
             }
 
-            if (entity is Json) { if (lower) Lower(entity as Json); return entity as Json; }
-            else if (entity is String) { return From((String)entity); }
-            else if (entity is IDictionary<string, object> asExpando) { return From(new Dictionary<string, object>(asExpando), (bool)lower, depth, force); }
-            else if (entity is IDictionary) { return From(entity as IDictionary, (bool)lower, depth, force); }
-            else if (entity is IList) { return From(entity as IList, (bool)lower, depth, force); }
+            // 不可递归类型：方法。
+            if (entity is MethodBase)
+            {
+                var mb = entity as MethodBase;
+                var mbJson = NewObject();
+                mbJson.SetProperty(lower ? "name" : "Name", mb.Name);
+                mbJson.SetProperty(lower ? "declaring" : "Declaring", FullName(mb.DeclaringType));
+                if (mb.IsStatic) mbJson.SetProperty(lower ? "static" : "Static", mb.IsStatic);
+                if (mb is MethodInfo mi)
+                {
+                    mbJson.SetProperty(lower ? "type" : "Type", FullName(mi.ReturnType));
+                }
+                mbJson.SetProperty(lower ? "parameters" : "Parameters", mb.GetParameters().Length);
+                return mbJson;
+            }
 
+            // 不可递归类型：成员。
+            if (entity is MemberInfo)
+            {
+                var mi = entity as MemberInfo;
+                var miJson = NewObject();
+                miJson.SetProperty(lower ? "name" : "Name", mi.Name);
+                miJson.SetProperty(lower ? "declaring" : "Declaring", FullName(mi.DeclaringType));
+
+                miJson.SetProperty(lower ? "type" : "Type", mi.MemberType.ToString());
+
+                if (mi is PropertyInfo pi)
+                {
+                    var getter = pi.GetGetMethod();
+                    var setter = pi.GetSetMethod();
+                    var isStatic = (getter != null && getter.IsStatic) || (setter != null && setter.IsStatic);
+                    if (isStatic) miJson.SetProperty(lower ? "static" : "Static", isStatic);
+                    miJson.SetProperty(lower ? "get" : "Get", getter != null);
+                    miJson.SetProperty(lower ? "set" : "Set", setter != null);
+                }
+                else if (mi is FieldInfo fi)
+                {
+                    if (fi.IsStatic) miJson.SetProperty(lower ? "static" : "Static", true);
+                }
+                return miJson;
+            }
+
+            // 不可递归类型：参数。
+            if (entity is ParameterInfo)
+            {
+                var pi = entity as ParameterInfo;
+                var piJson = NewObject();
+                piJson.SetProperty(lower ? "name" : "Name", pi.Name);
+                piJson.SetProperty(lower ? "type" : "Type", FullName(pi.ParameterType));
+                return piJson;
+            }
+
+            // 强制序列化。
+            var exception = entity as Exception;
+            if (exception != null) force = true;
+            if (!(force || _forceall) && !CanSerialize(entity.GetType(), false)) return null;
+
+            if (entity is Json) { if (lower) Lower(entity as Json); return entity as Json; }
+            else if (entity is String) { return From((string)entity); }
+            else if (entity is IDictionary<string, object> asExpando) { return From(new Dictionary<string, object>(asExpando), lower, depth, force); }
+            else if (entity is IDictionary) { return From(entity as IDictionary, lower, depth, force); }
+            else if (entity is IList) { return From(entity as IList, lower, depth, force); }
+            else if (entity is NameValueCollection) { return From(CollectionHelper.Dict(entity as NameValueCollection), lower, depth, force); }
+
+            var type = entity.GetType();
             var independent = RuntimeUtility.Contains<IndependentAttribute>(type);
             var checker = entity as IToJsonChecker;
             var properties = type.GetProperties();
             if (properties.LongLength > 0L)
             {
                 var dict = new Dictionary<string, object>();
+
+                // 添加异常类型，并提前加入基类属性。
+                if (exception != null)
+                {
+                    dict.Add(lower ? "type" : "Type", FullName(exception.GetType()));
+                    dict.Add(lower ? "message" : "Message", Message(exception));
+
+                    var exData = exception.Data;
+                    if (exData != null && exData.Count > 0) dict.Add(lower ? "data" : "Data", exData);
+
+                    var exHelpLink = exception.HelpLink;
+                    if (!string.IsNullOrEmpty(exHelpLink)) dict.Add(lower ? "help" : "Help", exHelpLink);
+
+                    if (!end)
+                    {
+                        var stackJson = NewArray();
+                        var stackJsonLength = 0;
+                        var stackText = exception.StackTrace;
+                        if (!string.IsNullOrEmpty(stackText))
+                        {
+                            var stackSplit = exception.StackTrace.Split('\r', '\n');
+                            foreach (var stackItem in stackSplit)
+                            {
+                                if (string.IsNullOrEmpty(stackItem)) continue;
+                                var stackTrim = stackItem.Trim();
+                                if (string.IsNullOrEmpty(stackTrim)) continue;
+                                stackJson.AddItem(stackTrim);
+                                stackJsonLength += 1;
+                            }
+                        }
+                        if (stackJsonLength > 0) dict.Add(lower ? "stack" : "Stack", stackJson);
+
+                        var exTargetSite = exception.TargetSite;
+                        if (exTargetSite != null) dict.Add(lower ? "target" : "Target", From(exTargetSite, lower, pab, depth, true));
+                    }
+
+                    var innerEx = exception.InnerException;
+                    if (innerEx != null)
+                    {
+                        if (end) dict.Add(lower ? "inner" : "InnerException", FullName(innerEx.GetType()));
+                        else dict.Add(lower ? "inner" : "InnerException", From(innerEx, lower, pab, depth, true));
+                    }
+                }
+
                 foreach (var property in properties)
                 {
                     var field = property.Name;
@@ -1380,6 +1523,12 @@ namespace Apewer
                     if (independent)
                     {
                         if (!property.DeclaringType.Equals(type)) continue;
+                    }
+
+                    // 异常不包含基类中的属性。
+                    if (exception != null)
+                    {
+                        if (property.DeclaringType.Equals(typeof(Exception))) continue;
                     }
 
                     // 处理 Assembly 对象的 DefinedTypes 和 ExportedTypes 属性。
@@ -1410,7 +1559,7 @@ namespace Apewer
                         // 处理 Type 对象。
                         if (getter.ReturnType.Equals(typeof(Type)) && (previous.Length > 2))
                         {
-                            value = ((Type)value).FullName;
+                            value = FullName((Type)value);
                         }
 
                         // 处理 Assembly 对象。
@@ -1538,7 +1687,7 @@ namespace Apewer
             try
             {
                 if (entity is Array array) array.SetValue(item, index);
-                else if (entity is IList list) list.Add(entity);
+                else if (entity is IList list) list.Add(item);
             }
             catch (Exception ex)
             {
@@ -1556,7 +1705,7 @@ namespace Apewer
             var subtype = null as Type;
             if (array is Array)
             {
-                string typeName = array.GetType().FullName.Replace("[]", string.Empty);
+                string typeName = FullName(array.GetType()).Replace("[]", string.Empty);
                 subtype = array.GetType().Assembly.GetType(typeName);
             }
             else
@@ -1585,7 +1734,7 @@ namespace Apewer
                 else if (subtype.Equals(typeof(decimal))) Add(array, Decimal(ji.Text), index);
                 else
                 {
-                    var serializable = force ? true : CanSerialize(subtype, false);
+                    var serializable = (force || _forceall) ? true : CanSerialize(subtype, false);
                     if (serializable && (ji is Json))
                     {
                         switch (ji.TokenType)
@@ -1616,9 +1765,9 @@ namespace Apewer
             if (setter == null) return;
 
             var pt = property.PropertyType;
-            var ptname = property.PropertyType.FullName;
+            var ptname = FullName(property.PropertyType);
 
-            if (ptname == typeof(Json).FullName)
+            if (ptname == FullName(typeof(Json)))
             {
                 if (value is Json) setter.Invoke(entity, new object[] { value });
             }
@@ -1655,7 +1804,7 @@ namespace Apewer
                 else if (pt.Equals(typeof(decimal))) setter.Invoke(entity, new object[] { Decimal(value) });
                 else
                 {
-                    var serializable = force;
+                    var serializable = (force || _forceall);
                     if (!serializable) serializable = CanSerialize(property.PropertyType, false);
                     if (serializable && (value is Json))
                     {
@@ -1967,21 +2116,19 @@ namespace Apewer
                     var properties = json.GetProperties();
                     foreach (var i in properties)
                     {
-                        Rename(i, renamer);
-
                         var name = i._jproperty.Name;
                         var value = i._jproperty.Value;
 
                         if (!string.IsNullOrEmpty(name))
                         {
                             var newName = renamer(name);
+                            var newValue = Rename(new Json(value), renamer)?._jtoken;
                             if (name != newName)
                             {
                                 i.Remove();
-                                json._jobject.Add(newName, value);
+                                json._jobject.Add(newName, newValue ?? value);
                             }
                         }
-                        Rename(new Json(value), renamer);
                     }
                     break;
             }

@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 
 using static Apewer.NumberUtility;
-using static Apewer.Internals.ApiHelper;
+using static Apewer.Web.ApiUtility;
 
 namespace Apewer.AspNetBridge
 {
@@ -86,6 +86,17 @@ namespace Apewer.AspNetBridge
             response.Model = model;
         }
 
+        /// <summary>使用格式化程序处理所有响应。</summary>
+        /// <remarks>
+        /// <para>默认值：False（ Bridge ）</para>
+        /// <para>True：所有响应均使用自定义格式化程序，忽略 Bridge 内置程序。</para>
+        /// <para>False：优先使用 Bridge 内置程序格式化，对不支持的类型使用自定义程序。</para>
+        /// </remarks>
+        public static bool FormatAll { get; set; }
+
+        /// <summary>自定义格式化程序。</summary>
+        public static Func<object, ApiModel> Formatter { get; set; }
+
         #endregion
 
         #region instance
@@ -155,53 +166,36 @@ namespace Apewer.AspNetBridge
 
             // 调用 API 方法。
             var r = route.Method.Invoke(c, ps);
-            if (r == null) return;
 
-            // 识别返回类型。
-            Response.Model = Model(r);
+            // 格式化、返回。
+            if (route.Return == null || route.Return.Equals(typeof(void))) return;
+            Response.Model = Format(r) ?? new ApiStatusModel(204);
         }
 
-        static ApiModel Model(object value)
+        static ApiModel Format(object value)
         {
-            if (value == null) return null;
+            var isNull = value.IsNull();
 
+            var all = FormatAll;
+            var formatter = Formatter;
+            var customized = formatter != null;
+
+            // 使用自定义格式化程序处理所有响应。
+            if (all && customized) return formatter.Invoke(value);
+
+            // 使用默认格式化。
             if (value is ApiModel model) return model;
             if (value is string text) return new ApiTextModel(text);
             if (value is byte[] bytes) return new ApiBytesModel(bytes);
             if (value is Json json) return new ApiJsonModel(json);
-            if (value is HttpActionResult har) return ToModel(har);
-            if (value is HttpResponseMessage hrm) return ToModel(hrm);
+            if (value is HttpActionResult har) return har.ToModel();
+            if (value is HttpResponseMessage hrm) return hrm.ToModel();
 
-            return new ApiTextModel(value.ToString());
-        }
+            // 指定了自定义格式化程序。
+            if (customized) return formatter.Invoke(value);
 
-        static ApiModel ToModel(HttpActionResult har)
-        {
-            if (har == null) return new ApiStatusModel(204);
-            var model = new ApiBytesModel();
-            model.Status = har.Status;
-            model.Bytes = har.Bytes;
-            model.ContentType = har.ContentType;
-            model.Attachment = har.Attachment;
-            return model;
-        }
-
-        static ApiModel ToModel(HttpResponseMessage hrm)
-        {
-            if (hrm == null) return new ApiStatusModel(204);
-            if (hrm.Content == null || hrm.Content.Stream == null) return new ApiStatusModel(204);
-
-            var model = new ApiStreamModel(hrm.Content.Stream);
-            model.Status = (int)hrm.StatusCode;
-            if (hrm.Content.Headers != null)
-            {
-                model.Headers = new StringPairs();
-                if (hrm.Content.Headers.ContentType != null) model.ContentType = hrm.Content.Headers.ContentType.MediaType;
-                if (hrm.Content.Headers.ContentDisposition != null) model.Attachment = hrm.Content.Headers.ContentDisposition.FileName;
-                model.Headers.Add("Content-Length", hrm.Content.Headers.ContentLength.ToString());
-            }
-            model.Stream = hrm.Content.Stream;
-            return model;
+            // 默认。
+            return isNull ? null : new ApiTextModel(value.ToString());
         }
 
         #endregion

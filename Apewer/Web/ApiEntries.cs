@@ -83,7 +83,7 @@ namespace Apewer.Web
                 dict.Add(lower, app);
 
                 var funcs = new Dictionary<string, ApiFunction>();
-                var methods = type.GetMethods(BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Public);
+                var methods = type.GetMethods(BindingFlags.Instance | BindingFlags.Public);
                 foreach (var method in methods)
                 {
                     var func = Function(app, method);
@@ -150,7 +150,6 @@ namespace Apewer.Web
                 var name = api.Name;
                 if (string.IsNullOrEmpty(name)) name = type.Name;
 
-
                 entry.Caption = api.Caption;
                 entry.Description = api.Description;
             }
@@ -197,7 +196,14 @@ namespace Apewer.Web
             if (method.IsConstructor) return null;
             if (method.IsAbstract) return null;
             if (method.GetGenericArguments().NotEmpty()) return null;
-            if (!method.DeclaringType.Equals(application.Type)) return null;
+
+            // 滤除 get 和 set 访问器。
+            var methodName = method.Name;
+            if (methodName.StartsWith("get_") || methodName.StartsWith("set_")) return null;
+
+            // 定义者。
+            var declaring = method.DeclaringType;
+            if (declaring.Equals(typeof(object))) return null;
 
             // 检查 ApiAttribute 特性。
             var apis = method.GetCustomAttributes(typeof(ApiAttribute), false);

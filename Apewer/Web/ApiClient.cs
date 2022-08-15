@@ -1,180 +1,259 @@
 ﻿using Apewer.Network;
 using System;
 using System.Collections.Generic;
-using System.Collections.Specialized;
+using System.Text;
 
 namespace Apewer.Web
 {
 
-    /// <summary></summary>
+    /// <summary>请求 API 框架的客户端。</summary>
     public class ApiClient
     {
 
-        private const int DefaultTimeout = 30000;
+        private const int DefaultTimeout = 60000;
 
-        /// <summary></summary>
-        public string ApiUrl { get; set; }
+        /// <summary>服务器 URL 根路径。</summary>
+        public virtual string UrlRoot { get; set; }
 
-        /// <summary></summary>
-        public string Random { get; set; }
+        /// <summary>使用随机值，并验证响应。</summary>
+        public virtual bool UseRandom { get; set; }
 
-        /// <summary></summary>
-        public string Ticket { get; set; }
+        /// <summary>账号令牌。</summary>
+        public virtual string Ticket { get; set; }
 
-        /// <summary></summary>
-        public string Session { get; set; }
+        /// <summary>会话标识。</summary>
+        public virtual string Session { get; set; }
 
-        /// <summary></summary>
-        public string Page { get; set; }
+        /// <summary>用户代理。</summary>
+        public virtual string UserAgent { get; set; }
 
-        /// <summary></summary>
-        public string UserAgent { get; set; }
+        /// <summary>请求超时，默认值为 60 秒。</summary>
+        public virtual int Timeout { get; set; } = DefaultTimeout;
 
-        /// <summary></summary>
-        public int Timeout { get; set; } = DefaultTimeout;
-
-        /// <summary></summary>
-        public static Result<Json> Return(byte[] bytes, Action<Json> succeed = null, Action<string> failed = null)
+        void Send(HttpClient client, string random, Action<Json> succeed = null, Action<string> failed = null)
         {
-            var text = TextUtility.FromBytes(bytes);
-            var json = Json.From(text);
-            return Return(json, succeed, failed);
+            client.UserAgent = UserAgent;
+            var ex = client.Send();
+            if (ex != null)
+            {
+                failed?.Invoke(ex.Message());
+                return;
+            }
+
+            if (succeed == null && failed == null) return;
+
+            var body = client.ResponseData;
+            if (body == null || body.LongLength < 1L)
+            {
+                failed?.Invoke("服务器返回了空数据。");
+                return;
+            }
+
+            var json = Json.From(body.Text());
+            if (!json)
+            {
+                failed?.Invoke("服务器返回了非 Json 格式的数据。");
+                return;
+            }
+
+            var status = json["status"];
+            if (status != "ok")
+            {
+                var message = json["message"];
+                failed?.Invoke(message);
+                return;
+            }
+
+            var data = json.GetProperty("data");
+            succeed?.Invoke(data);
         }
 
-        /// <summary>解析响应并返回。</summary>
-        public static Result<Json> Return(Json json, Action<Json> succeed = null, Action<string> failed = null)
+        void Send(HttpClient client, string random, Action<byte[]> succeed = null, Action<string> failed = null)
         {
-            if (json != null && json.Available)
+            client.UserAgent = UserAgent;
+            var ex = client.Send();
+            if (ex != null)
             {
-                var status = json["status"];
-                if (status == "ok")
+                failed?.Invoke(ex.Message());
+                return;
+            }
+
+            if (succeed == null) return;
+
+            var body = client.ResponseData;
+            succeed?.Invoke(body);
+        }
+
+        string Random() => UseRandom ? TextUtility.Random(8) : null;
+
+        #region get
+
+        /// <summary>发起 GET 请求，获取响应中的 data 属性。</summary>
+        public void Get(string urlPath, Action<Json> succeed = null, Action<string> failed = null)
+        {
+            var random = Random();
+            var client = Get(urlPath);
+            Send(client, random, succeed, failed);
+        }
+
+        /// <summary>发起 GET 请求，获取响应的主体。</summary>
+        public void Get(string urlPath, Action<byte[]> succeed = null, Action<string> failed = null)
+        {
+            var random = Random();
+            var client = Get(urlPath);
+            Send(client, random, succeed, failed);
+        }
+
+        HttpClient Get(string urlPath)
+        {
+            var random = Random();
+            var client = new HttpClient();
+            client.Url = MergeUrl(urlPath, random);
+            client.Method = HttpMethod.GET;
+            client.Timeout = Timeout;
+            return client;
+        }
+
+        /// <summary>发起 POST 请求，上传指定数据，获取响应中的 data 属性。</summary>
+        public void Upload(string urlPath, byte[] bytes, Action<Json> succeed = null, Action<string> failed = null)
+        {
+            var random = Random();
+            var client = Upload(urlPath, random, bytes);
+            Send(client, random, succeed, failed);
+        }
+
+        /// <summary>发起 POST 请求，上传指定数据，获取响应的主体。</summary>
+        public void Upload(string urlPath, byte[] bytes, Action<byte[]> succeed = null, Action<string> failed = null)
+        {
+            var random = Random();
+            var client = Upload(urlPath, random, bytes);
+            Send(client, random, succeed, failed);
+        }
+
+        HttpClient Upload(string urlPath, string random, byte[] bytes)
+        {
+            var client = new HttpClient();
+            client.Url = MergeUrl(urlPath, random);
+            client.Method = HttpMethod.POST;
+            client.Timeout = Timeout;
+            client.RequestContentType = "appliction/octet-stream";
+            client.RequestData = bytes;
+            return client;
+        }
+
+        string MergeUrl(string urlPath, string random)
+        {
+            var sb = new StringBuilder();
+            sb.Append(TextUtility.AssureEnds(UrlRoot, "/", true));
+
+            var query = null as string;
+            if (!string.IsNullOrEmpty(urlPath))
+            {
+                var offset = urlPath.IndexOf("#");
+                if (offset > -1) urlPath = urlPath.Substring(0, offset);
+
+                offset = urlPath.IndexOf("?");
+                if (offset < 0)
                 {
-                    var data = json.GetProperty("data") ?? Json.NewObject();
-                    succeed?.Invoke(data);
-                    return new Result<Json>(data);
+                    sb.Append(urlPath);
                 }
                 else
                 {
-                    var message = json["message"];
-                    return Return(message, failed);
+                    sb.Append(urlPath.Substring(0, offset));
+                    query = urlPath.Substring(offset + 1);
                 }
             }
-            return Return("响应为空。", failed);
-        }
 
-        /// <summary>返回错误。</summary>
-        public static Result<Json> Return(string error, Action<string> failed = null)
-        {
-            var error2 = error.IsEmpty() ? "未知错误。" : error;
-            failed?.Invoke(error2);
-            return new Result<Json>(error2);
-        }
-
-        /// <summary>发起请求。</summary>
-        public Result<Json> Send(string url, byte[] body = null, Action<Json> succeed = null, Action<string> failed = null, int timeout = DefaultTimeout)
-        {
-            if (url.IsEmpty()) return Return("参数 URL 无效。", failed);
-
-            var client = new HttpClient();
-            client.Request.Url = url;
-            if (UserAgent.NotEmpty()) client.Request.UserAgent = UserAgent;
-            if (body == null || body.Length < 1)
+            var session = Session;
+            var ticket = Ticket;
+            var ps = ApiUtility.Parameters(query, false);
+            if (!string.IsNullOrEmpty(random) && !ps.HasKey("random", true)) ps.Add("random", random);
+            if (!string.IsNullOrEmpty(session) && !ps.HasKey("session", true)) ps.Add("session", session);
+            if (!string.IsNullOrEmpty(ticket) && !ps.HasKey("ticket", true)) ps.Add("ticket", ticket);
+            if (ps.Count > 0)
             {
-                client.Request.Method = HttpMethod.GET;
-            }
-            else
-            {
-                client.Request.Method = HttpMethod.POST;
-                client.Request.Data = body;
-            }
-
-            var ex = client.Send();
-            return ex == null ? Return(client.Response.Data, succeed, failed) : Return(ex.Message);
-        }
-
-        private string MergeUrl(string application = null, string function = null, IEnumerable<KeyValuePair<string, string>> args = null)
-        {
-            var ts = new TextSet(true);
-            ts["application"] = application;
-            ts["function"] = function;
-            if (Random.NotEmpty()) ts["random"] = Random;
-            if (Page.NotEmpty()) ts["page"] = Random;
-            if (Session.NotEmpty()) ts["session"] = Random;
-            if (Ticket.NotEmpty()) ts["ticket"] = Random;
-
-            if (args != null)
-            {
-                foreach (var i in args)
+                var first = true;
+                foreach (var p in ps)
                 {
-                    if (i.Key.IsEmpty()) continue;
-                    if (i.Key == "application") continue;
-                    if (i.Key == "function") continue;
-
-                    if (i.Value.IsEmpty()) continue;
-
-                    ts[i.Key] = i.Value;
+                    if (first)
+                    {
+                        sb.Append("?");
+                        first = false;
+                    }
+                    else sb.Append("&");
+                    sb.Append(p.Key);
+                    sb.Append("=");
+                    sb.Append(p.Value);
                 }
             }
-
-            var url = TextUtility.AssureEnds(ApiUrl, "/");
-            var query = HttpClient.MergeForm(ts);
-            if (query.NotEmpty()) url = url.Append("?", query);
-
+            var url = sb.ToString();
             return url;
         }
 
-        private Json MergePost(string application = null, string function = null, Json data = null)
+        #endregion
+
+        #region post
+
+        /// <summary>发起 POST 请求，获取响应中的 data 属性。</summary>
+        public void Post(string urlPath, Json data, Action<Json> succeed = null, Action<string> failed = null)
+        {
+            var random = Random();
+            var client = Post(urlPath, random, null, null, data);
+            Send(client, random, succeed, failed);
+        }
+
+        /// <summary>发起 POST 请求，获取响应中的 data 属性。</summary>
+        public void Post(string application, string function, Json data, Action<Json> succeed = null, Action<string> failed = null)
+        {
+            var random = Random();
+            var client = Post(null, random, application, function, data);
+            Send(client, random, succeed, failed);
+        }
+
+        /// <summary>发起 POST 请求，获取响应的主体。</summary>
+        public void Post(string urlPath, Json data, Action<byte[]> succeed = null, Action<string> failed = null)
+        {
+            var random = Random();
+            var client = Post(urlPath, random, null, null, data);
+            Send(client, random, succeed, failed);
+        }
+
+        /// <summary>发起 POST 请求，获取响应的主体。</summary>
+        public void Post(string application, string function, Json data, Action<byte[]> succeed = null, Action<string> failed = null)
+        {
+            var random = Random();
+            var client = Post(null, random, application, function, data);
+            Send(client, random, succeed, failed);
+        }
+
+        HttpClient Post(string urlPath, string random, string application, string function, Json data)
         {
             var json = Json.NewObject();
-            json.SetProperty("application", application);
-            json.SetProperty("function", function);
-            json.SetProperty("random", Random);
-            json.SetProperty("page", Page);
-            json.SetProperty("session", Session);
-            json.SetProperty("ticket", Ticket);
-            json.SetProperty("data", data);
-            return json;
+            if (!string.IsNullOrEmpty(application)) json.SetProperty("application", application);
+            if (!string.IsNullOrEmpty(function)) json.SetProperty("function", function);
+            if (!string.IsNullOrEmpty(random)) json.SetProperty("random", random);
+
+            var session = Session;
+            if (!string.IsNullOrEmpty(session)) json.SetProperty("session", session);
+
+            var ticket = Ticket;
+            if (!string.IsNullOrEmpty(random)) json.SetProperty("ticket", ticket);
+
+            if (data != null) json.SetProperty("data", data);
+
+            var url = TextUtility.AssureEnds(UrlRoot, "/", true);
+            if (!string.IsNullOrEmpty(urlPath)) url += urlPath.StartsWith("/") ? urlPath.Substring(1) : urlPath;
+
+            var client = new HttpClient();
+            client.Url = url;
+            client.Method = HttpMethod.POST;
+            client.Timeout = Timeout;
+            client.RequestContentType = "application/json";
+            client.RequestData = json.ToString().Bytes();
+            return client;
         }
 
-        // GET
-
-        /// <summary></summary>
-        public Result<Json> Get(string application = null, string function = null, IEnumerable<KeyValuePair<string, string>> args = null, Action<Json> succeed = null, Action<string> failed = null)
-        {
-            var url = MergeUrl(application, function, args);
-            return Send(url, null, succeed, failed, Timeout);
-        }
-
-        /// <summary></summary>
-        public Result<Json> Get(string application = null, string function = null, TextSet args = null, Action<Json> succeed = null, Action<string> failed = null)
-        {
-            var url = MergeUrl(application, function, args == null ? null : args.Origin);
-            return Send(url, null, succeed, failed, Timeout);
-        }
-
-        // POST
-
-        /// <summary></summary>
-        public Result<Json> Post(string application = null, string function = null, IEnumerable<KeyValuePair<string, string>> args = null, byte[] body = null, Action<Json> succeed = null, Action<string> failed = null)
-        {
-            var url = MergeUrl(application, function, args);
-            return Send(url, body, succeed, failed, Timeout);
-        }
-
-        /// <summary></summary>
-        public Result<Json> Post(string application = null, string function = null, TextSet args = null, byte[] body = null, Action<Json> succeed = null, Action<string> failed = null)
-        {
-            var url = MergeUrl(application, function, args == null ? null : args.Origin);
-            return Send(url, body, succeed, failed, Timeout);
-        }
-
-        /// <summary></summary>
-        public Result<Json> Post(string application = null, string function = null, Json data = null, Action<Json> succeed = null, Action<string> failed = null)
-        {
-            var json = MergePost(application, function, data);
-            var bytes = json.ToString().Bytes();
-            return Send(ApiUrl, bytes, succeed, failed, Timeout);
-        }
+        #endregion
 
     }
 

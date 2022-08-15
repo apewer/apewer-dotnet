@@ -54,14 +54,15 @@ namespace Apewer.Web
             _provider.SetHeader("Content-Disposition", $"attachment; filename={encoded}");
         }
 
-        private void OutputCommon()
+        private List<string> WriteHeader()
         {
-            if (_provider == null) return;
+            if (_provider == null) return null;
 
             var status = Status > 0 ? Status : 200;
             if (status != 200) _provider.SetStatus(status);
 
             var headers = Headers;
+            var added = new List<string>(32);
             if (headers != null)
             {
                 foreach (var header in headers)
@@ -69,31 +70,43 @@ namespace Apewer.Web
                     if (header.Key.IsEmpty()) continue;
                     if (header.Value.IsEmpty()) continue;
                     _provider.SetHeader(header.Key, header.Value);
+                    added.Add(header.Key.Lower());
                 }
             }
 
             SetAttachment();
             _provider.SetCache(Expires);
-            _provider.SetContentType(ContentType);
+            if (!added.Contains("content-type")) _provider.SetContentType(ContentType);
+            return added;
         }
 
         /// <summary>以指定参数输出。</summary>
         protected void Output(byte[] bytes)
         {
             if (_provider == null) return;
-            OutputCommon();
+            if (_provider.PreWrite().NotEmpty()) return;
+            var added = WriteHeader();
+
             var length = bytes == null ? 0 : bytes.Length;
-            _provider.SetContentLength(length);
+            if (!added.Contains("content-length")) _provider.SetContentLength(length);
             if (length > 0) _provider.ResponseBody().Write(bytes);
+            _provider.Sent();
         }
 
         /// <summary>以指定参数输出。</summary>
         protected void Output(Stream stream, bool dispose)
         {
             if (_provider == null) return;
-            OutputCommon();
-            _provider.SetContentLength(stream.Length - stream.Position);
+            if (_provider.PreWrite().NotEmpty()) return;
+            var added = WriteHeader();
+
+            if (!added.Contains("content-length"))
+            {
+                var length = stream.Length - stream.Position;
+                _provider.SetContentLength(length);
+            }
             _provider.ResponseBody().Write(stream);
+            _provider.Sent();
         }
 
         #endregion
@@ -102,7 +115,7 @@ namespace Apewer.Web
         /// <remarks>默认值：200。</remarks>
         public virtual int Status { get; set; }
 
-        /// <summary>内容类型。</summary>
+        /// <summary>内容类型。当 Headers 中包含 Content-Type 时此属性将被忽略。</summary>
         public virtual string ContentType { get; set; }
 
         /// <summary>响应缓存的过期时间，以秒为单位。</summary>
@@ -126,6 +139,7 @@ namespace Apewer.Web
             ContentType = "application/octet-stream";
             Expires = 0;
             Attachment = null;
+            Headers = new StringPairs();
         }
 
         /// <summary></summary>

@@ -9,6 +9,8 @@ namespace Apewer
     public sealed class ArrayBuilder<T>
     {
 
+        private Type _type = typeof(T);
+
         private T[] _array;
         private int _capacity;
         private int _count;
@@ -50,6 +52,9 @@ namespace Apewer
                 _array[index] = value;
             }
         }
+
+        /// <summary>源数组。</summary>
+        public T[] Origin { get => _array; }
 
         /// <summary>缓冲区的容量。</summary>
         public int Capacity { get => _capacity; }
@@ -108,7 +113,7 @@ namespace Apewer
                 _array = temp;
             }
 
-            Array.Copy(items, _array, length);
+            Array.Copy(items, 0, _array, _count, length);
             _count += length;
         }
 
@@ -161,7 +166,7 @@ namespace Apewer
             }
 
             Array.Copy(buffer, offset, _array, _count, count);
-            _count = _capacity;
+            _count += count;
         }
 
         /// <summary>清空所有元素。</summary>
@@ -192,15 +197,100 @@ namespace Apewer
             _capacity = _count;
         }
 
-        /// <summary></summary>
-        /// <param name="clear"></param>
-        /// <returns></returns>
+        #region 模仿 JavaScript 数组方法。
+
+        /// <summary>添加元素。</summary>
+        public void Push(T item) => Add(item);
+
+        /// <summary>取出最后一个元素。</summary>
+        public T Pop(Func<T> @default = null)
+        {
+            if (_count > 0)
+            {
+                var offset = _count - 1;
+                var value = _array[offset];
+                _array[offset] = default(T);
+                _count -= 1;
+                return value;
+            }
+            return @default == null ? default(T) : @default.Invoke();
+        }
+
+        /// <summary>取出第一个元素，当数组为空时使用指定方法返回默认值。</summary>
+        public T Shift(Func<T> @default = null)
+        {
+            if (_count > 0)
+            {
+                var value = _array[0];
+                var temp = new T[_count];
+                if (_count > 1) Array.Copy(_array, 1, temp, 0, _count - 1);
+                _array = temp;
+                _count -= 1;
+                return value;
+            }
+            return @default == null ? default(T) : @default.Invoke();
+        }
+
+        /// <summary>添加元素到数组最前端。</summary>
+        public void Unshift(T item)
+        {
+            var remains = _capacity - _count;
+            var length = remains > 0 ? _capacity : (_capacity + _step);
+
+            var temp = new T[length];
+            temp[0] = item;
+            if (_count > 0)
+            {
+                Array.Copy(_array, 0, temp, 1, _count);
+                _count++;
+            }
+            _capacity = length;
+            _array = temp;
+        }
+
+        #endregion
+
+        #region 导出、转换。
+
+        /// <summary>导出字符串。</summary>
+        public override string ToString() => ToString(null);
+
+        /// <summary>导出字符串。</summary>
+        /// <param name="separator">分隔符。</param>
+        public string ToString(string separator)
+        {
+            var sb = new StringBuilder();
+            var hasSeparator = !string.IsNullOrEmpty(separator);
+            if (_type.IsValueType)
+            {
+                for (var i = 0; i < _count; i++)
+                {
+                    if (i > 0 && hasSeparator) sb.Append(separator);
+                    sb.Append(_array[i].ToString());
+                }
+            }
+            else
+            {
+                var isString = _type == typeof(string);
+                for (var i = 0; i < _count; i++)
+                {
+                    if (_array[i] == null) continue;
+                    if (i > 0 && hasSeparator) sb.Append(separator);
+                    sb.Append(isString ? _array[i] as string : _array[i].ToString());
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>导出到新数组。</summary>
+        /// <param name="clear">导出后清空元素。</param>
         public T[] Export(bool clear = false)
         {
             if (_count == 0) return new T[0];
             if (_count == _capacity) return _array;
             var array = new T[_count];
             Array.Copy(_array, array, _count);
+            if (clear) _array = new T[0];
             return array;
         }
 
@@ -209,6 +299,58 @@ namespace Apewer
 
         /// <summary>使用 Export 方法实现从 ArrayBuilder&lt;T&gt; 到 T[] 的隐式转换。</summary>
         public static implicit operator T[](ArrayBuilder<T> instance) => instance == null ? null : instance.Export();
+
+        internal static string Text(ArrayBuilder<char> ab)
+        {
+            if (ab == null) return "";
+            if (ab._count < 1) return "";
+            return new string(ab._array, 0, ab._count);
+        }
+
+        internal static string Text(ArrayBuilder<char> ab, int start, int count)
+        {
+            if (start < 0) throw new ArgumentOutOfRangeException("startIndex", "起始位置不可小于 0。");
+            if (count < 0) throw new ArgumentOutOfRangeException("maxCount", "最大数量不可小于 0。");
+
+            if (ab == null || count < 1) return "";
+            if (start < 0) start = 0;
+            var total = ab._count;
+            if (start + count > total) count = total - start;
+            if (count < 1) return "";
+            return new string(ab._array, start, count);
+        }
+
+        internal static string Join(ArrayBuilder<string> ab, string separator)
+        {
+            if (ab == null) return "";
+            return Join(ab, separator, 0, ab._count);
+        }
+
+        internal static string Join(ArrayBuilder<string> ab, string separator, int start, int count)
+        {
+            if (start < 0) throw new ArgumentOutOfRangeException("startIndex", "起始位置不可小于 0。");
+            if (count < 0) throw new ArgumentOutOfRangeException("maxCount", "最大数量不可小于 0。");
+
+            if (ab == null || count < 1) return ""; // 数组为空。
+            if (start < 0) start = 0; // 修正起始位置最小值。
+            var total = ab._count; // 数组中的元素总数。
+            if (start + count > total) count = total - start; // 最大数量。
+            if (count < 1) return ""; // 不取任何元素。
+
+            var end = start + count; // 结束位置。
+            var se = string.IsNullOrEmpty(separator); // 分隔符为空。
+            var sb = new StringBuilder();
+            for (var i = start; i < end; i++)
+            {
+                var item = ab._array[i];
+                if (i > start && !se) sb.Append(separator);
+                if (item == null || item == "") continue;
+                sb.Append(item);
+            }
+            return sb.ToString();
+        }
+
+        #endregion
 
     }
 

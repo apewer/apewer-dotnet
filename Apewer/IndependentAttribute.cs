@@ -22,6 +22,9 @@ namespace Apewer
             set { if (!string.IsNullOrEmpty(value)) _remark = value; }
         }
 
+        /// <summary>从 <see cref="IndependentAttribute"/> 到 Boolean 的隐式转换，判断 <see cref="IndependentAttribute"/> 有效。</summary>
+        public static implicit operator bool(IndependentAttribute instance) => instance != null;
+
     }
 
 }

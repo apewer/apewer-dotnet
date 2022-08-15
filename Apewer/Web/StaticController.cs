@@ -18,6 +18,9 @@ namespace Apewer.Web
         /// <remarks>默认值：不允许。</remarks>
         protected bool AllowEnumerate { get; set; } = false;
 
+        /// <summary>获取已解析的站点根目录。</summary>
+        protected string Root { get => _root?.Value; }
+
         List<string> PathSegments;
 
         Class<string> _root = null;
@@ -41,7 +44,7 @@ namespace Apewer.Web
             absolute = TextUtility.Join("/", PathSegments);
 
             var path = MapPath(absolute);
-            if (PathSegments.Count < 1) Directory(Root());
+            if (PathSegments.Count < 1) Directory(GetRoot());
             else if (IsBlocked(PathSegments[0])) Respond404(path);
             else if (StorageUtility.FileExists(path)) File(path);
             else if (StorageUtility.DirectoryExists(path)) Directory(path);
@@ -65,7 +68,7 @@ namespace Apewer.Web
         }
 
         /// <summary>获取此静态站点的目录。</summary>
-        protected virtual string Root()
+        protected virtual string GetRoot()
         {
             if (_root) return _root.Value;
             var app = RuntimeUtility.ApplicationPath;
@@ -226,7 +229,7 @@ namespace Apewer.Web
         // 解析 URL 的路径，获取本地路径。
         string MapPath(string urlPath)
         {
-            var path = Root();
+            var path = GetRoot();
             if (!string.IsNullOrEmpty(urlPath))
             {
                 foreach (var split in urlPath.Split('/'))

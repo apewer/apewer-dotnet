@@ -10,6 +10,8 @@ namespace Apewer.Internals.Interop
     class User32
     {
 
+        public const int SC_CLOSE = 0xF060;
+
         /// <summary>窗体动画。</summary>
         /// <param name="hwnd">窗体句柄。</param>
         /// <param name="dwtime">动画时间（毫秒）。</param>
@@ -97,6 +99,9 @@ namespace Apewer.Internals.Interop
         /// <returns></returns>
         [DllImport("User32.dll", CharSet = CharSet.Auto, ExactSpelling = true)]
         public static extern short GetKeyState(int KeyCode);
+
+        [DllImport("user32.dll", EntryPoint = "GetSystemMenu")]
+        public static extern IntPtr GetSystemMenu(IntPtr hWnd, IntPtr bRevert);
 
         /// <summary></summary>
         /// <param name="hwnd"></param>
@@ -210,6 +215,9 @@ namespace Apewer.Internals.Interop
         [DllImport("user32.dll", ExactSpelling = true)]
         public static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
 
+        [DllImport("user32.dll", EntryPoint = "RemoveMenu")]
+        public static extern int RemoveMenu(IntPtr hMenu, int nPos, int flags);
+
         /// <summary>发送消息，并等待返回。</summary>
         /// <param name="hwnd"></param>
         /// <param name="msg"></param>
@@ -255,6 +263,9 @@ namespace Apewer.Internals.Interop
         /// <returns></returns>
         [DllImport("user32.dll")]
         public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        public static extern bool SetProcessDPIAware();
 
         /// <summary></summary>
         /// <remarks>https://docs.microsoft.com/zh-cn/windows/win32/api/winuser/nf-winuser-setwindowshookexa</remarks>

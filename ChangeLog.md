@@ -1,6 +1,146 @@
 ﻿
 ### 最新提交
 
+### 6.6.28
+- BytesUtility：优化 ToX2 性能；
+- Logger：修正默认删除所有日志文件的问题；
+- Logger：增加预置回收程序；
+- Json：修正 Rename 不使用 newValue 的问题；
+- Source：Table 特性增加了 Model 属性，用于记录类型；
+- Source：修正 T[].DateTable() 取不到类型的问题。
+
+### 6.6.27
+- Source：修正 IndexAttribute 的缓存异常问题。
+
+### 6.6.26
+- Source：Insert 和 Update 增加 adjust 参数，可忽略补充字段和填充属性。
+
+### 6.6.25
+- Source：修正解析 Column 特性时对 NoUpdate 的判断。
+
+### 6.6.24
+- Json：修正 Rename 方法中，内层 Object 不更新的问题。
+
+### 6.6.23
+- TextUtility：修正 params object[] 出现的嵌套问题。
+
+### 6.6.22
+- Extensions：增加 string.Camel 扩展方法；
+- Logger：支持自动删除旧日志文件；
+- Json：添加 ForceAll 静态属性，指定为 TRUE 时将所有类型视为拥有 Serializable 特性；
+- Source：修正 MySql 不补充主键的问题；
+- Source：增加 NoUpdate 特性，用于在更新时忽略指定列。
+
+### 6.6.21
+- Source：修正 Records[].DateTable() 存放无效 DateTime 时的问题。
+
+### 6.6.20
+- Source：Initialize 支持指定表名；
+- Source：T[].DataTable() 支持获取 T 的表名；
+- Source：T[].DataTable() 支持 Nullable 泛型。
+
+### 6.6.19
+- Source：修改默认参数 autoTransaction 值为 False；
+- Web：在 ApiProgram 中开放 Invoker。
+
+### 6.6.18
+- Source：修正事务被提前提交的问题。
+
+### 6.6.17
+- Cron：支持去除 Beginning 和 Ended 事件日志；
+- Web：ApiInvoker 支持全局异常捕获；
+- Web：ApiModel 构造函数中加入 Headers 的初始化；
+- Web：MiniServer 支持识别客户端的 Accept-Encoding 中指定的压缩选项；
+- Web：对 AspNetCoreServer 启用全局压缩选项。
+
+### 6.6.16
+- Source：数据库客户端支持使用现有的连接。
+
+### 6.6.15
+- Network：修正主机地址存在多个 A 记录时的程序异常问题；
+- Network：修正 NTP 不支持 IP 地址问题；
+- Source：Source：Execute、Insert 和 Update 不再默认自动启用事务；
+- Source：增加 DateTable.Fill 方法。
+
+### 6.6.14
+- Mini：修正读取请求时，RemainsBytes 溢出的问题；
+- StorageUtility：增加 DeleteZoneIdentifier 方法，用于解锁浏览器下载的文件。
+
+### 6.6.13
+- Web：修正 Query 中参数转为小写的问题。
+
+### 6.6.12
+- Logger：输出到文件，支持内存缓存以批量写入文件。
+
+### 6.6.11
+- 项目：去除了 .NET Standard 2.1 目标，减小 NuGet 包体积；
+- ArrayBuilder：仿 JS，增加 Push、Pop、Shift 和 Unshift 方法；
+- Cron：去除 Cycle 中的月和年，因天数不固定；
+- Source：修正 Query.DateTime 的问题；
+- Network：修正 Mine 始终返回默认值的问题；
+- Web：API 入口支持基类的方法。
+
+### 6.6.10
+- Network：修正 HttpClient 中不写入 Request.Body 的问题。
+
+### 6.6.9
+- Network：修正 HttpClient 中丢失了 Content-Length 的问题。
+
+### 6.6.8
+- Json：From(object) 新增识别 string；
+- LockedException：新增类；
+- Logger：优化代码，减少调用；
+- Network：重写 HttpClient，简化代码，删除 HttpRequest 和 HttpResponse 类；
+- NumberUtility：增加 Random 方法重载，支持填充数组；
+- RuntimeUtility：增加 StackTrace 方法；
+- RuntimeUtility：增加 Exit 方法，用于结束进程；
+- Source：数据库客户端新增 ConnectionString 属性；
+- Source：关闭连接时，从连接池清除此连接；
+- Source：Query<T> 支持不带 Table 特性的类型；
+- Source：Query 和 Execute 支持隐式转为 Boolean；
+- Source：Sqlite 增加 Attach 和 Detach 方法；
+- Web：增加 MiniServer，此功能处于试验阶段；
+- Web：桥接控制器，Route 支持空参数，此时取方法名称；
+- Web：Bridge 支持自定义 Response 格式化程序；
+- Web：增加 CORS 私人网络访问的响应头；
+- Web：HttpListener 参数改为 prefix；
+- Web：Kestrel 支持 IIS；
+- Windows：增加 Tray 类。
+
+### 6.6.7
+- Source：生成记录参数时，自动对 NULL 值使用 DBNull。
+
+### 6.6.6
+- ArrayBuilder：新增连接 char 和 string 的扩展方法；
+- Cron：支持按周期执行；
+- Cron：支持从 Caption 特性获取标题，以取代类名；
+- Source：Client 不再支持被继承；
+- TextUtility：优化 Guid 和 Key 方法的性能；
+- Web：MIME：新增 mkv 格式；
+- Web：Cookies 改用 CookieCollection；
+- Web：修正 ApiInvoker 的错误捕获；
+- WindowsUtility：增加读写内存的方法；
+- Extensions：新增 IEnumerable<string>.Join 方法。
+
+### 6.6.5
+- Extensions：新增对数组排序的扩展方法；
+- Json：修正 From 的类型问题，支持反射类型和异常类型；
+- Source：Insert 和 Update 不再对表名添加符号，以支持跨库的表名。
+
+### 6.6.4
+- 撤销 6.6.3 的改动；
+- AspNetBridge：修正 HttpContent 未指定 Content-Length 时的 IIS 服务器错误。
+
+### 6.6.3
+- AspNetBridge：HttpContent 的 Stream 自动读取为字节数组。
+
+### 6.6.2
+- Json：修正子属性是数组时 From 方法填充 IList 失败的问题。
+
+### 6.6.1
+- Source：去除 DbClient 中不必要的异常；
+- Source：修正 Key 和 Flag 被强制排除的问题。
+
 ### 6.6.0
 - AspNetBridge：新命名空间，支持桥接 ASP.NET 的 API。
 

@@ -8,7 +8,7 @@ namespace Apewer.Web
 {
 
     /// <summary>API 调用器。</summary>
-    public class ApiInvoker
+    public sealed class ApiInvoker
     {
 
         #region
@@ -24,16 +24,19 @@ namespace Apewer.Web
         bool _initialized = false;
 
         /// <summary>获取或设置要使用的 API 入口。</summary>
-        public virtual ApiEntries Entries { get; set; }
+        public ApiEntries Entries { get; set; }
 
         /// <summary>获取或设置 Logger。</summary>
-        public virtual Logger Logger { get; set; }
+        public Logger Logger { get; set; }
 
         /// <summary>获取或设置选项。</summary>
-        public virtual ApiOptions Options { get; set; }
+        public ApiOptions Options { get; set; }
+
+        /// <summary>异常捕获程序。</summary>
+        public Action<ApiCatch> Catcher { get; set; }
 
         /// <summary>执行初始化程序，每个 ApiInvoker 实例仅执行一次初始化。</summary>
-        public virtual void Initialize(Action action)
+        public void Initialize(Action action)
         {
             if (action == null) return;
             lock (_locker)
@@ -45,7 +48,7 @@ namespace Apewer.Web
         }
 
         /// <summary>发起调用。</summary>
-        public virtual string Invoke(ApiProvider provider)
+        public string Invoke(ApiProvider provider)
         {
             var entries = Entries;
             if (entries == null) entries = ApiEntries.AppDomain();
@@ -63,6 +66,7 @@ namespace Apewer.Web
             processor.Invoker = this;
             processor.Entries = entries;
             processor.Provider = provider;
+            processor.Catcher = Catcher;
             return processor.Run();
         }
 

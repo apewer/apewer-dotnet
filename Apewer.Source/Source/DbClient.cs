@@ -25,7 +25,6 @@ namespace Apewer.Source
 
         Timeout _timeout = null;
         IDbConnection _conn = null;
-        string _str = null;
 
         /// <summary></summary>
         internal protected object Locker = new object();
@@ -40,16 +39,12 @@ namespace Apewer.Source
         public bool Online { get => _conn == null ? false : (_conn.State == ConnectionState.Open); }
 
         /// <summary>连接字符串。</summary>
-        public string ConnectionString { get => _str; }
+        public abstract string ConnectionString { get; }
 
         /// <summary>连接数据库，若未连接则尝试连接，获取连接成功的状态。</summary>
         public string Connect()
         {
-            if (_conn == null)
-            {
-                _conn = CreateConnection();
-                _conn.ConnectionString = NewConnectionString();
-            }
+            if (_conn == null) _conn = GetConnection();
 
             if (_conn.State == ConnectionState.Open) return null;
             try
@@ -57,12 +52,12 @@ namespace Apewer.Source
                 _conn.Open();
                 if (_conn.State == ConnectionState.Open) return null;
                 var message = $"连接后状态为 {_conn.State}，无法验证打开状态。";
-                Logger.Error(this, "Connect", message, _str);
+                Logger.Error(this, "Connect", message);
                 return "连接失败，" + message;
             }
             catch (Exception ex)
             {
-                Logger.Error(this, "Connect", ex.Message, _str);
+                Logger.Error(this, "Connect", ex.Message);
                 Close();
                 return ex.Message;
             }
@@ -83,7 +78,7 @@ namespace Apewer.Source
             }
             catch (Exception ex)
             {
-                Logger.Error(this, "Change", ex.Message, _str);
+                Logger.Error(this, "Change", ex.Message);
                 return ex.Message();
             }
         }
@@ -99,6 +94,7 @@ namespace Apewer.Source
                     else Rollback();
                     _transaction = null;
                 }
+                try { ClearPool(); } catch { }
                 try { _conn.Close(); } catch { }
             }
         }
@@ -107,8 +103,10 @@ namespace Apewer.Source
         public void Dispose()
         {
             Close();
-            RuntimeUtility.Dispose(_conn);
         }
+
+        /// <summary>清理连接池，释放当前连接。</summary>
+        protected virtual void ClearPool(bool all = false) { }
 
         #endregion
 
@@ -217,57 +215,61 @@ namespace Apewer.Source
             var connected = Connect();
             if (connected.NotEmpty()) return new Query(false, connected);
 
-            try
+            lock (Locker)
             {
-                using (var command = _conn.CreateCommand())
+                try
                 {
-                    command.Connection = _conn;
-                    if (_timeout != null) command.CommandTimeout = Timeout.Query;
-                    command.CommandText = sql;
-                    if (parameters != null)
+                    using (var command = _conn.CreateCommand())
                     {
-                        foreach (var parameter in parameters)
+                        command.Connection = _conn;
+                        if (_timeout != null) command.CommandTimeout = Timeout.Query;
+                        command.CommandText = sql;
+                        if (_transaction != null) command.Transaction = _transaction;
+                        if (parameters != null)
                         {
-                            if (parameter != null) command.Parameters.Add(parameter);
+                            foreach (var parameter in parameters)
+                            {
+                                if (parameter != null) command.Parameters.Add(parameter);
+                            }
                         }
-                    }
-                    var ex = null as Exception;
-                    var da = null as IDataAdapter;
-                    try { da = CreateDataAdapter(command); }
-                    catch (Exception adapterEx) { ex = adapterEx; }
-                    if (ex != null)
-                    {
-                        Logger.Error(this, "Query", ex.Message, sql);
-                        return new Query(ex);
-                    }
+                        var ex = null as Exception;
+                        var da = null as IDataAdapter;
+                        try { da = CreateDataAdapter(command); }
+                        catch (Exception adapterEx) { ex = adapterEx; }
+                        if (ex != null)
+                        {
+                            Logger.Error(this, "Query", ex.Message, sql);
+                            return new Query(ex);
+                        }
 
-                    using (var ds = new DataSet())
-                    {
-                        da.Fill(ds);
-                        if (ds.Tables.Count > 0)
+                        using (var ds = new DataSet())
                         {
-                            var tables = new DataTable[ds.Tables.Count];
-                            ds.Tables.CopyTo(tables, 0);
-                            Logger.Info(this, "Query", sql);
-                            return new Query(tables, true);
-                        }
-                        else
-                        {
-                            Logger.Error(this, "Query", "查询结果不包含任何数据表。", sql);
-                            return new Query(false, "查询结果不包含任何数据表。");
+                            da.Fill(ds);
+                            if (ds.Tables.Count > 0)
+                            {
+                                var tables = new DataTable[ds.Tables.Count];
+                                ds.Tables.CopyTo(tables, 0);
+                                Logger.Info(this, "Query", sql);
+                                return new Query(tables, true);
+                            }
+                            else
+                            {
+                                Logger.Error(this, "Query", "查询结果不包含任何数据表。", sql);
+                                return new Query(false, "查询结果不包含任何数据表。");
+                            }
                         }
                     }
                 }
-            }
-            catch (Exception exception)
-            {
-                Logger.Error(this, "Query", exception.Message, sql);
-                return new Query(exception);
+                catch (Exception exception)
+                {
+                    Logger.Error(this, "Query", exception.Message, sql);
+                    return new Query(exception);
+                }
             }
         }
 
         /// <summary>执行 SQL 语句，并加入参数。</summary>
-        public IExecute Execute(string sql, IEnumerable<IDataParameter> parameters = null, bool autoTransaction = true)
+        public IExecute Execute(string sql, IEnumerable<IDataParameter> parameters = null, bool autoTransaction = false)
         {
             if (TextUtility.IsEmpty(sql)) return new Execute(false, "语句无效。");
 
@@ -276,15 +278,14 @@ namespace Apewer.Source
                 var connected = Connect();
                 if (connected.NotEmpty()) return new Execute(false, connected);
 
-                var inTransaction = _transaction != null;
-                if (autoTransaction && !inTransaction) Begin();
+                var tempTran = _transaction == null && autoTransaction;
+                if (tempTran) Begin();
                 try
                 {
-
                     using (var command = _conn.CreateCommand())
                     {
                         command.Connection = _conn;
-                        if (autoTransaction) command.Transaction = (DbTransaction)_transaction;
+                        if (_transaction != null) command.Transaction = _transaction;
                         if (Timeout != null) command.CommandTimeout = Timeout.Execute;
                         command.CommandText = sql;
                         if (parameters != null)
@@ -295,7 +296,7 @@ namespace Apewer.Source
                             }
                         }
                         var rows = command.ExecuteNonQuery();
-                        if (autoTransaction && !inTransaction) Commit(); // todo 此处应该检查事务提交产生的错误。
+                        if (tempTran) Commit(); // todo 此处应该检查事务提交产生的错误。
                         Logger.Info(this, "Execute", sql);
                         return new Execute(true, rows);
                     }
@@ -303,7 +304,7 @@ namespace Apewer.Source
                 catch (Exception exception)
                 {
                     Logger.Error(this, "Execute", exception.Message, sql);
-                    if (autoTransaction && !inTransaction) Rollback();
+                    if (tempTran) Rollback();
                     return new Execute(exception);
                 }
             }
@@ -340,7 +341,7 @@ namespace Apewer.Source
 
             var p = CreateParameter();
             p.ParameterName = name;
-            p.Value = value;
+            p.Value = value ?? DBNull.Value;
             return p;
         }
 
@@ -352,7 +353,7 @@ namespace Apewer.Source
 
             var p = CreateParameter();
             p.ParameterName = name;
-            p.Value = value;
+            p.Value = value ?? DBNull.Value;
             p.DbType = type;
             return p;
         }
@@ -362,13 +363,15 @@ namespace Apewer.Source
         #region orm
 
         /// <summary>初始化指定类型，以创建表或增加字段。</summary>
+        /// <param name="table">指定新的表名。</param>
         /// <returns>错误信息。当成功时候返回空字符串。</returns>
-        public string Initialize<T>() where T : class, new() => Initialize(typeof(T));
+        public string Initialize<T>(string table = null) where T : class, new() => Initialize(typeof(T), table);
 
         /// <summary>初始化指定类型，以创建表或增加字段。</summary>
         /// <param name="model">要初始化的类型。</param>
+        /// <param name="table">指定新的表名。</param>
         /// <returns>错误信息。当成功时候返回空字符串。</returns>
-        public string Initialize(Type model)
+        public string Initialize(Type model, string table = null)
         {
             if (model == null) return "参数 model 无效。";
             if (!model.IsClass) return $"类型 <{model.FullName}> 不是类。";
@@ -382,17 +385,18 @@ namespace Apewer.Source
             var connect = Connect();
             if (connect.NotEmpty()) return connect;
 
-            return Initialize(structure);
+            return Initialize(structure, table);
         }
 
         /// <summary></summary>
-        protected abstract string Initialize(TableStructure structure);
+        protected abstract string Initialize(TableStructure structure, string table = null);
 
         /// <summary>插入记录。</summary>
         /// <param name="record">要插入的记录实体。</param>
         /// <param name="table">插入到指定表。当不指定时，由 record 类型决定。</param>
+        /// <param name="adjust">调整数据模型，补充缺少的属性。</param>
         /// <returns>错误信息。当成功时候返回空字符串。</returns>
-        public abstract string Insert(object record, string table = null);
+        public abstract string Insert(object record, string table = null, bool adjust = true);
 
         /// <summary>使用指定语句查询，获取查询结果。</summary>
         /// <param name="model">目标记录的类型。</param>
@@ -400,7 +404,6 @@ namespace Apewer.Source
         /// <param name="parameters">为 SQL 语句提供的参数。</param>
         public Result<object[]> Query(Type model, string sql, IEnumerable<IDataParameter> parameters = null)
         {
-            if (_conn == null) return new Result<object[]>("连接无效。");
             if (model == null) return new Result<object[]>("数据模型类型无效。");
             if (string.IsNullOrEmpty(sql)) return new Result<object[]>("SQL 语句无效。");
 
@@ -432,8 +435,9 @@ namespace Apewer.Source
         /// <summary>更新记录。</summary>
         /// <param name="record">要更新的记录实体。</param>
         /// <param name="table">更新指定的表。当不指定时，由 record 类型决定。</param>
+        /// <param name="adjust">调整数据模型，补充缺少的属性。</param>
         /// <returns>错误信息。当成功时候返回空字符串。</returns>
-        public abstract string Update(IRecord record, string table = null);
+        public abstract string Update(IRecord record, string table = null, bool adjust = true);
 
         /// <summary></summary>
         protected abstract string KeysSql(string tableName, string keyField, string flagField, long flagValue);
@@ -447,11 +451,11 @@ namespace Apewer.Source
             if (model == null) throw new ArgumentNullException(nameof(model));
 
             var ts = TableStructure.Parse(model);
-            if (ts.Name.IsEmpty()) return new Result<string[]>($"类型 <{model.FullName}> 中不包含表名称。");
+            if (ts.TableName.IsEmpty()) return new Result<string[]>($"类型 <{model.FullName}> 中不包含表名称。");
             if (ts.Key == null || ts.Key.Field.IsEmpty()) return new Result<string[]>($"类型 <{model.FullName}> 中不包含 Key 的字段。");
             if (ts.Flag == null || ts.Flag.Field.IsEmpty()) return new Result<string[]>($"类型 <{model.FullName}> 中不包含 Flag 的字段。");
 
-            var sql = KeysSql(ts.Name, ts.Key.Field, ts.Flag.Field, flag);
+            var sql = KeysSql(ts.TableName, ts.Key.Field, ts.Flag.Field, flag);
             return new Result<string[]>(TextColumn(sql));
         }
 
@@ -471,11 +475,11 @@ namespace Apewer.Source
             if (model == null) throw new ArgumentNullException(nameof(model));
 
             var ts = TableStructure.Parse(model);
-            if (ts.Name.IsEmpty()) return new Result<object>($"类型 <{model.FullName}> 中不包含表名称。");
+            if (ts.TableName.IsEmpty()) return new Result<object>($"类型 <{model.FullName}> 中不包含表名称。");
             if (ts.Key == null || ts.Key.Field.IsEmpty()) return new Result<object>($"类型 <{model.FullName}> 中不包含 Key 的字段。");
             if (ts.Flag == null || ts.Flag.Field.IsEmpty()) return new Result<object>($"类型 <{model.FullName}> 中不包含 Flag 的字段。");
 
-            var sql = RecordSql(ts.Name, ts.Key.Field, key, ts.Flag.Field, flag);
+            var sql = RecordSql(ts.TableName, ts.Key.Field, key, ts.Flag.Field, flag);
             var records = Query(model, sql, null);
             if (records) return new Result<object>(records.Value.First());
             else return new Result<object>(records.Message);
@@ -497,11 +501,11 @@ namespace Apewer.Source
             if (model == null) throw new ArgumentNullException(nameof(model));
 
             var ts = TableStructure.Parse(model);
-            if (ts.Name.IsEmpty()) return new Result<object[]>($"类型 <{model.FullName}> 中不包含表名称。");
+            if (ts.TableName.IsEmpty()) return new Result<object[]>($"类型 <{model.FullName}> 中不包含表名称。");
             if (ts.Key == null || ts.Key.Field.IsEmpty()) return new Result<object[]>($"类型 <{model.FullName}> 中不包含 Key 的字段。");
             if (ts.Flag == null || ts.Flag.Field.IsEmpty()) return new Result<object[]>($"类型 <{model.FullName}> 中不包含 Flag 的字段。");
 
-            var sql = RecordsSql(ts.Name, ts.Flag.Field, flag);
+            var sql = RecordsSql(ts.TableName, ts.Flag.Field, flag);
             return Query(model, sql, null);
         }
 
@@ -524,22 +528,19 @@ namespace Apewer.Source
             var ts = TableStructure.Parse(model);
             if (ts == null) throw new Exception($"无法从类型 {model.FullName} 获取表名。");
 
-            return ts.Name;
+            return ts.TableName;
         }
 
         #endregion
 
         #region derived
 
-        /// <summary>为 Ado 创建连接字符串。</summary>
-        protected abstract string NewConnectionString();
-
         /// <summary>为 Ado 创建 IDataAdapter 对象。</summary>
         protected abstract IDataAdapter CreateDataAdapter(IDbCommand command);
 
         /// <summary>为 Ado 创建 IDbConnection 对象。</summary>
-        protected abstract IDbConnection CreateConnection();
-        
+        protected abstract IDbConnection GetConnection();
+
         /// <summary>为 Ado 创建 IDataParameter 对象。</summary>
         protected abstract IDataParameter CreateParameter();
 

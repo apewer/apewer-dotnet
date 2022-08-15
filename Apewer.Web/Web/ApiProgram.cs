@@ -13,8 +13,10 @@ namespace Apewer.Web
     public partial class ApiProgram
     {
 
-        /// <summary>调用器。</summary>
         private static ApiInvoker _invoker = new ApiInvoker() { Logger = new Logger(), Options = new ApiOptions() };
+
+        /// <summary>调用器。</summary>
+        public static ApiInvoker Invoker { get => _invoker; }
 
         /// <summary>API 选项。</summary>
         public static ApiOptions Options { get => _invoker.Options; }
@@ -42,36 +44,33 @@ namespace Apewer.Web
         static HttpListener _listener = null;
 
         /// <summary>在后台启动 Listener，返回错误消息。</summary>
-        /// <param name="ip">监听的本地 IP 地址。</param>
-        /// <param name="port">监听的端口。</param>
-        public static string Listener(string ip, int port = 80)
+        public static string Listener(string prefix)
         {
-            if (_listener == null) return "无法重复启动默认 Listener 实例。";
-
-            var server = new HttpListener();
-            server.IP = ip;
-            server.Port = port;
-            server.Action = (context) => _invoker.Invoke(new HttpListenerProvider(context));
-            var exception = server.Start();
-            if (exception != null) return exception.Message;
+            if (_listener != null) return "无法重复启动默认 Listener 实例。";
+            _listener = new HttpListener();
+            _listener.Prefix = prefix;
+            _listener.Action = (context) => _invoker.Invoke(new HttpListenerProvider(context));
+            var exception = _listener.Start();
+            if (exception != null) return exception.Message();
 
             return null;
         }
 
-        /// <summary>在后台启动 Listener，返回错误消息。</summary>
-        /// <param name="ip">监听的本地 IP 地址。</param>
-        /// <param name="port">监听的端口。</param>
-        public static string Listener(int port = 80, string ip = "0.0.0.0")
+    }
+
+    // Mini
+    public partial class ApiProgram
+    {
+
+        static MiniServer _mini = null;
+
+        /// <summary>启动 Mini 服务器，返回错误消息。</summary>
+        public static string Mini(int port = 80, bool await = true)
         {
-            if (_listener == null) return "无法重复启动默认 Listener 实例。";
-
-            var server = new HttpListener();
-            server.IP = ip;
-            server.Port = port;
-            server.Action = (context) => _invoker.Invoke(new HttpListenerProvider(context));
-            var exception = server.Start();
-            if (exception != null) return exception.Message;
-
+            if (_mini != null) return "无法重复启动实例。";
+            _mini = new MiniServer();
+            _mini.Handler = context => _invoker.Invoke(new MiniProvider(context));
+            _mini.Run(port, await);
             return null;
         }
 
@@ -93,6 +92,8 @@ namespace Apewer.Web
                 if (_invoker == null) return;
                 _invoker.Invoke(new AspNetCoreProvider(context));
             }
+
+            public override bool UseCompression => Options == null ? false : Options.AllowCompression;
 
         }
 
@@ -126,7 +127,7 @@ namespace Apewer.Web
     public partial class ApiProgram : IHttpHandler, IHttpModule
     {
 
-        #region IHttpHandler
+    #region IHttpHandler
 
         static bool _initialized = false;
 
@@ -144,9 +145,9 @@ namespace Apewer.Web
             _invoker.Invoke(new WebsiteProvider(context));
         }
 
-        #endregion
+    #endregion
 
-        #region IHttpModule
+    #region IHttpModule
 
         /// <summary></summary>
         public void Dispose() { }
@@ -173,7 +174,7 @@ namespace Apewer.Web
         {
         }
 
-        #endregion
+    #endregion
 
     }
 

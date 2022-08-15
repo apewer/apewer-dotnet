@@ -39,7 +39,7 @@ namespace Apewer.Source
         object Value(int rowIndex);
 
         /// <summary>获取默认表中第 0 行指定列的内容。</summary>
-        /// <param name="columnName">列名称。</param>
+        /// <param name="columnName">列名称/字段名称，此名称不区分大小写。</param>
         object Value(string columnName);
 
         /// <summary>获取默认表中指定单元的内容。</summary>
@@ -49,7 +49,7 @@ namespace Apewer.Source
 
         /// <summary>获取默认表中指定单元的内容。</summary>
         /// <param name="rowIndex">行索引，从 0 开始。</param>
-        /// <param name="columnName">列名称。</param>
+        /// <param name="columnName">列名称/字段名称，此名称不区分大小写。</param>
         object Value(int rowIndex, string columnName);
 
         #endregion

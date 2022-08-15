@@ -27,25 +27,6 @@ namespace Apewer.Web
             response = context.Response;
         }
 
-        #region Implement
-
-        /// <summary>调用前的检查，返回错误信息。</summary>
-        public override string PreInvoke() { return null; }
-
-        /// <summary>读取请求前的检查，返回错误信息。</summary>
-        public override string PreRead() { return null; }
-
-        /// <summary>写入响应前的检查，返回错误信息。</summary>
-        public override string PreWrite() { return null; }
-
-        /// <summary>结束本次请求和响应。</summary>
-        public override void End() { }
-
-        /// <summary>释放非托管资源。</summary>
-        public override void Dispose() { }
-
-        #endregion
-
         #region Request
 
         /// <summary>获取 HTTP 方法。</summary>
@@ -123,8 +104,15 @@ namespace Apewer.Web
         /// <summary>设置响应的头。</summary>
         public override string SetHeader(string name, string value)
         {
-            try { response.Headers.Add(name, value); }
-            catch (Exception ex) { return ex.Message; }
+            try
+            {
+                response.Headers.Add(name, value);
+            }
+            catch (Exception ex)
+            {
+                Logger.Internals.Error(nameof(AspNetCoreProvider), nameof(SetHeader), ex.Message(), name, value);
+                return ex.Message;
+            }
             return null;
         }
 

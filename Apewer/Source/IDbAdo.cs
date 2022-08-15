@@ -15,6 +15,9 @@ namespace Apewer.Source
         /// <summary>获取连接。</summary>
         IDbConnection Connection { get; }
 
+        /// <summary>获取连接字符串。</summary>
+        string ConnectionString { get; }
+
         /// <summary>数据库当前在线，表示连接可用。</summary>
         bool Online { get; }
 
@@ -35,7 +38,7 @@ namespace Apewer.Source
         IQuery Query(string sql, IEnumerable<IDataParameter> parameters = null);
 
         /// <summary>执行。</summary>
-        IExecute Execute(string sql, IEnumerable<IDataParameter> parameters = null, bool autoTransaction = true);
+        IExecute Execute(string sql, IEnumerable<IDataParameter> parameters = null, bool autoTransaction = false);
 
         /// <summary>创建参数。</summary>
         /// <exception cref="ArgumentNullException"></exception>

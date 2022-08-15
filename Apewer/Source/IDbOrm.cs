@@ -14,18 +14,21 @@ namespace Apewer.Source
 
         /// <summary>初始化指定类型，以创建表或增加字段。</summary>
         /// <param name="model">要初始化的类型。</param>
+        /// <param name="table">指定新的表名。</param>
         /// <returns>错误信息。当成功时候返回空字符串。</returns>
-        public string Initialize(Type model);
+        public string Initialize(Type model, string table = null);
 
         /// <summary>初始化指定类型，以创建表或增加字段。</summary>
+        /// <param name="table">指定新的表名。</param>
         /// <returns>错误信息。当成功时候返回空字符串。</returns>
-        public string Initialize<T>() where T : class, new();
+        public string Initialize<T>(string table = null) where T : class, new();
 
         /// <summary>插入记录。</summary>
         /// <param name="record">要插入的记录实体。</param>
         /// <param name="table">插入到指定表。当不指定时，由 record 类型决定。</param>
+        /// <param name="adjust">调整数据模型，补充缺少的属性。</param>
         /// <returns>错误信息。当成功时候返回空字符串。</returns>
-        public string Insert(object record, string table = null);
+        public string Insert(object record, string table = null, bool adjust = true);
 
         /// <summary>使用指定语句查询，获取查询结果。</summary>
         /// <param name="model">目标记录的类型。</param>
@@ -45,8 +48,9 @@ namespace Apewer.Source
         /// <summary>更新记录。</summary>
         /// <param name="record">要插入的记录实体。</param>
         /// <param name="table">插入到指定表。当不指定时，由 record 类型决定。</param>
+        /// <param name="adjust">调整数据模型，补充缺少的属性。</param>
         /// <returns>错误信息。当成功时候返回空字符串。</returns>
-        public string Update(IRecord record, string table = null);
+        public string Update(IRecord record, string table = null, bool adjust = true);
 
         /// <summary>获取指定类型的主键，按 Flag 属性筛选。</summary>
         /// <param name="model">要查询的类型。</param>

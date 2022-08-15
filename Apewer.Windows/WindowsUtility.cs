@@ -28,8 +28,6 @@ namespace Apewer
     public class WindowsUtility
     {
 
-
-
         #region 进程。
 
 #if NETFX
@@ -201,18 +199,85 @@ namespace Apewer
         }
 
         /// <summary>获取启动了应用程序的可执行文件的路径，不包括可执行文件的名称。</summary>
-        public static string StartupPath
-        {
-            get { return Application.StartupPath; }
-        }
+        public static string StartupPath { get { return Application.StartupPath; } }
 
         /// <summary>获取启动了应用程序的可执行文件的路径，包括可执行文件的名称。</summary>
-        public static string ExecutablePath
-        {
-            get { return Application.ExecutablePath; }
-        }
+        public static string ExecutablePath { get { return Application.ExecutablePath; } }
 
 #endif
+
+        /// <summary>根据窗口标题获取进程 ID。</summary>
+        public static int GetPidByWindowTitle(string windowTitle, bool partial = false)
+        {
+            if (windowTitle == null) windowTitle = "";
+            var processes = Process.GetProcesses();
+            if (partial)
+            {
+                foreach (var p in processes)
+                {
+                    try
+                    {
+                        var title = p.MainWindowTitle ?? "";
+                        if (title == windowTitle) return p.Id;
+                    }
+                    catch { }
+                }
+            }
+            else
+            {
+                foreach (var p in processes)
+                {
+                    try
+                    {
+                        var title = p.MainWindowTitle ?? "";
+                        if (title.Contains(windowTitle)) return p.Id;
+                    }
+                    catch { }
+                }
+            }
+            return 0;
+        }
+
+        /// <summary>读取内存中的值。</summary>
+        /// <param name="pid">进程 ID。</param>
+        /// <param name="address">地址。</param>
+        /// <param name="throw">抛出发生的异常。</param>
+        public static int ReadMemoryInt32(int address, int pid, bool @throw = true)
+        {
+            try
+            {
+                var buffer = new byte[4];
+                var pinned = Marshal.UnsafeAddrOfPinnedArrayElement(buffer, 0);
+                var process = new IntPtr(OpenProcess(0x1F0FFF, false, pid));
+                ReadProcessMemory(process, (IntPtr)address, pinned, 4, IntPtr.Zero);
+                CloseHandle(process);
+                return Marshal.ReadInt32(pinned);
+            }
+            catch (Exception ex)
+            {
+                if (@throw) throw ex;
+                return 0;
+            }
+        }
+
+        /// <summary>将值写入指定内存地址中。</summary>
+        /// <param name="address">地址。</param>
+        /// <param name="pid">进程 ID。</param>
+        /// <param name="value">Int32 值。</param>
+        /// <param name="throw">抛出发生的异常。</param>
+        public static void WriteMemoryInt32(int address, int pid, int value, bool @throw = true)
+        {
+            try
+            {
+                var hProcess = OpenProcess(0x1F0FFF, false, pid); // 0x1F0FFF 最高权限
+                WriteProcessMemory(new IntPtr(hProcess), (IntPtr)address, new[] { value }, 4, IntPtr.Zero);
+                CloseHandle(hProcess);
+            }
+            catch (Exception ex)
+            {
+                if (@throw) throw ex;
+            }
+        }
 
         #endregion
 
@@ -586,7 +651,7 @@ namespace Apewer
 
         #endregion
 
-        #region 窗体控制。
+        #region 窗体。
 
         /// <summary>获取指定窗体的句柄。</summary>
         /// <param name="title">窗体标题。</param>
@@ -648,6 +713,82 @@ namespace Apewer
                 User32.ShowWindow(handle, Constant.SW_RESTORE);
                 User32.SetForegroundWindow(handle);
             }
+        }
+
+        /// <summary>在所有进程中根据主窗口标题查找窗口句柄。</summary>
+        public static IntPtr FindWindow(string title, bool partial = false)
+        {
+            var ps = Process.GetProcesses();
+            try
+            {
+                foreach (Process p in ps)
+                {
+                    if (p.MainWindowTitle == title) return p.MainWindowHandle;
+                }
+            }
+            catch { }
+
+            if (partial)
+            {
+                try
+                {
+                    foreach (Process p in ps)
+                    {
+                        if (p.MainWindowTitle.Contains(title)) return p.MainWindowHandle;
+                    }
+                }
+                catch { }
+            }
+
+            return IntPtr.Zero;
+        }
+
+        /// <summary>运行指定窗体，启动消息循环。</summary>
+        [STAThread]
+        public static void Run<T>(bool dpiAware = true) where T : Form, new()
+        {
+            if (dpiAware)
+            {
+                var ntver = Environment.OSVersion.Version;
+                if (ntver.Major == 6)
+                {
+                    switch (ntver.Minor)
+                    {
+                        case 1: // Win 7
+                        case 2: // Win 8
+                            SetProcessDPIAware();
+                            break;
+                        case 3: // Win 8.1
+                                // SHCore.SetProcessDpiAwareness(SHCore.PROCESS_DPI_AWARENESS.Process_System_DPI_Aware);
+                            SHCore.SetProcessDpiAwareness(SHCore.PROCESS_DPI_AWARENESS.Process_Per_Monitor_DPI_Aware);
+                            break;
+                    }
+                }
+                else if (ntver.Major >= 10)
+                {
+                    // SHCore.SetProcessDpiAwareness(SHCore.PROCESS_DPI_AWARENESS.Process_System_DPI_Aware);
+                    SHCore.SetProcessDpiAwareness(SHCore.PROCESS_DPI_AWARENESS.Process_Per_Monitor_DPI_Aware);
+                }
+            }
+
+            Control.CheckForIllegalCrossThreadCalls = false;
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+#if NETCORE
+            if (dpiAware) Application.SetHighDpiMode(HighDpiMode.PerMonitor);
+#endif
+            // Application.SetCompatibleTextRenderingDefault(true);
+
+            var form = new T();
+            // if (dpiAware) form.AutoScaleMode = AutoScaleMode.Dpi;
+            Application.Run(form);
+        }
+
+        /// <summary>移除窗体的关闭按钮。</summary>
+        public static void RemoveCloseMenu(IntPtr handle)
+        {
+            var menu = GetSystemMenu(handle, IntPtr.Zero);
+            RemoveMenu(menu, SC_CLOSE, 0x0);
         }
 
         #endregion

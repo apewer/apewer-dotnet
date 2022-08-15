@@ -15,8 +15,8 @@ namespace Apewer.AspNetBridge
         /// <summary></summary>
         public MediaTypeHeaderValue ContentType { get; set; }
 
-        /// <summary></summary>
-        public long ContentLength { get; set; }
+        // /// <summary></summary>
+        // public long ContentLength { get; set; }
 
     }
 

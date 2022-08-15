@@ -6,6 +6,7 @@ using Externals.MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Drawing;
 using System.Net;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -17,12 +18,27 @@ namespace Apewer.Source
 {
 
     /// <summary></summary>
-    public class MySql : DbClient
+    public sealed class MySql : DbClient
     {
 
         #region connection
 
+        private MySqlConnection _conn = null;
         private string _connstr = null;
+
+        /// <summary>使用连接字符串创建数据库连接实例。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentException"></exception>
+        public MySql(IDbConnection connection, Timeout timeout = null) : base(timeout)
+        {
+            if (connection == null) throw new ArgumentNullException(nameof(connection), "指定的连接无效。");
+
+            var conn = connection as MySqlConnection;
+            if (conn == null) throw new ArgumentException(nameof(connection), "指定的连接不是支持的类型。");
+
+            _conn = conn;
+            _connstr = conn.ConnectionString;
+        }
 
         /// <summary>创建实例。</summary>
         public MySql(string connnectionString, Timeout timeout = default) : base(timeout)
@@ -41,18 +57,30 @@ namespace Apewer.Source
             _connstr = cs;
         }
 
+        /// <summary></summary>
+        protected override void ClearPool(bool all = false)
+        {
+            var conn = Connection as MySqlConnection;
+            if (conn != null) MySqlConnection.ClearPool(conn);
+            if (all) MySqlConnection.ClearAllPools();
+        }
+
         #endregion
 
         #region override
 
         /// <summary></summary>
-        protected override string NewConnectionString() => _connstr;
+        public override string ConnectionString { get => _connstr; }
 
         /// <summary></summary>
         protected override IDataAdapter CreateDataAdapter(IDbCommand command) => new MySqlDataAdapter((MySqlCommand)command);
 
         /// <summary></summary>
-        protected override IDbConnection CreateConnection() => new MySqlConnection();
+        protected override IDbConnection GetConnection()
+        {
+            if (_conn == null) _conn = new MySqlConnection(_connstr);
+            return _conn;
+        }
 
         /// <summary></summary>
         protected override IDataParameter CreateParameter() => new MySqlParameter();
@@ -81,18 +109,20 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        protected override string Initialize(TableStructure structure)
+        protected override string Initialize(TableStructure structure, string table)
         {
+            if (string.IsNullOrEmpty(table)) table = structure.TableName;
+
             // 检查现存表。
             var exists = false;
             var tables = TableNames();
             if (tables.Length > 0)
             {
-                var lower = structure.Name.ToLower();
-                foreach (var table in tables)
+                var lower = table.ToLower();
+                foreach (var tn in tables)
                 {
-                    if (TextUtility.IsBlank(table)) continue;
-                    if (table.ToLower() == lower)
+                    if (TextUtility.IsEmpty(tn)) continue;
+                    if (tn.ToLower() == lower)
                     {
                         exists = true;
                         break;
@@ -102,7 +132,7 @@ namespace Apewer.Source
 
             if (exists)
             {
-                var columns = ColumnNames(structure.Name);
+                var columns = ColumnNames(table);
                 if (columns.Length > 0)
                 {
                     var lower = new List<string>(columns.Length);
@@ -130,13 +160,25 @@ namespace Apewer.Source
                     if (type.IsEmpty()) return TextUtility.Merge("类型 ", column.Type.ToString(), " 不受支持。");
 
                     // alter table `_record` add column `_index` bigint;
-                    sqlsb.Append("alter table `", structure.Name, "` add column ", type, "; ");
+                    sqlsb.Append("alter table `", table, "` add column ", type, "; ");
                 }
                 var sql = sqlsb.ToString();
                 if (sql.IsEmpty()) return null;
 
-                var execute = Execute(sql);
-                return execute.Success ? null : execute.Message;
+                var execute = Execute(sql, null, false);
+                if (!execute.Success) return execute.Message;
+
+                // 设置主键。
+                foreach (var column in structure.Columns)
+                {
+                    if (column.PrimaryKey)
+                    {
+                        var sql_pk = $"alter table {structure.TableName} add primary key {column.Field}";
+                        Execute(sql_pk, null, false);
+                    }
+                }
+
+                return null;
             }
             else
             {
@@ -163,7 +205,6 @@ namespace Apewer.Source
                     columnsAdded++;
                 }
                 columns.Capacity = columnsAdded;
-                var table = structure.Name;
                 var joined = string.Join(", ", columns);
 
                 // 设置主键。
@@ -171,20 +212,20 @@ namespace Apewer.Source
                 var sqlPrimaryKey = primarykeys.Count < 1 ? "" : (", primary key (" + string.Join(", ", primarykeys.ToArray()) + ")");
                 sql = TextUtility.Merge("create table `", table, "`(", joined, sqlPrimaryKey, ") engine=innodb default charset=utf8mb4; ");
 
-                var execute = Execute(sql);
+                var execute = Execute(sql, null, false);
                 return execute.Success ? null : execute.Message;
             }
         }
 
         /// <summary>插入记录。返回错误信息。</summary>
-        public override string Insert(object record, string table = null)
+        public override string Insert(object record, string table = null, bool adjust = true)
         {
             if (record == null) return "参数无效。";
-            SourceUtility.FixProperties(record);
+            if (adjust) SourceUtility.FixProperties(record);
 
             var structure = TableStructure.Parse(record.GetType());
             if (structure == null) return "无法解析记录模型。";
-            if (string.IsNullOrEmpty(table)) table = structure.Name;
+            if (string.IsNullOrEmpty(table)) table = structure.TableName;
             if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
             // 排除字段。
@@ -209,25 +250,28 @@ namespace Apewer.Source
             }
             var ns = string.Join(", ", names);
             var vs = string.Join(", ", values);
-            var sql = $"insert into `{table}` ({ns}) values ({vs}); ";
+            var sql = $"insert into {table} ({ns}) values ({vs}); ";
 
-            var execute = Execute(sql, ps);
+            var execute = Execute(sql, ps, false);
             if (execute.Success) return TextUtility.Empty;
             return execute.Message;
         }
 
         /// <summary>更新记录，实体中的 Key 属性不被更新。返回错误信息。</summary>
         /// <remarks>无法更新带有 Independent 特性的模型（缺少 Key 属性）。</remarks>
-        public override string Update(IRecord record, string table = null)
+        public override string Update(IRecord record, string table = null, bool adjust = true)
         {
             if (record == null) return "参数无效。";
-            FixProperties(record);
-            SetUpdated(record);
+            if (adjust)
+            {
+                FixProperties(record);
+                SetUpdated(record);
+            }
 
             var structure = TableStructure.Parse(record.GetType());
             if (structure == null) return "无法解析记录模型。";
             if (structure.Independent) return "无法更新带有 Independent 特性的模型。";
-            if (string.IsNullOrEmpty(table)) table = structure.Name;
+            if (string.IsNullOrEmpty(table)) table = structure.TableName;
             if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
             // 排除字段。
@@ -236,7 +280,7 @@ namespace Apewer.Source
             foreach (var ca in structure.Columns)
             {
                 // 排除不使用 ORM 的属性、自增属性和主键属性。
-                if (ca.Independent || ca.Incremental || ca.PrimaryKey) excluded.Add(ca.Field);
+                if (ca.Independent || ca.Incremental || ca.PrimaryKey || ca.NoUpdate) excluded.Add(ca.Field);
             }
 
             var ps = structure.CreateParameters(record, Parameter, excluded);
@@ -250,9 +294,9 @@ namespace Apewer.Source
                 items.Add(TextUtility.Merge("`", pn, "` = @", pn));
             }
             var key = record.Key.SafeKey();
-            var sql = $"update `{table}` set {string.Join(", ", items)} where `{structure.Key.Field}`='{key}'; ";
+            var sql = $"update {table} set {string.Join(", ", items)} where `{structure.Key.Field}`='{key}'; ";
 
-            var execute = Execute(sql, ps);
+            var execute = Execute(sql, ps, false);
             if (execute.Success) return TextUtility.Empty;
             return execute.Message;
         }
@@ -303,9 +347,9 @@ namespace Apewer.Source
             if (count < 1) return new Result<T[]>("参数 count 超出了范围。");
 
             var ts = TableStructure.Parse(model);
-            if (ts.Name.IsEmpty()) return new Result<T[]>($"无法解析类型 {model.FullName}。");
+            if (ts.TableName.IsEmpty()) return new Result<T[]>($"无法解析类型 {model.FullName}。");
 
-            var sql = $"select * from `{ts.Name}` limit {skip}, {count}";
+            var sql = $"select * from `{ts.TableName}` limit {skip}, {count}";
             using (var query = Query(sql))
             {
                 if (!query.Success) return new Result<T[]>(query.Message);
@@ -362,7 +406,7 @@ namespace Apewer.Source
             if (columeType.IsEmpty()) return "类型不支持。";
 
             var sql = $"alter table `{tableName}` add {columnName} {columeType}; ";
-            var execute = Execute(sql) as Execute;
+            var execute = Execute(sql, null, false) as Execute;
             var error = execute.Message;
             return error;
         }
@@ -439,7 +483,7 @@ namespace Apewer.Source
             var parameter = new MySqlParameter();
             parameter.ParameterName = name;
             parameter.MySqlDbType = dbtype;
-            parameter.Value = value;
+            parameter.Value = value ?? DBNull.Value;
             if (size > 0) parameter.Size = size;
             return parameter;
         }
@@ -450,7 +494,7 @@ namespace Apewer.Source
             var parameter = new MySqlParameter();
             parameter.ParameterName = name;
             parameter.MySqlDbType = type;
-            parameter.Value = value;
+            parameter.Value = value ?? DBNull.Value;
             if (size > 0) parameter.Size = size;
             return parameter;
         }

@@ -71,18 +71,37 @@ namespace Apewer
         /// <summary>字符串不为空，切含有非空白字符。</summary>
         public static bool NotBlank(string text) => !IsBlank(text);
 
+        /// <summary>获取文本的 Int32 哈希。</summary>
+        private static int HashCode(string text)
+        {
+            if (text == null) return 0;
+            int hash = 0;
+            var length = text.Length;
+            for (int i = 0; i < length; i++)
+            {
+                hash = 31 * hash + text[i];
+            }
+            return hash;
+        }
+
         private static string PrivateJoin(string separator, IEnumerable cells)
         {
             if (cells == null) return Empty;
+            if (cells is string str) return str ?? "";
+
             var sb = new StringBuilder();
             var first = true;
             var hasSeparator = !string.IsNullOrEmpty(separator);
             foreach (var cell in cells)
             {
                 if (cell == null) continue;
-                var text = (cell is string) ? (cell as string) : cell.ToString();
-                if (string.IsNullOrEmpty(text)) continue;
+                var text = null as string;
 
+                if (cell is string) text = cell as string;
+                else if (cell is Type type) text = type.Name;
+                else cell.ToString();
+
+                if (string.IsNullOrEmpty(text)) continue;
                 if (!first && hasSeparator) sb.Append(separator);
                 first = false;
                 sb.Append(text);
@@ -92,16 +111,10 @@ namespace Apewer
         }
 
         /// <summary>合并为字符串。</summary>
-        public static string Merge(params object[] cells) => PrivateJoin(null, cells);
+        public static string Merge(params object[] cells) => PrivateJoin(null, CollectionHelper.ParseParams(cells));
 
         /// <summary>合并为字符串。</summary>
-        public static string Merge(IEnumerable cells) => PrivateJoin(null, cells);
-
-        /// <summary>合并为字符串。</summary>
-        public static string Join(string separator, params object[] cells) => PrivateJoin(separator, cells);
-
-        /// <summary>合并为字符串。</summary>
-        public static string Join(string separator, IEnumerable cells) => PrivateJoin(separator, cells);
+        public static string Join(string separator, params object[] cells) => PrivateJoin(separator, CollectionHelper.ParseParams(cells));
 
         /// <summary>重复指定字符，直到达到指定长度。</summary>
         /// <param name="cell">要重复的字符。</param>
@@ -512,21 +525,17 @@ namespace Apewer
         /// <returns></returns>
         public static double Similarity(string arg1, string arg2) => Levenshtein.Compute(arg1, arg2).Rate;
 
-        /// <summary>生成新的 GUID，默认为小写，且不包含连字符，长度为 32 位。</summary>
-        public static string Guid(bool hyphenation = false, bool lower = true)
+        /// <summary>生成新的 GUID。</summary>
+        public static string Guid(bool hyphenation = true, bool lower = true)
         {
             var guid = System.Guid.NewGuid();
-            if (!hyphenation && lower) return guid.ToString("n");
-
-            var text = System.Guid.NewGuid().ToString();
-            if (lower) text = text.ToLower();
-            else text = text.ToUpper();
-            if (!hyphenation) text = text.Replace("-", "");
-            return text;
+            var str = hyphenation ? guid.ToString() : guid.ToString("n");
+            if (!lower) str = str.ToUpper();
+            return str;
         }
 
         /// <summary>生成新主键。</summary>
-        public static string Key() => System.Guid.NewGuid().ToString().ToLower().Replace("-", "");
+        public static string Key() => System.Guid.NewGuid().ToString("n");
 
         /// <summary>生成随机字符串，出现的字符由字符池指定，默认池包含数字和字母。</summary>
         /// <param name="length">随机字符串的长度。</param>
@@ -835,22 +844,11 @@ namespace Apewer
             var chars = text.ToCharArray();
             for (int i = 0; i < chars.Length; i++)
             {
-                if (i == 1 && !char.IsUpper(chars[i]))
-                {
-                    break;
-                }
+                if (i == 1 && !char.IsUpper(chars[i])) break;
 
                 bool hasNext = (i + 1) < chars.Length;
                 if (i > 0 && hasNext)
                 {
-                    // if the next character is a space, which is not considered uppercase 
-                    // (otherwise we wouldn't be here...)
-                    // we want to ensure that the following:
-                    // 'FOO bar' is rewritten as 'foo bar', and not as 'foO bar'
-                    // The code was written in such a way that the first word in uppercase
-                    // ends when if finds an uppercase letter followed by a lowercase letter.
-                    // now a ' ' (space, (char)32) is considered not upper
-                    // but in that case we still want our current character to become lowercase
                     var nextChar = chars[i + 1];
                     if (!char.IsUpper(nextChar))
                     {
@@ -858,7 +856,6 @@ namespace Apewer
                         break;
                     }
                 }
-
                 chars[i] = char.ToLowerInvariant(chars[i]);
             }
 

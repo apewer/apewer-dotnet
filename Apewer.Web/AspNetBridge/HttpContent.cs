@@ -11,9 +11,14 @@ namespace Apewer.AspNetBridge
     {
 
         HttpContentHeaders _headers = new HttpContentHeaders();
+        Stream _stream = null;
 
         /// <summary></summary>
-        public Stream Stream { get; set; }
+        public Stream Stream
+        {
+            get { return _stream; }
+            set { _stream = value; }
+        }
 
         /// <summary></summary>
         public HttpContentHeaders Headers { get => _headers; }

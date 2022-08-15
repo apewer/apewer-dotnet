@@ -42,6 +42,9 @@ namespace Apewer.Surface
             Control.CheckForIllegalCrossThreadCalls = false;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+#if NETCORE
+            Application.SetHighDpiMode(HighDpiMode.SystemAware);
+#endif
             // Application.SetCompatibleTextRenderingDefault(true);
 
             if (useSystemDPI) UseSystemDPI();

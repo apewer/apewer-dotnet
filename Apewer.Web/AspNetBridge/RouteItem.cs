@@ -97,9 +97,12 @@ namespace Apewer.AspNetBridge
                         }
 
                         var route = RuntimeUtility.GetAttribute<RouteAttribute>(method);
-                        if (route == null || route.Path.IsEmpty()) continue;
-
-                        var path = Concat(prefix, route.Path.Split('/'));
+                        if (route == null) continue;
+                        
+                        var path = route.Path;
+                        if (path.IsEmpty()) path = method.Name;
+                        if (path.IsEmpty()) continue;
+                        path = Concat(prefix, path.Split('/'));
 
                         var item = new RouteItem();
                         item.Controller = type;

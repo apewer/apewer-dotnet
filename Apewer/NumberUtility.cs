@@ -66,6 +66,80 @@ namespace Apewer
             return result;
         }
 
+        /// <summary>对数组填充随机数。<br />0 &lt;= value &lt; 1.0</summary>
+        public static void Random(float[] array, int offset = 0, int count = -1)
+        {
+            if (array == null) return;
+            if (count == 0) return;
+            var length = array.LongLength;
+            var end = length;
+            if (count > 0) end = offset + count;
+            if (end > length) end = length;
+
+            RandomInit();
+            var max = 1.0;
+            for (var i = offset; i < end; i++)
+            {
+                if (i < 0) continue;
+
+                int num1 = RandomSeed;
+                if ((double)max != 0.0)
+                {
+                    if ((double)max < 0.0)
+                    {
+                        num1 = BitConverter.ToInt32(BitConverter.GetBytes(max), 0);
+                        long vnum2 = (long)num1;
+                        vnum2 &= unchecked((long)((ulong)-1));
+                        num1 = checked((int)(vnum2 + (vnum2 >> 24) & 16777215L));
+                    }
+                    num1 = checked((int)(unchecked((long)num1) * 1140671485L + 12820163L & 16777215L));
+                }
+                RandomSeed = num1;
+                array[i] = (float)num1 / 16777216f;
+            }
+        }
+
+        /// <summary>对数组填充随机数。<br />0 &lt;= value &lt;= 255</summary>
+        public static void Random(byte[] array, int offset = 0, int count = -1) { }
+
+        static ulong UuidGetSystemTime(DateTime dt)
+        {
+            /* UUID system time starts at October 15, 1582 */
+            // const long TICKS_PER_CLOCK_TICK = 1000L;
+            const long SECSPERDAY = 86400L;
+            const long TICKSPERSEC = 10000000L;
+            const long SECS_15_OCT_1582_TO_1601 = (17 + 30 + 31 + 365 * 18 + 5) * SECSPERDAY;
+            const long TICKS_15_OCT_1582_TO_1601 = SECS_15_OCT_1582_TO_1601 * TICKSPERSEC;
+
+            var ticks = dt.Ticks;
+            ticks += (17 + 30 + 31 + 365 * 18 + 5) * SECSPERDAY;
+            ticks += TICKS_15_OCT_1582_TO_1601;
+
+            return default;
+        }
+
+        /// <summary>生成 GUID。</summary>
+        static byte[] NewGuid()
+        {
+            // DWORD Data1 // 随机数
+            // WORD Data2 // 和时间相关
+            // WORD Data3 // 和时间相关
+            // BYTE Data4[8] // 和网卡 MAC 相关
+
+            var guid = new byte[16];
+
+            // 全部生成随机数。
+            for (var i = 0; i < 16; i++) guid[i] = Convert.ToByte(NumberUtility.Random(255, 0));
+
+            guid[6] &= 0x0f;
+            guid[6] |= 0x04;
+            guid[7] &= 0xff;
+            guid[7] |= 0x00;
+            guid[8] &= 0x3f;
+            guid[8] |= 0x80;
+            return guid;
+        }
+
         #endregion
 
         #region Restrict 约束值范围。

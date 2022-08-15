@@ -268,14 +268,35 @@ namespace Apewer
             return time;
         }
 
-        /// <summary>解析 Lucid 文本。</summary>
+        /// <summary>解析文本。</summary>
+        /// <param name="text">要被解析的文本。</param>
+        /// <param name="failed">解析失败时的获取方法。</param>
+        public static Nullable<DateTime> Parse(string text, Func<DateTime> failed = null)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+
+            // 使用默认解析。
+            {
+                if (DateTime.TryParse(text, out DateTime dt)) return dt;
+            }
+
+            // 尝试解析 Lucid 格式。
+            var byLucid = ParseLucid(text);
+            if (byLucid != null) return byLucid;
+
+            // 尝试 failed 回调。
+            if (failed != null) return failed.Invoke();
+
+            return null;
+        }
+
+        /// <summary>解析文本。</summary>
         public static Nullable<DateTime> ParseLucid(string lucid)
         {
-            var failed = new Nullable<DateTime>();
+            var failed = null as Nullable<DateTime>;
             if (lucid.IsEmpty()) return failed;
 
-            int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0, milli = 0;
-
+            int year = 0, month = 0, day = 0;
             if (lucid.Length < 10) return failed;
             if (lucid[4] != '-' || lucid[7] != '-') return failed;
             year = NumberUtility.Int32(lucid.Substring(0, 4));
@@ -285,6 +306,7 @@ namespace Apewer
             if (month < 1 || month > 12) return failed;
             if (day < 1 || day > DateTime.DaysInMonth(year, month)) return failed;
 
+            int hour = 0, minute = 0, second = 0, milli = 0;
             if (lucid.Length >= 16)
             {
                 if (lucid[10] != ' ' || lucid[13] != ':') return failed;

@@ -1,6 +1,7 @@
 ﻿using Apewer.Models;
 using System;
 using System.IO;
+using System.Net;
 
 namespace Apewer.Web
 {
@@ -35,7 +36,7 @@ namespace Apewer.Web
         public StringPairs Headers { get; set; } = new StringPairs();
 
         /// <summary>Cookies。</summary>
-        public StringPairs Cookies { get; set; } = new StringPairs();
+        public CookieCollection Cookies { get; set; } = new CookieCollection();
 
         /// <summary>获取或设置输出模型。</summary>
         public ApiModel Model

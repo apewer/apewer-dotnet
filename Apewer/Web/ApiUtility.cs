@@ -1,10 +1,13 @@
 ﻿using Apewer.Network;
 using Apewer.Source;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
+using System.Reflection;
 using System.Text;
 
 namespace Apewer.Web
@@ -106,7 +109,7 @@ namespace Apewer.Web
                 if (lowerNames.Contains(lowerKey))
                 {
                     var value = parameter.Value;
-                    if (trim) value = TextUtility.Lower(value);
+                    if (trim) value = TextUtility.Trim(value);
                     if (!string.IsNullOrEmpty(value)) return value;
                 }
             }
@@ -181,6 +184,258 @@ namespace Apewer.Web
 
         #endregion
 
+        #region Cookies
+
+        // https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Headers/Set-Cookie
+
+        // <cookie-name> 可以是除了控制字符 (CTLs)、空格 (spaces) 或制表符 (tab)之外的任何 US-ASCII 字符。
+        // 同时不能包含以下分隔字符： ( ) < > @ , ; : \ " /  [ ] ? = { }.
+
+        // <cookie-value> 是可选的，如果存在的话，那么需要包含在双引号里面。
+        // 支持除了控制字符（CTLs）、空格（whitespace）、双引号（double quotes）、逗号（comma）、分号（semicolon）以及反斜线（backslash）之外的任意 US-ASCII 字符。
+
+        // 关于编码：许多应用会对 cookie 值按照URL编码（URL encoding）规则进行编码，但是按照 RFC 规范，这不是必须的。
+        // 不过满足规范中对于 <cookie-value> 所允许使用的字符的要求是有用的。
+
+        const string CookieChars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&*+-<>^_`|~";
+
+        /// <summary>修剪 Cookie 的 Name 文本。</summary>
+        public static string CookieName(string name)
+        {
+            if (name.IsEmpty()) return null;
+            var t = TextUtility.Restrict(name, CookieChars);
+            while (t.StartsWith("$")) t = t.Substring(1);
+            return t;
+        }
+
+        /// <summary>修剪 Cookie 的 Value 文本。</summary>
+        public static string CookieValue(string value)
+        {
+            if (value.IsEmpty()) return value;
+            var t = TextUtility.Restrict(value, CookieChars);
+            if (t != value)
+            {
+                t = TextUtility.EncodeUrl(value);
+                t = TextUtility.Restrict(t, CookieChars);
+            }
+            return t;
+        }
+
+        static string CookieExpires(DateTime dt)
+        {
+            // Expires=Wed, 21 Oct 2015 07:28:00 GMT;
+
+            var utc = dt.ToUniversalTime();
+            var sb = new StringBuilder();
+
+            var week = utc.DayOfWeek.ToString().Substring(0, 3);
+            sb.Append(week);
+
+            sb.Append(", ");
+
+            var day = utc.Day;
+            if (day < 10) sb.Append("0");
+            sb.Append(day);
+
+            sb.Append(" ");
+
+            var month = null as string;
+            switch (utc.Month)
+            {
+                case 1: month = "Jan"; break;
+                case 2: month = "Feb"; break;
+                case 3: month = "Mar"; break;
+                case 4: month = "Apr"; break;
+                case 5: month = "May"; break;
+                case 6: month = "Jun"; break;
+                case 7: month = "Jul"; break;
+                case 8: month = "Aug"; break;
+                case 9: month = "Sep"; break;
+                case 10: month = "Oct"; break;
+                case 11: month = "Nov"; break;
+                case 12: month = "Dec"; break;
+            }
+            sb.Append(month);
+
+            sb.Append(" ");
+
+            var year = utc.Year;
+            if (year < 1000) sb.Append("0");
+            if (year < 100) sb.Append("0");
+            if (year < 10) sb.Append("0");
+            sb.Append(year);
+
+            sb.Append(" ");
+
+            var time = ClockUtility.Lucid(utc, false, true, true, false);
+            sb.Append(time);
+
+            sb.Append(" GMT");
+            return sb.ToString();
+        }
+
+        /// <summary>获取 Cookies 中第一个匹配到的值。</summary>
+        public static string GetValue(this CookieCollection cookies, string name)
+        {
+            if (cookies == null || name.IsEmpty()) return null;
+
+            var count = cookies.Count;
+            for (var i = 0; i < count; i++)
+            {
+                var cookie = cookies[i];
+                var n = cookie.Name;
+                if (name == n) return cookie.Value;
+            }
+
+            var lower = TextUtility.Lower(name);
+            for (var i = 0; i < count; i++)
+            {
+                var cookie = cookies[i];
+                var n = TextUtility.Lower(cookie.Name);
+                if (lower == n) return cookie.Value;
+            }
+
+            return null;
+        }
+
+        /// <summary>添加 Cookie 到集合。</summary>
+        /// <param name="cookies">Cookie 集合。</param>
+        /// <param name="name">名称。</param>
+        /// <param name="value">值。</param>
+        /// <param name="path">应用的路径。</param>
+        /// <exception cref="CookieException"></exception>
+        public static void Add(this CookieCollection cookies, string name, string value, string path = "/") => Add(cookies, name, value, path, null);
+
+        /// <summary>添加 Cookie 到集合。</summary>
+        /// <param name="cookies">Cookie 集合。</param>
+        /// <param name="name">名称。</param>
+        /// <param name="value">值。</param>
+        /// <param name="path">应用的路径。</param>
+        /// <param name="expires">过期时间。</param>
+        /// <exception cref="CookieException"></exception>
+        public static void Add(this CookieCollection cookies, string name, string value, DateTime expires, string path = "/") => Add(cookies, name, value, path, new Class<DateTime>(expires));
+
+        /// <summary>添加 Cookie 到集合。</summary>
+        /// <param name="cookies">Cookie 集合。</param>
+        /// <param name="name">名称。</param>
+        /// <param name="value">值。</param>
+        /// <param name="path">应用的路径。</param>
+        /// <param name="expires">过期时间。</param>
+        /// <exception cref="CookieException"></exception>
+        public static void Add(this CookieCollection cookies, string name, string value, string path, DateTime expires) => Add(cookies, name, value, path, new Class<DateTime>(expires));
+
+        static void Add(this CookieCollection cookies, string name, string value, string path, Class<DateTime> expires)
+        {
+            if (cookies == null) return;
+            name = CookieName(name);
+            value = CookieName(value) ?? "";
+            if (string.IsNullOrEmpty(name)) return;
+            var cookie = new Cookie(name, value);
+            cookie.Path = string.IsNullOrEmpty(path) ? "/" : path;
+            if (expires != null) cookie.Expires = expires.Value;
+            cookies.Add(cookie);
+        }
+
+        /// <summary>遍历 Cookie 集合。</summary>
+        public static void ForEach(this CookieCollection cookies, Action<Cookie> action)
+        {
+            if (cookies == null || action == null) return;
+            var count = cookies.Count;
+            for (var i = 0; i < count; i++)
+            {
+                var cookie = cookies[i];
+                if (cookie == null) continue;
+                action.Invoke(cookie);
+            }
+        }
+
+        internal static CookieCollection ParseCookies(StringPairs headers)
+        {
+            var cookies = new CookieCollection();
+            if (headers == null) return cookies;
+
+            var hvs = headers.GetValues("cookie", true, false);
+            foreach (var hv in hvs)
+            {
+                if (string.IsNullOrEmpty(hv)) continue;
+                var lines = hv.Split(';');
+                foreach (var line in lines)
+                {
+                    var e = line.IndexOf("=");
+                    if (e < 0) continue;
+                    var name = TextUtility.Left(line, e, true);
+                    var value = TextUtility.Right(line, line.Length - e - 1, true);
+                    if (string.IsNullOrEmpty(name)) continue;
+                    if (string.IsNullOrEmpty(value)) continue;
+                    cookies.Add(name, value);
+                }
+            }
+
+            return cookies;
+        }
+
+        /// <summary>生成 Set-Cookie 的值。</summary>
+        public static string SetCookie(Cookie cookie)
+        {
+            if (cookie == null) return null;
+
+            var n = CookieName(cookie.Name);
+            if (n.IsEmpty()) return null;
+
+            var v = CookieValue(cookie.Value);
+            if (v == null) v = "";
+
+            var sb = new StringBuilder();
+            sb.Append(n);
+            sb.Append("=");
+            sb.Append(v);
+
+            var expires = cookie.Expires;
+            if (expires > DateTime.MinValue)
+            {
+                sb.Append("; Expires=");
+                sb.Append(CookieExpires(expires));
+            }
+
+            var domain = cookie.Domain;
+            if (!string.IsNullOrEmpty(domain))
+            {
+                sb.Append("; Domain=");
+                sb.Append(domain);
+            }
+
+            var path = cookie.Path;
+            sb.Append("; Path=");
+            sb.Append(string.IsNullOrEmpty(path) ? "/" : path);
+
+            var secure = cookie.Secure;
+            if (secure)
+            {
+                sb.Append("; Secure");
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>生成 Set-Cookie 的值。</summary>
+        public static string[] SetCookie(CookieCollection cookies)
+        {
+            if (cookies == null) return null;
+
+            var count = cookies.Count;
+            var lines = new List<string>(count);
+            for (var i = 0; i < count; i++)
+            {
+                var cookie = cookies[i];
+                var value = SetCookie(cookie);
+                if (value.IsEmpty()) continue;
+                lines.Add(value);
+            }
+            return lines.ToArray();
+        }
+
+        #endregion
+
         #region ApiController
 
         /// <summary>设置控制器属性。</summary>
@@ -208,7 +463,7 @@ namespace Apewer.Web
             if (url.IsEmpty()) return "ApiController 无效。";
 
             var s = Json.NewObject();
-            s.SetProperty("random", TextUtility.Guid());
+            s.SetProperty("random", TextUtility.Key());
             s.SetProperty("application", application.IsEmpty() ? controller.Request.Application : application);
             s.SetProperty("function", function.IsEmpty() ? controller.Request.Function : function);
             s.SetProperty("data", controller.Request.Data);
@@ -216,17 +471,17 @@ namespace Apewer.Web
             s.SetProperty("ticket", controller.Request.Ticket);
             s.SetProperty("page", controller.Request.Page);
 
-            var c = new Network.HttpClient();
-            c.Request.Url = url;
-            c.Request.Method = Network.HttpMethod.POST;
+            var c = new HttpClient();
+            c.Url = url;
+            c.Method = HttpMethod.POST;
             // TODO 设置 Request 的 Cookies。
-            c.Request.Data = s.ToString().Bytes();
+            c.RequestData = s.ToString().Bytes();
 
             var e = c.Send();
             if (e != null) return e.Message;
 
             // TODO 解析 Response 的 Cookies。
-            var r = Json.From(c.Response.Data.Text());
+            var r = Json.From(c.ResponseData.Text());
 
             if (r == null || !r.Available)
             {
@@ -447,45 +702,57 @@ namespace Apewer.Web
         }
 
         /// <summary>设置 status 为 exception，并设置 message 的内容。</summary>
-        public static void Exception(ApiResponse response, Exception exception)
+        public static void Exception(ApiResponse response, Exception exception, bool setData = true)
         {
             if (response == null) return;
             response.Model = null;
             response.Status = "exception";
+            if (exception == null) return;
+
             try
             {
-                response.Message = exception == null ? "无效异常。" : exception.Message;
-                response.Data = ToJson(exception);
+                if (setData)
+                {
+                    var json = ToJson(exception);
+                    response.Message = json["message"];
+                    response.Data = json;
+                }
+                else
+                {
+                    response.Message = exception.Message();
+                }
             }
             catch { }
         }
 
-        /// <summary></summary>
-        private static Json ToJson(Exception exception)
+        private static Json ToJson(Exception exception, bool withInner = true)
         {
-            if (exception == null) return null;
-            var json = Json.NewObject();
-            try
-            {
-                var ex = exception;
-                json.SetProperty("type", exception.GetType().FullName);
-                try
-                {
-                    json.SetProperty("message", $"ex.Message（{ex.GetType().FullName}）");
-                    json.SetProperty("helplink", ex.HelpLink);
-                    json.SetProperty("source", ex.Source);
-                    json.SetProperty("stack", Json.From((ex.StackTrace ?? "").Replace("\r", "").Split('\n'), false));
-                }
-                catch { }
+            if (exception == null) return ToJson(new NullReferenceException());
 
-                // WebException 附加数据。
-                var webex = ex as System.Net.WebException;
-                if (webex != null)
+            var json = Json.NewObject();
+            json.SetProperty("type", exception.GetType().FullName);
+            json.SetProperty("message", exception.Message);
+
+            var st = exception.StackTrace;
+            if (!string.IsNullOrEmpty(st))
+            {
+                var stack = Json.NewArray();
+                var split = st.Split('\r', '\n');
+                foreach (var line in split)
                 {
-                    json.SetProperty("data", Json.From(webex.Data));
+                    var trim = TextUtility.Trim(line);
+                    if (string.IsNullOrEmpty(trim)) continue;
+                    stack.AddItem(trim);
                 }
+                json.SetProperty("stack", stack);
             }
-            catch { }
+
+            if (withInner)
+            {
+                var iex = exception.InnerException;
+                if (iex != null) json.SetProperty("inner", ToJson(exception, false));
+            }
+
             return json;
         }
 
@@ -531,6 +798,212 @@ namespace Apewer.Web
                 }
             }
             return list.Count > 1 ? StorageUtility.CombinePath(list.ToArray()) : "";
+        }
+
+        #endregion
+
+        #region ApiFunction Parameters
+
+
+        internal static object[] ReadParameters(ApiRequest request, ApiFunction function)
+        {
+            if (request == null || function == null) return null;
+            return ReadParameters(request, function.Parameters);
+        }
+
+        /// <summary>为带有形参的 Function 准备实参。</summary>
+        /// <param name="request">API 请求模型。</param>
+        /// <param name="parameters">Function 的参数信息。</param>
+        /// <returns>实参。</returns>
+        public static object[] ReadParameters(ApiRequest request, ParameterInfo[] parameters)
+        {
+            if (request == null || parameters == null || parameters.Length < 1) return null;
+
+            var pis = parameters;
+            if (pis == null) return null;
+
+            var count = pis.Length;
+            if (count < 1) return null;
+
+            // 当 Function 仅有一个参数时，尝试生成模型。
+            if (count == 1)
+            {
+                var pin = pis[0].Name;
+                var pit = pis[0].ParameterType;
+
+                // POST
+                if (request.Method == HttpMethod.POST)
+                {
+                    // string
+                    if (pit.Equals(typeof(string))) return new object[] { request.Parameters.GetValue(pin, true) };
+
+                    // json
+                    if (pit.Equals(typeof(Json))) return new object[] { request.PostJson };
+
+#if !NET20
+                    // dynamic
+                    if (pit.Equals(typeof(object)))
+                    {
+                        try
+                        {
+                            // var expando = new System.Dynamic.ExpandoObject();
+                            // var dict = expando as IDictionary<string, object>;
+                            var expando = new ObjectSet(false, true);
+                            var dict = expando.Origin();
+                            if (request.Form != null)
+                            {
+                                foreach (var kvp in request.Form)
+                                {
+                                    if (dict.ContainsKey(kvp.Key)) continue;
+                                    dict.Add(kvp.Key, kvp.Value);
+                                }
+                            }
+                            else if (request.PostJson)
+                            {
+                                var jprops = request.PostJson.GetProperties();
+                                foreach (var jprop in jprops)
+                                {
+                                    var name = jprop.Name;
+                                    if (dict.ContainsKey(name)) continue;
+                                    var value = jprop.Value;
+                                    if (value != null)
+                                    {
+
+                                    }
+                                    dict.Add(name, value);
+                                }
+                            }
+                            return new object[] { expando };
+                        }
+                        catch { }
+                    }
+#endif
+
+                    // class
+                    if (pit.IsClass)
+                    {
+                        try
+                        {
+                            var entity = Activator.CreateInstance(pit);
+                            var setted = false;
+                            if (!setted) setted = ReadParameter(request.Data, entity);
+                            if (!setted) setted = ReadParameter(request.PostJson, entity);
+                            return new object[] { entity };
+                        }
+                        catch { }
+                    }
+
+                    if (request.PostJson) return new object[] { request.PostJson };
+                    if (request.Form != null) return new object[] { request.Form };
+                    if (request.PostText.NotEmpty()) return new object[] { request.PostText };
+                    return new object[] { request.PostData };
+                }
+                else
+                {
+                    // string
+                    if (pit.Equals(typeof(string))) return new object[] { request.Parameters.GetValue(pin, true) };
+
+                    // json
+                    if (pit.Equals(typeof(Json))) return new object[] { Json.From(request.Parameters.GetValue(pin, true)) };
+                }
+            }
+
+            var ps = new object[count];
+            for (var i = 0; i < count; i++)
+            {
+                var name = pis[i].Name;
+                var type = pis[i].ParameterType;
+                var text = Parameter(request, name);
+                ps[i] = ReadParameter(text, type);
+            }
+            return ps;
+        }
+
+        static bool ReadParameter(Json json, object entity)
+        {
+            if (!json) return false;
+            if (json.IsObject)
+            {
+                var properties = json.GetProperties();
+                if (properties.Length < 1) return false;
+                Json.Object(entity, json, true, null, true);
+                return true;
+            }
+            if (json.IsArray)
+            {
+                var items = json.GetItems();
+                if (items.Length < 1) return false;
+                Json.Object(entity, json, true, null, true);
+                return true;
+            }
+            return false;
+        }
+
+        static object ReadParameter(string text, Type type)
+        {
+            if (type.Equals(typeof(object)) || type.Equals(typeof(string))) return text;
+
+            if (type.Equals(typeof(bool))) return NumberUtility.Boolean(text);
+            if (type.Equals(typeof(float))) return NumberUtility.Single(text);
+            if (type.Equals(typeof(double))) return NumberUtility.Double(text);
+            if (type.Equals(typeof(decimal))) return NumberUtility.Decimal(text);
+            if (type.Equals(typeof(byte))) return NumberUtility.Byte(text);
+            if (type.Equals(typeof(sbyte))) return NumberUtility.SByte(text);
+            if (type.Equals(typeof(short))) return NumberUtility.Int16(text);
+            if (type.Equals(typeof(ushort))) return NumberUtility.UInt16(text);
+            if (type.Equals(typeof(int))) return NumberUtility.Int32(text);
+            if (type.Equals(typeof(uint))) return NumberUtility.UInt32(text);
+            if (type.Equals(typeof(long))) return NumberUtility.Int64(text);
+            if (type.Equals(typeof(ulong))) return NumberUtility.UInt64(text);
+
+            if (type.Equals(typeof(byte[]))) return TextUtility.FromBase64(text);
+            if (type.Equals(typeof(Json))) return Json.From(text);
+
+            return type.IsValueType ? Activator.CreateInstance(type) : null;
+        }
+
+        #endregion
+
+        #region Enumerate Entries
+
+        internal static Json Enumerate(IEnumerable<ApiApplication> applications, ApiOptions options)
+        {
+            var list = Json.NewArray();
+            var count = 0;
+            if (applications != null)
+            {
+                foreach (var app in applications)
+                {
+                    if (app == null) continue;
+                    if (app.Hidden) continue;
+                    list.AddItem(app.ToJson(options));
+                    count = count + 1;
+                }
+            }
+            var json = Json.NewObject();
+            json.SetProperty("count", count);
+            json.SetProperty("list", list);
+            return json;
+        }
+
+        internal static Json Enumerate(IEnumerable<ApiFunction> functions, ApiOptions options)
+        {
+            var count = 0;
+            var list = Json.NewArray();
+            if (functions != null)
+            {
+                foreach (var func in functions)
+                {
+                    if (func == null) continue;
+                    if (func.Hidden) continue;
+                    list.AddItem(func.ToJson(options));
+                    count = count + 1;
+                }
+            }
+            var json = Json.NewObject();
+            json.SetProperty("count", count);
+            json.SetProperty("list", list);
+            return json;
         }
 
         #endregion

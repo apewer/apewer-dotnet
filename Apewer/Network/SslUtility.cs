@@ -51,7 +51,6 @@ namespace Apewer.Network
         {
             if (all) ValidationCallback = new RemoteCertificateValidationCallback(ApproveAll);
             else ValidationCallback = new RemoteCertificateValidationCallback(ApproveRight);
-
         }
 
     }

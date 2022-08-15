@@ -10,7 +10,7 @@ namespace Apewer.Source
 {
 
     /// <summary>System.Data.DataTable 装箱查询。</summary>
-    public class Query : IQuery, IDisposable, IToJson
+    public sealed class Query : IQuery, IDisposable, IToJson
     {
 
         private bool _disposed = false;
@@ -58,6 +58,15 @@ namespace Apewer.Source
             if (tables != null && tables.Length > 0) _table = tables[0];
         }
 
+        /// <summary>从 <see cref="Query"/> 到 <see cref="Boolean"/> 的隐式转换，判断 <see cref="Query"/> 执行成功且包含表。</summary>
+        public static implicit operator bool(Query query) => query != null && query.Success && query.Table != null;
+
+        /// <summary>从 <see cref="DataTable"/> 到 <see cref="Query"/> 的隐式转换。</summary>
+        public static implicit operator Query(DataTable table) => new Query(table, table != null, null);
+
+        /// <summary>从 <see cref="Query"/> 到 <see cref="DataTable"/> 的隐式转换。</summary>
+        public static implicit operator DataTable(Query query) => query?.Table;
+
         #region Property
 
         /// <summary>语句执行成功。</summary>
@@ -98,7 +107,7 @@ namespace Apewer.Source
         }
 
         /// <summary>获取默认表中第 0 行指定列的内容。</summary>
-        /// <param name="columnName">列名称。</param>
+        /// <param name="columnName">列名称/字段名称，此名称不区分大小写。</param>
         public object Value(string columnName)
         {
             if (_disposed) return null;
@@ -117,7 +126,9 @@ namespace Apewer.Source
                 {
                     if (columnIndex >= 0 && columnIndex < _table.Columns.Count)
                     {
-                        return _table.Rows[rowIndex][columnIndex];
+                        var value = _table.Rows[rowIndex][columnIndex];
+                        if (value == null || value.Equals(DBNull.Value)) return null;
+                        return value;
                     }
                 }
             }
@@ -126,7 +137,7 @@ namespace Apewer.Source
 
         /// <summary>获取默认表中指定单元的内容。</summary>
         /// <param name="rowIndex">行索引，从 0 开始。</param>
-        /// <param name="columnName">列名称。</param>
+        /// <param name="columnName">列名称/字段名称，此名称不区分大小写。</param>
         public object Value(int rowIndex, string columnName)
         {
             if (_disposed) return null;
@@ -134,7 +145,12 @@ namespace Apewer.Source
             {
                 if ((rowIndex < Table.Rows.Count) && (rowIndex >= 0))
                 {
-                    try { return Table.Rows[rowIndex][columnName]; }
+                    try
+                    {
+                        var value = Table.Rows[rowIndex][columnName];
+                        if (value == null || value.Equals(DBNull.Value)) return null;
+                        return value;
+                    }
                     catch { }
                 }
             }
@@ -145,7 +161,7 @@ namespace Apewer.Source
         /// <param name="conditionColumn">搜索条件：列名。</param>
         /// <param name="conditionValue">搜索条件：列值。</param>
         /// <param name="resultColumn">搜索结果。</param>
-        public object Value(string conditionColumn, string conditionValue, string resultColumn)
+        private object Value(string conditionColumn, string conditionValue, string resultColumn)
         {
             if (_disposed) return null;
             if ((Table != null) && (!string.IsNullOrEmpty(conditionColumn)) && (conditionValue != null) && (!string.IsNullOrEmpty(resultColumn)))
@@ -154,7 +170,9 @@ namespace Apewer.Source
                 {
                     try
                     {
-                        if (Table.Rows[i][conditionColumn].ToString() == conditionValue) return Table.Rows[i][resultColumn];
+                        var cValue = Table.Rows[i][conditionColumn];
+                        if (cValue == null || cValue.Equals(DBNull.Value)) cValue = null;
+                        if (cValue.ToString() == conditionValue) return Table.Rows[i][resultColumn];
                     }
                     catch { }
                 }
@@ -166,7 +184,7 @@ namespace Apewer.Source
         /// <param name="conditionColumn">搜索条件：列名。</param>
         /// <param name="conditionValue">搜索条件：列值。</param>
         /// <param name="resultColumn">搜索结果的列名。</param>
-        public object Value(int conditionColumn, string conditionValue, int resultColumn)
+        private object Value(int conditionColumn, string conditionValue, int resultColumn)
         {
             if (_disposed) return null;
             if ((Table != null) && (conditionColumn >= 0) && (conditionValue != null) && (resultColumn >= 0))
@@ -177,7 +195,9 @@ namespace Apewer.Source
                     {
                         try
                         {
-                            if (Table.Rows[i][conditionColumn].ToString() == conditionValue) return Table.Rows[i][resultColumn];
+                            var cValue = Table.Rows[i][conditionColumn];
+                            if (cValue == null || cValue.Equals(DBNull.Value)) cValue = null;
+                            if (cValue.ToString() == conditionValue) return Table.Rows[i][resultColumn];
                         }
                         catch { }
                     }
@@ -194,14 +214,14 @@ namespace Apewer.Source
         /// <param name="conditionColumn">搜索条件：列名。</param>
         /// <param name="conditionValue">搜索条件：列值。</param>
         /// <param name="resultColumn">搜索结果。</param>
-        public string Text(int conditionColumn, string conditionValue, int resultColumn)
+        private string Text(int conditionColumn, string conditionValue, int resultColumn)
         {
             var value = Value(conditionColumn, conditionValue, resultColumn);
             return Text(value);
         }
 
         /// <summary>释放系统资源。</summary>
-        public virtual void Dispose()
+        public void Dispose()
         {
             if (_disposed) return;
             if (_tables != null)
@@ -358,18 +378,15 @@ namespace Apewer.Source
 
         internal static string Text(object value)
         {
-            if (value != null && !value.Equals(DBNull.Value))
-            {
-                if (value is string str) return str;
-                try { return value.ToString() ?? ""; } catch { }
-            }
+            if (value == null) return null;
+            if (value is string str) return str;
+            try { return value.ToString() ?? ""; } catch { }
             return "";
         }
 
         internal static Class<DateTime> DateTime(object value)
         {
-            if (value == null) return null;
-            if (value is DateTime) return null;
+            if (value is DateTime dt) return dt;
             DateTime result;
             var parsed = System.DateTime.TryParse(value.ToString(), out result);
             return parsed ? new Class<DateTime>(result) : null;

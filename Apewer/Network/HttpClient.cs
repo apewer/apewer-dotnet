@@ -16,24 +16,142 @@ namespace Apewer.Network
     public class HttpClient
     {
 
-        private string _key = TextUtility.Guid();
-        internal bool _locked = false;
-
-        private TextSet _properties = new TextSet(true);
-        private HttpRequest _request = new HttpRequest();
-        private HttpResponse _response = new HttpResponse();
-        private Exception _lastexception = null;
-        private HttpWebRequest _lastrequest = null;
-        private HttpWebResponse _lastresponse = null;
+        string _key = TextUtility.Key();
+        int _block = 1024;
 
         /// <summary></summary>
-        public HttpRequest Request { get { return _request; } }
+        public string Key { get => _key; }
 
-        /// <summary></summary>
-        public HttpResponse Response { get { return _response; } }
+        /// <summary>获取进度的块大小，以字节为单位，默认值：1024（1KB）。</summary>
+        public int Block { get => _block; set => NumberUtility.Restrict(value, 1, 1048576); }
 
-        /// <summary></summary>
-        public string Key { get { return _properties["Key"]; } }
+        #region request
+
+        /// <summary>获取或设置将要请求的方法，默认为 GET。</summary>
+        public HttpMethod Method { get; set; }
+
+        /// <summary>获取或设置将要请求的地址。</summary>
+        public string Url { get; set; }
+
+        /// <summary>获取或设置请求主体的超时毫秒数，默认值取决于运行时（100,000 毫秒）。</summary>
+        public int Timeout { get; set; }
+
+        /// <summary>获取或设置请求使用的证书。</summary>
+        public X509Certificate ClientCertificate { get; set; }
+
+        /// <summary>获取或设置请求的自定义头。</summary>
+        public StringPairs RequestHeaders { get; set; }
+
+        /// <summary>获取或设置请求的 Cookies。</summary>
+        public Cookie[] RequestCookies { get; set; }
+
+        /// <summary>获取或设置 POST 请求发送的数据。当 Stream 属性有效时此属性将被忽略。</summary>
+        public byte[] RequestData { get; set; }
+
+        /// <summary>获取或设置 POST 请求发送的数据。此属性有效时将忽略 Data 属性。</summary>
+        public Stream RequestStream { get; set; }
+
+        /// <summary>获取或设置写入请求主体的进度回调。</summary>
+        public Action<long> RequestProgress { get; set; }
+
+        /// <summary>获取或设置请求的内容类型，默认为空。此属性可能会被自定义头取代。</summary>
+        public string RequestContentType { get; set; }
+
+        /// <summary>获取或设置请求的内容字节长度，此属性仅在指定大于 0 时被使用。此属性可能会被自定义头或主体字节数组取代。</summary>
+        public long RequestContentLength { get; set; }
+
+        /// <summary>获取或设置用户代理。此属性可能会被自定义头取代。</summary>
+        public string UserAgent { get; set; }
+
+        /// <summary>获取或设置来源。此属性可能会被自定义头取代。</summary>
+        public string Referer { get; set; }
+
+        #endregion
+
+        #region response
+
+        /// <summary>跟随响应的重定向。</summary>
+        /// <remarks>默认值：False</remarks>
+        public bool AllowRedirect { get; set; }
+
+        /// <summary>获取或设置要写入响应主体的流。</summary>
+        public Stream ResponseStream { get; set; }
+
+        /// <summary>获取或设置读取响应主体的进度回调</summary>
+        public Action<long> ResponseProgress { get; set; }
+
+        /// <summary>获取响应的状态。</summary>
+        public string ResponseStatus { get; private set; }
+
+        /// <summary>获取响应的缓存状态。</summary>
+        public bool ResponseCached { get; private set; }
+
+        /// <summary>获取响应的头。</summary>
+        public Cookie[] ResponseCookies { get; private set; }
+
+        /// <summary>获取响应的头。</summary>
+        public StringPairs ResponseHeaders { get; private set; }
+
+        /// <summary>获取响应的主体，当指定流时此属性将不被使用。</summary>
+        public byte[] ResponseData { get; private set; }
+
+        #endregion
+
+        #region send
+
+        object _locker = new object();
+        Exception _exception = null;
+        HttpWebRequest _request = null;
+        HttpWebResponse _response = null;
+
+        /// <summary>获取最近发生的异常。</summary>
+        public Exception Exception { get { return _exception; } }
+
+        Exception Return(Exception ex)
+        {
+            _exception = ex;
+            return ex;
+        }
+
+        /// <summary>发送请求，并获取响应。</summary>
+        public Exception Send()
+        {
+            lock (_locker)
+            {
+                _exception = null;
+
+                ResponseStatus = default;
+                ResponseCached = default;
+                ResponseCookies = default;
+                ResponseHeaders = default;
+                ResponseData = default;
+
+                var url = Url;
+                if (url.IsEmpty()) return Return(new MissingMemberException("未指定 URL。"));
+
+                var method = Method;
+                if (method == HttpMethod.NULL)
+                {
+                    if (RequestData != null || RequestStream != null) method = HttpMethod.POST;
+                    else method = HttpMethod.GET;
+                }
+
+                try
+                {
+                    _request = Prepare(url, method);
+                    _response = _request.GetResponse() as HttpWebResponse;
+                    Parse(_response);
+                    return null;
+                }
+                catch (Exception ex)
+                {
+                    _exception = ex;
+                    if (ex is WebException webEx) Parse((HttpWebResponse)webEx.Response);
+                    return ex;
+                }
+
+            }
+        }
 
         /// <exception cref="System.ArgumentException"></exception>
         /// <exception cref="System.ArgumentNullException"></exception>
@@ -43,137 +161,113 @@ namespace Apewer.Network
         /// <exception cref="System.Security.SecurityException"></exception>
         /// <exception cref="System.Net.ProtocolViolationException"></exception>
         /// <exception cref="System.Net.WebException"></exception>
-        private static HttpWebRequest CreateRequest(HttpRequest request)
+        HttpWebRequest Prepare(string url, HttpMethod method)
         {
-            var error = (Exception)null;
-
-            if (request == null) throw new ArgumentNullException("Request", "参数无效。");
-
-            var properties = request._properties;
-            var certificates = request._certificates;
-            var headers = request._headers;
-            var cookies = request._cookies;
-            var timeout = request._timeout;
-            var url = properties["Url"];
-
-            // 全局证书验证。
             var https = url.ToLower().StartsWith("https");
             if (https) SslUtility.ApproveValidation();
 
-            // 创建对象。
-            var http = (HttpWebRequest)WebRequest.Create(properties["Url"]);
+            var request = (HttpWebRequest)WebRequest.Create(url);
 
-            // 证书。
-            foreach (var certificate in certificates)
+            var certificate = ClientCertificate;
+            if (certificate != null) request.ClientCertificates.Add(certificate);
+
+            var timeout = Timeout;
+            if (timeout > 0) request.Timeout = timeout;
+            request.Method = method.ToString();
+            request.AllowAutoRedirect = AllowRedirect;
+
+            var cookies = RequestCookies;
+            if (cookies != null)
             {
-                if (certificate == null) continue;
-                if (certificate.LongLength < 1L) continue;
-                try
+                foreach (var cookie in cookies)
                 {
-                    var x509 = new X509Certificate(certificate);
-                    http.ClientCertificates.Add(x509);
+                    if (cookie == null) continue;
+                    request.CookieContainer.Add(cookie);
                 }
-                finally { }
             }
 
-            // 请求超时。
-            if (timeout > 0) http.Timeout = timeout;
-
-            // 方法。
-            http.Method = request._method.ToString();
-
-            // 允许重定向。
-            http.AllowAutoRedirect = request._redirect;
-
-            // 头。
-            foreach (var header in headers.Origin)
-            {
-                var key = header.Key.ToTrim(); ;
-                var value = header.Value.ToTrim();
-                if (TextUtility.IsBlank(key)) continue;
-                if (TextUtility.IsBlank(value)) continue;
-                try
+            var length = RequestContentLength;
+            var type = RequestContentType;
+            var ua = UserAgent;
+            var r = Referer;
+            var headers = RequestHeaders;
+            if (headers != null) foreach (var header in headers)
                 {
-                    switch (key.Lower())
-                    {
-                        case "accept":
-                            http.Accept = value;
-                            break;
-                        case "connection":
-                            http.Connection = value;
-                            break;
-                        case "content-length":
-                            http.ContentLength = NumberUtility.Int64(value);
-                            break;
-                        case "content-type":
-                            http.ContentType = value;
-                            break;
-                        case "date":
-                            // request.Date = ClockUtility.Parse(value);
-                            break;
-                        case "expect":
-                            http.Expect = value;
-                            break;
-#if !NET20
-                        case "host":
-                            http.Host = value;
-                            break;
-#endif
-                        case "if-modified-since":
-                            // request.IfModifiedSince = ClockUtility.Parse(value);
-                            break;
-                        case "referer":
-                        case "referrer":
-                            http.Referer = value;
-                            break;
-                        case "transfer-encoding":
-                            http.TransferEncoding = value;
-                            break;
-                        case "user-agent":
-                            http.UserAgent = value;
-                            break;
-                        default:
-                            http.Headers.Add(header.Key, header.Value);
-                            break;
-                    }
-                }
-                catch { }
-            }
-            if (!TextUtility.IsBlank(properties["TransferEncoding"])) http.TransferEncoding = properties["TransferEncoding"];
-            if (!TextUtility.IsBlank(properties["ContentType"])) http.ContentType = properties["ContentType"];
-            if (!TextUtility.IsBlank(properties["UserAgent"])) http.UserAgent = properties["UserAgent"];
-            if (!TextUtility.IsBlank(properties["Referer"])) http.Referer = properties["Referer"];
-
-            // Cookies。
-            if (cookies != null) http.CookieContainer = cookies;
-
-            // 对 POST 请求加入内容数据。
-            if (request._method == HttpMethod.POST)
-            {
-                if (request._stream != null)
-                {
-                    http.ContentLength = request._contentlength;
-                    var rs = http.GetRequestStream();
+                    var key = header.Key.ToTrim(); ;
+                    var value = header.Value.ToTrim();
+                    if (TextUtility.IsBlank(key)) continue;
+                    if (TextUtility.IsBlank(value)) continue;
                     try
                     {
-                        BytesUtility.Read(request._stream, rs, request._progress);
+                        switch (key.Lower())
+                        {
+                            case "accept":
+                                request.Accept = value;
+                                break;
+                            case "connection":
+                                request.Connection = value;
+                                break;
+                            case "content-length":
+                            case "contentlength":
+                                length = Math.Max(length, NumberUtility.Int64(value));
+                                break;
+                            case "content-type":
+                            case "contenttype":
+                                type = value;
+                                break;
+                            case "expect":
+                                request.Expect = value;
+                                break;
+#if !NET20
+                            case "host":
+                                request.Host = value;
+                                break;
+#endif
+                            case "if-modified-since":
+                                var requestIfModifiedSince = ClockUtility.Parse(value);
+                                if (requestIfModifiedSince != null) request.IfModifiedSince = requestIfModifiedSince.Value;
+                                break;
+                            case "referer":
+                            case "referrer":
+                                r = value;
+                                break;
+                            case "transfer-encoding":
+                                request.TransferEncoding = value;
+                                break;
+                            case "user-agent":
+                            case "useragent":
+                                ua = value;
+                                break;
+                            default:
+                                request.Headers.Add(header.Key, header.Value);
+                                break;
+                        }
                     }
                     catch { }
                 }
-                else if (request._data != null && request._data.LongLength > 0L)
+            if (length > 0L) request.ContentLength = length;
+            if (type.NotEmpty()) request.ContentType = type;
+            if (ua.NotEmpty()) request.UserAgent = ua;
+            if (r.NotEmpty()) request.Referer = r;
+
+            if (method == HttpMethod.POST)
+            {
+                var stream = RequestStream;
+                var data = RequestData;
+                if (stream != null)
                 {
-                    http.ContentLength = request._data.Length;
-                    var rs = http.GetRequestStream();
-                    try
-                    {
-                        rs.Write(request._data, 0, request._data.Length);
-                    }
-                    catch (Exception exception) { error = exception; }
+                    var body = request.GetRequestStream();
+                    BytesUtility.Read(stream, body, RequestProgress, Block);
+                }
+                else
+                {
+                    request.ContentLength = data.LongLength;
+                    var body = request.GetRequestStream();
+                    BytesUtility.Write(body, data, RequestProgress, Block);
                 }
             }
 
-            if (error == null) return http;
-            throw error;
+            return request;
         }
 
         /// <exception cref="System.ArgumentNullException"></exception>
@@ -182,123 +276,82 @@ namespace Apewer.Network
         /// <exception cref="System.ObjectDisposedException"></exception>
         /// <exception cref="System.Net.ProtocolViolationException"></exception>
         /// <exception cref="System.Net.WebException"></exception>
-        private static HttpWebResponse CreateResponse(HttpWebRequest request, HttpResponse response)
+        void Parse(HttpWebResponse response)
         {
-            var error = (Exception)null;
+            if (response == null) return;
 
-            // 发起请求。
-            var http = (HttpWebResponse)request.GetResponse();
+            ResponseStatus = ((int)response.StatusCode).ToString();
+            ResponseCached = response.IsFromCache;
 
-            // 读取头。
-            foreach (var key in http.Headers.AllKeys) response._headers[key] = http.Headers[key];
-            response._cached = http.IsFromCache;
-            response._cookies = http.Cookies;
-            response._contentlength = http.ContentLength;
-            response._statuscode = http.StatusCode;
-            response._properties["CharacterSet"] = http.CharacterSet;
-            response._properties["ContentEncoding"] = http.ContentEncoding;
-            response._properties["ContentType"] = http.ContentType;
-            response._properties["LastModified"] = ClockUtility.Lucid(http.LastModified);
-            response._properties["Method"] = http.Method;
-            response._properties["ProtocolVersion"] = http.ProtocolVersion.ToString();
-            response._properties["Url"] = http.ResponseUri.OriginalString;
-            response._properties["Server"] = http.Server;
-            response._properties["StatusDescription"] = http.StatusDescription;
-
-            // 读取内容。
-            var rs = http.GetResponseStream();
-            if (response._stream == null)
+            var headers = new StringPairs();
+            foreach (var key in response.Headers.AllKeys)
             {
-                var memory = new MemoryStream();
-                try
-                {
-                    BytesUtility.Read(rs, memory, response.ProgressCallback);
-                }
-                catch (Exception exception) { error = exception; }
-                response._data = memory.ToArray();
-                memory.Dispose();
-            }
-            else
-            {
-                BytesUtility.Read(rs, response._stream, response.ProgressCallback);
+                var values = response.Headers.GetValues(key);
+                foreach (var value in values) headers.Add(key, value);
             }
 
-            http.Close();
+            var cb = new ArrayBuilder<Cookie>();
+            foreach (var item in response.Cookies)
+            {
+                var cookie = item as Cookie;
+                if (cookie == null) continue;
+                cb.Add(cookie);
+            }
 
-            if (error == null) return http;
-            throw error;
+            var body = response.GetResponseStream();
+            var progress = ResponseProgress;
+            var hasProgress = progress != null;
+            var stream = ResponseStream;
+            if (stream == null) ResponseData = BytesUtility.Read(body);
+            else BytesUtility.Read(body, stream, progress, Block);
+
+            response.Close();
         }
 
-        /// <summary></summary>
-        public Exception LatestException { get { return _lastexception; } }
+        #endregion
 
-        /// <summary></summary>
-        public WebException WebException { get { return _lastexception as WebException; } }
+        #region static
 
-        /// <summary></summary>
-        public Exception Send()
-        {
-            var error = null as Exception;
-            if (_request._locked || _response._locked)
-            {
-                error = new InvalidOperationException("存在已启动的请求，无法继续此次请求。");
-            }
-            else
-            {
-                _request._locked = true;
-                _response._locked = true;
-
-                try
-                {
-                    _lastrequest = CreateRequest(_request);
-                    _lastresponse = CreateResponse(_lastrequest, _response);
-                }
-                catch (Exception exception)
-                {
-                    error = exception;
-                }
-
-                _request._locked = false;
-                _response._locked = false;
-            }
-            _lastexception = error;
-            return error;
-        }
+        const int SimpleTimeout = 30000;
 
         /// <summary>GET</summary>
-        public static HttpClient SimpleGet(string url, int timeout = 30000)
+        public static HttpClient Get(string url, int timeout = 30000)
         {
             var http = new HttpClient();
-            http.Request.Url = url;
-            http.Request.Timeout = timeout;
-            http.Request.Method = HttpMethod.GET;
+            http.Url = url;
+            http.Timeout = timeout;
+            http.Method = HttpMethod.GET;
             http.Send();
             return http;
         }
 
         /// <summary>POST</summary>
-        public static HttpClient SimplePost(string url, byte[] data, int timeout = 30000, string type = "application/octet-stream")
+        public static HttpClient Post(string url, byte[] data, int timeout = 30000, string type = "application/octet-stream")
         {
             var http = new HttpClient();
-            http.Request.Url = url;
-            http.Request.Timeout = timeout;
-            http.Request.Method = HttpMethod.POST;
-            if (type.NotBlank()) http.Request.ContentType = type;
-            http.Request.Data = data ?? BytesUtility.Empty;
+            http.Url = url;
+            http.Timeout = timeout;
+            http.Method = HttpMethod.POST;
+            if (!string.IsNullOrEmpty(type)) http.RequestContentType = type;
+            if (data != null)
+            {
+                http.RequestContentLength = data.LongLength;
+                http.RequestData = data;
+            }
             http.Send();
             return http;
         }
 
         /// <summary>POST text/plain</summary>
-        public static HttpClient SimpleText(string url, string text, int timeout = 30000, string type = "text/plain")
+        public static HttpClient Text(string url, string text, int timeout = 30000, string type = "text/plain")
         {
-            return SimplePost(url, TextUtility.Bytes(text), timeout, type);
+            return Post(url, TextUtility.Bytes(text), timeout, type);
         }
 
         /// <summary>POST application/x-www-form-urlencoded</summary>
-        public static HttpClient SimpleForm(string url, IDictionary<string, string> form, int timeout = 30000)
+        public static HttpClient Form(string url, IDictionary<string, string> form, int timeout = 30000)
         {
-            if (form == null) return SimplePost(url, BytesUtility.Empty, timeout, "application/x-www-form-urlencoded");
+            if (form == null) return Post(url, BytesUtility.Empty, timeout, "application/x-www-form-urlencoded");
 
             var cache = new List<string>();
             foreach (var i in form)
@@ -309,17 +362,14 @@ namespace Apewer.Network
             }
             var text = string.Join("&", cache.ToArray());
             var data = TextUtility.Bytes(text);
-            return SimplePost(url, data, timeout, "application/x-www-form-urlencoded");
+            return Post(url, data, timeout, "application/x-www-form-urlencoded");
         }
 
         /// <summary>POST application/x-www-form-urlencoded</summary>
-        public static HttpClient SimpleForm(string url, TextSet form, int timeout = 30000)
-        {
-            return SimpleForm(url, form.Origin, timeout);
-        }
+        public static HttpClient Form(string url, Dictionary<string, string> form, int timeout = 30000) => Form(url, form as IDictionary<string, string>, timeout);
 
         /// <summary>合并表单参数，不包含 Query 的 ? 符号。</summary>
-        public static string MergeForm(IDictionary<string, string> form)
+        public static string MergeForm(Dictionary<string, string> form)
         {
             if (form == null) return "";
             if (form.Count < 1) return "";
@@ -334,12 +384,7 @@ namespace Apewer.Network
             return text;
         }
 
-        /// <summary>合并表单参数，不包含 Query 的 ? 符号。</summary>
-        public static string MergeForm(TextSet form)
-        {
-            if (form == null) return "";
-            return MergeForm(form.Origin());
-        }
+        #endregion
 
     }
 

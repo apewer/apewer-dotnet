@@ -16,35 +16,26 @@ namespace Apewer.Source
 
         #region Instance
 
-        TableAttribute _attribute = null;
-        bool _independent = false;
-        string _name = null;
-        string _description = null;
-        bool _allprops = false;
+        Type _model = null;
+        TableAttribute _table = null;
         ColumnAttribute _key = null;
         ColumnAttribute _flag = null;
         ColumnAttribute[] _columns = null;
-        Type _model = null;
+        IndexAttribute[] _indexes = null;
 
         private TableStructure() { }
 
-        /// <summary>不依赖 Record 公共属性。</summary>
-        public bool Independent { get => _independent; }
-
-        /// <summary>表名称。</summary>
-        public string Name { get => _name; }
-
-        /// <summary>表的说明信息。</summary>
-        public string Description { get => _description; }
-
-        /// <summary>使用模型的所有属性，自动对属性添加缺少的 Column 特性。</summary>
-        public bool AllProperties { get => _allprops; }
-
-        /// <summary>此结构的特性。</summary>
-        public TableAttribute Attribute { get => _attribute; }
-
         /// <summary>使用此结构的记录模型。</summary>
         public Type Model { get => _model; }
+
+        /// <summary>表特性。</summary>
+        public TableAttribute Table { get => _table; }
+
+        /// <summary>索引。</summary>
+        public IndexAttribute[] Indexed { get => _indexes; }
+
+        /// <summary>列信息。</summary>
+        public ColumnAttribute[] Columns { get => _columns; }
 
         /// <summary>主键。</summary>
         public ColumnAttribute Key { get => _key; }
@@ -52,8 +43,39 @@ namespace Apewer.Source
         /// <summary>记录标记。</summary>
         public ColumnAttribute Flag { get => _flag; }
 
-        /// <summary>列信息。</summary>
-        public ColumnAttribute[] Columns { get => _columns; }
+        /// <summary>从 <see cref="TableStructure"/> 到 Boolean 的隐式转换，判断 <see cref="TableStructure"/> 有效。</summary>
+        /// <remarks>True：存在有效结构时；<br />False：不存在有效结构。</remarks>
+        public static implicit operator bool(TableStructure instance)
+        {
+            if (instance == null) return false;
+            if (instance._model == null) return false;
+            if (instance._columns == null) return false;
+            return true;
+        }
+
+        #endregion
+
+        #region Obsolete
+
+        /// <summary>不依赖 Record 公共属性。</summary>
+        /// <remarks>注意：此属性即将弃用，应改为使用 Table.Independent 属性。</remarks>
+        public bool Independent { get => _table == null ? false : _table.Independent; }
+
+        /// <summary>表的说明信息。</summary>
+        /// <remarks>注意：此属性即将弃用，应改为使用 Table.Description 属性。</remarks>
+        public string Description { get => _table == null ? null : _table.Description; }
+
+        /// <summary>表特性。</summary>
+        /// <remarks>注意：此属性即将弃用，应改为使用 Table 属性。</remarks>
+        public TableAttribute Attribute { get => _table; }
+
+        /// <summary>使用模型的所有属性，对缺少 Column 特性的属性使用默认参数的 Column 特性。</summary>
+        /// <remarks>注意：此属性即将弃用，应改为使用 Table.AllProperties 属性。</remarks>
+        public bool AllProperties { get => _table == null ? false : _table.AllProperties; }
+
+        /// <summary>表名。</summary>
+        /// <remarks>注意：此属性即将弃用，应改为使用 Table.Name 属性。</remarks>
+        public string TableName { get => _table == null ? null : _table.Name; }
 
         #endregion
 
@@ -62,10 +84,10 @@ namespace Apewer.Source
         private static Dictionary<string, TableStructure> _tsc = new Dictionary<string, TableStructure>();
 
         /// <summary>解析表结构。</summary>
-        public static TableStructure Parse<T>(bool useCache = true) where T : IRecord => Parse(typeof(T), useCache);
+        public static TableStructure Parse<T>(bool useCache = true, bool force = false) where T : IRecord => Parse(typeof(T), useCache, force);
 
         /// <summary>解析表结构。</summary>
-        public static TableStructure Parse(Type model, bool useCache = true)
+        public static TableStructure Parse(Type model, bool useCache = true, bool force = false)
         {
             var type = model;
             if (type == null || !type.IsClass || type.IsAbstract) return null;
@@ -82,7 +104,10 @@ namespace Apewer.Source
             }
 
             // 获取 Table Attribute。
-            var ta = TableAttribute.Parse(type);
+            var ta = TableAttribute.Parse(type, useCache, force);
+
+            // 获取索引。
+            var ias = IndexAttribute.Parse(type);
 
             // 遍历所有属性。
             var properties = type.GetProperties();
@@ -117,18 +142,12 @@ namespace Apewer.Source
 
             // 返回结果。
             var ts = new TableStructure();
-            ts._attribute = ta;
+            ts._table = ta;
+            ts._indexes = ias;
             ts._key = key;
             ts._flag = flag;
             ts._columns = columns;
             ts._model = model;
-            if (ta != null)
-            {
-                ts._name = ta.Name;
-                ts._description = ta.Description;
-                ts._allprops = ta.AllProperties;
-                ts._independent = ta.Independent;
-            }
 
             // 加入缓存。
             if (useCache)

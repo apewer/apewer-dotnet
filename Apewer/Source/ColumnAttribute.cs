@@ -11,7 +11,7 @@ namespace Apewer.Source
     /// <remarks>注意：当一个数据模型中存在多个相同的 Field 时，将只有第一个被保留。</remarks>
     [Serializable]
     [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
-    public sealed class ColumnAttribute : Attribute
+    public sealed class ColumnAttribute : Attribute, IToJson
     {
 
         private PropertyInfo _property = null;
@@ -22,6 +22,7 @@ namespace Apewer.Source
         private ColumnType _type;
         private bool _incremental = false;
         private bool _primarykey = false;
+        private bool _noupdate = false;
 
         private bool _independent = false;
         private bool _valid = true;
@@ -82,9 +83,44 @@ namespace Apewer.Source
         public bool Incremental { get => _incremental; }
 
         /// <summary>属性可为 NULL 值。</summary>
-        public bool Nullale { get => _nullable; }
+        public bool Nullable { get => _nullable; }
+
+        /// <summary>在执行 ORM 的 Update 方法时，不包含此属性。</summary>
+        public bool NoUpdate { get => _noupdate; }
 
         #endregion
+
+        /// <summary>生成 Json 对象。</summary>
+        public Json ToJson()
+        {
+            var json = Json.NewObject();
+            json.SetProperty("field", _field);
+            json.SetProperty("type", _type.ToString());
+            json.SetProperty("length", _length);
+
+            if (_property != null)
+            {
+                var property = Json.NewObject();
+                property.SetProperty("name", _property.Name);
+                property.SetProperty("type", _property.PropertyType.FullName);
+
+                json.SetProperty("property", property);
+                json.SetProperty("nullable", _nullable);
+                json.SetProperty("valid", _valid);
+                json.SetProperty("independent", _independent);
+                json.SetProperty("primarykey", _primarykey);
+                json.SetProperty("incremental", _incremental);
+            }
+
+            return json;
+        }
+
+        /// <summary>从 <see cref="ColumnAttribute"/> 到 Boolean 的隐式转换，判断 <see cref="ColumnAttribute"/> 有效。</summary>
+        public static implicit operator bool(ColumnAttribute instance)
+        {
+            if (instance == null) return false;
+            return true;
+        }
 
         /// <summary>解析列特性。</summary>
         /// <remarks>注意：此方法不再抛出异常，当不存在正确的列特性时将返回 NULL 值</remarks>
@@ -120,6 +156,10 @@ namespace Apewer.Source
                 if (pt.Equals(typeof(int)) || pt.Equals(typeof(long))) ca._incremental = true;
             }
             if (!ca._primarykey && RuntimeUtility.Contains<PrimaryKeyAttribute>(property)) ca._primarykey = true;
+
+            // 检查免更新特性。
+            var nu = RuntimeUtility.GetAttribute<NoUpdateAttribute>(property, false);
+            if (nu) ca._noupdate = true;
 
             // 检查列名称。
             if (TextUtility.IsBlank(ca.Field)) ca._field = property.Name;
@@ -174,7 +214,6 @@ namespace Apewer.Source
 
             ca._property = property;
             ca.PropertyName = property.Name;
-            if (ca.PropertyName == "Key" || ca.PropertyName == "Flag") ca._independent = true;
 
             return ca;
         }

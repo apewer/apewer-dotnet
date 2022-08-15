@@ -6,7 +6,7 @@ namespace Apewer.Source
 {
 
     /// <summary>数据库记录通用字段模型。</summary>
-    public interface IRecordMoment
+    public interface IRecordMoment : IRecord
     {
 
         /// <summary>记录的创建时间，值为执行 INSERT INTO 语句时的时间，字段长度不应超过 255 个字符。</summary>

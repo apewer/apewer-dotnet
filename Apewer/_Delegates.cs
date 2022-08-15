@@ -60,6 +60,11 @@ namespace Apewer
     /// <summary>处理 ZIP 提取的目录。</summary>
     public delegate void ZipOnDirectory(string name, DateTime modified);
 
+    /// <summary>日志文件回收程序。</summary>
+    /// <param name="path">日志文件路径。</param>
+    /// <param name="days">日志文件距离今天的天数，例：昨日为 1。</param>
+    public delegate void LogCollector(string path, int days);
+
 #if NET20
 
     /// <summary>封装一个方法，该方法不具有参数，且返回由 TResult 参数指定的类型的值。</summary>

@@ -16,7 +16,7 @@ namespace Apewer.Web
 
         #region Implement
 
-        /// <summary>调用前的检查，可返回错误信息以终止调用。</summary>
+        /// <summary>调用 API 前的检查，可返回错误信息以忽略 POST 内容。</summary>
         public virtual string PreInvoke() { return null; }
 
         /// <summary>读取请求前的检查，可返回错误信息以忽略 POST 内容。</summary>

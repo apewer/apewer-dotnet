@@ -6,7 +6,7 @@ namespace Apewer.Source
 {
 
     /// <summary>数据库记录通用字段模型。</summary>
-    public interface IRecordStamp
+    public interface IRecordStamp : IRecord
     {
 
         /// <summary>记录的创建时间，默认为本地时间。</summary>

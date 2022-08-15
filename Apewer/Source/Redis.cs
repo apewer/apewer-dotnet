@@ -10,7 +10,7 @@ namespace Apewer.Source
 {
 
     /// <summary></summary>
-    public class Redis : IDisposable
+    public sealed class Redis : IDisposable
     {
 
         /// <summary>最大长度。</summary>
@@ -67,8 +67,7 @@ namespace Apewer.Source
             GC.SuppressFinalize(this);
         }
 
-        /// <summary></summary>
-        protected virtual void Dispose(bool disposing)
+        void Dispose(bool disposing)
         {
             if (disposing)
             {

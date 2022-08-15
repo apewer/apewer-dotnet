@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Collections;
+using System.Text;
 
 namespace Apewer
 {
@@ -38,31 +39,6 @@ namespace Apewer
             return null;
         }
 
-        /// <summary>克隆对象，创建新对象。可指定包含对象的属性和字段。</summary>
-        public static T Clone<T>(T current, T failed = default(T), bool properties = true, bool fields = false) where T : new()
-        {
-            if (current == null) return default(T);
-
-            var type = typeof(T);
-            var target = new T();
-            foreach (var property in type.GetProperties())
-            {
-                var getter = property.GetGetMethod();
-                var setter = property.GetSetMethod();
-                if (getter == null || setter == null) continue;
-
-                var value = getter.Invoke(current, null);
-                setter.Invoke(target, new object[] { value });
-            }
-            foreach (var field in type.GetFields())
-            {
-                var value = field.GetValue(current);
-                field.SetValue(target, value);
-            }
-
-            return target;
-        }
-
         /// <summary>对每个属性执行动作。</summary>
         public static void ForEachProperties(object instance, Action<Property> action, bool withNonPublic = true, bool withStatic = false)
         {
@@ -90,7 +66,7 @@ namespace Apewer
 
         #endregion
 
-        #region 反射验证
+        #region Type
 
         /// <summary>判断指定类型可序列化。</summary>
         public static bool CanSerialize(Type type, bool inherit = false)
@@ -107,6 +83,37 @@ namespace Apewer
             if (tas != null && tas.Length > 0) return true;
 
             return false;
+        }
+
+        /// <summary>获取类型的完整名称。</summary>
+        public static string FullName(Type type)
+        {
+            if (type == null) return null;
+            var sb = new StringBuilder();
+
+            var ns = type.Namespace;
+            if (!string.IsNullOrEmpty(ns))
+            {
+                sb.Append(ns);
+                sb.Append(".");
+            }
+
+            var name = type.Name;
+            var g = name.IndexOf('`');
+            if (g > -1) name = name.Substring(0, g);
+            sb.Append(name);
+
+            var gts = type.GetGenericArguments();
+            if (gts != null && gts.Length > 0)
+            {
+                var ts = new List<string>(gts.Length);
+                foreach (var gt in gts) ts.Add(FullName(gt));
+                sb.Append("<");
+                sb.Append(string.Join(",", ts.ToArray()));
+                sb.Append(">");
+            }
+
+            return sb.ToString();
         }
 
         /// <summary>检查类型。</summary>
@@ -222,20 +229,33 @@ namespace Apewer
         /// <exception cref="TargetException"></exception>
         /// <exception cref="TargetInvocationException"></exception>
         /// <exception cref="TargetParameterCountException"></exception>
+        public static object InvokeMethod(object instance, MethodInfo method, object parameter)
+        {
+            if (instance == null || method == null) return null;
+            {
+                var pis = method.GetParameters();
+                if (pis == null || pis.Length < 1) return method.Invoke(instance, null);
+            }
+            return method.Invoke(instance, new object[] { parameter });
+        }
+
+        /// <summary>调用方法。</summary>
+        /// <exception cref="ArgumentException"></exception>
+        /// <exception cref="InvalidOperationException"></exception>
+        /// <exception cref="MethodAccessException"></exception>
+        /// <exception cref="NotSupportedException"></exception>
+        /// <exception cref="TargetException"></exception>
+        /// <exception cref="TargetInvocationException"></exception>
+        /// <exception cref="TargetParameterCountException"></exception>
         public static object InvokeMethod(object instance, MethodInfo method, params object[] parameters)
         {
             if (instance == null || method == null) return null;
             {
                 var pis = method.GetParameters();
-                if (pis == null || pis.Length < 1)
-                {
-                    return method.Invoke(instance, null);
-                }
+                if (pis == null || pis.Length < 1) return method.Invoke(instance, null);
             }
-            {
-                if (parameters == null) return method.Invoke(instance, new object[] { null });
-                return method.Invoke(instance, parameters);
-            }
+            if (parameters == null) return method.Invoke(instance, new object[] { null });
+            return method.Invoke(instance, parameters);
         }
 
         /// <summary>调用泛型对象的 ToString() 方法。</summary>
@@ -704,6 +724,7 @@ namespace Apewer
             get
             {
                 var entry = Assembly.GetEntryAssembly();
+                if (entry == null) return null;
                 var escapedCodeBase = entry.EscapedCodeBase;
                 var uri = new Uri(escapedCodeBase);
                 if (uri.Scheme == "file") return uri.LocalPath + uri.Fragment;
@@ -835,22 +856,66 @@ namespace Apewer
 
         #region System
 
-#if NETSTD || NETCORE
+        /// <summary>结束当前进程。</summary>
+        public static void Exit() => Process.GetCurrentProcess().Kill();
 
         /// <summary>当前操作系统是 Windows。</summary>
-        public static bool IsWindows { get => System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows); }
+        public static bool IsWindows
+        {
+#if NETFRAMEWORK
+            get => Environment.OSVersion.Platform == PlatformID.Win32NT;
+#else
+            get => System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows);
+#endif
+        }
 
         /// <summary>当前操作系统是 OS X 或 macOS。</summary>
-        public static bool IsOSX { get => System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.OSX); }
+        public static bool IsOSX
+        {
+#if NETFRAMEWORK
+            get => Environment.OSVersion.Platform == PlatformID.MacOSX;
+#else
+            get => System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.OSX);
+#endif
+        }
 
         /// <summary>当前操作系统是 Linux。</summary>
-        public static bool IsLinux { get => System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Linux); }
-
+        public static bool IsLinux
+        {
+#if NETFRAMEWORK
+            get => Environment.OSVersion.Platform == PlatformID.Unix;
+#else
+            get => System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Linux);
 #endif
+        }
 
         #endregion
 
         #region Exception
+
+        /// <summary>读取调用堆栈。</summary>
+        public static string[] StackTrace()
+        {
+            var trace = new StackTrace(true);
+            var frames = trace.GetFrames();
+
+            var ab = new ArrayBuilder<string>();
+            foreach (var frame in frames)
+            {
+                // 滤除当前方法。
+
+                var method = frame.GetMethod();
+                if (method == null) continue;
+
+                var type = method.DeclaringType;
+                if (type == null) continue;
+
+                var value = $"{method.DeclaringType.FullName}.{method.Name}";
+                ab.Add(value);
+            }
+
+            return ab.Export();
+        }
 
         internal static string Message(Exception ex)
         {

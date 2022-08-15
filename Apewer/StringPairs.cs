@@ -9,19 +9,30 @@ namespace Apewer
 
     /// <summary></summary>
     [Serializable]
-    public class StringPairs : List<KeyValuePair<string, string>>, IToJson
+    public sealed class StringPairs : List<KeyValuePair<string, string>>, IToJson
     {
 
-        /// <summary></summary>
-        public StringPairs() : base() { }
+        /// <summary>使用 key 选择器时忽略大小写。</summary>
+        /// <remarks>默认值：true</remarks>
+        public bool IngoreCase { get; set; }
 
         /// <summary></summary>
-        public StringPairs(int capacity) : base(capacity) { }
+        public StringPairs() : base()
+        {
+            IngoreCase = true;
+        }
+
+        /// <summary></summary>
+        public StringPairs(int capacity) : base(capacity)
+        {
+            IngoreCase = true;
+        }
 
         /// <summary></summary>
         public string this[string key]
         {
             get { return GetValue(key); }
+            set { SetValue(key, value, true); }
         }
 
         /// <summary>添加项。返回错误信息。</summary>
@@ -104,6 +115,40 @@ namespace Apewer
             }
 
             return null;
+        }
+
+        /// <summary>设置 Key 的 Value。不存在 Key 时添加新元素。</summary>
+        public void SetValue(string key, string value, bool ignoreCase = true)
+        {
+            if (string.IsNullOrEmpty(key)) return;
+
+            // 先精准匹配。
+            for (var i = 0; i < Count; i++)
+            {
+                var item = this[i];
+                if (item.Key == key)
+                {
+                    this[i] = new KeyValuePair<string, string>(key, value);
+                    return;
+                }
+            }
+
+            // 再模糊匹配。
+            if (ignoreCase)
+            {
+                var lower = TextUtility.Lower(key);
+                for (var i = 0; i < Count; i++)
+                {
+                    var item = this[i];
+                    if (TextUtility.Lower(item.Key) == lower)
+                    {
+                        this[i] = new KeyValuePair<string, string>(key, value);
+                        return;
+                    }
+                }
+            }
+
+            Add(new KeyValuePair<string, string>(key, value));
         }
 
         /// <summary>对 Key 升序排序。</summary>

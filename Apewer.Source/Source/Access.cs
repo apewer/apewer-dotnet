@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.OleDb;
+using System.Drawing;
 using System.IO;
 using System.Text;
 using static Apewer.Source.SourceUtility;
@@ -14,7 +15,7 @@ namespace Apewer.Source
 {
 
     /// <summary>用于快速连接 Microsoft Access 数据库的辅助。</summary>
-    public partial class Access
+    public abstract partial class Access
     {
 
         /// <summary>尝试解析 Access 文件的密码。</summary>
@@ -25,20 +26,33 @@ namespace Apewer.Source
 
 #if NETFRAMEWORK
 
-    public partial class Access : DbClient
+    public abstract partial class Access : DbClient
     {
 
         #region 连接
 
+        OleDbConnection _conn = null;
         string _connstr = null;
 
         /// <summary>构造函数。</summary>
-        public Access(string connectrionString, Timeout timeout = null) : base(timeout)
+        internal Access(string connectrionString, Timeout timeout = null) : base(timeout)
         {
             _connstr = connectrionString;
         }
 
-        OleDbConnection OleDbConnection { get => (OleDbConnection)Connection; }
+        /// <summary>使用连接字符串创建数据库连接实例。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentException"></exception>
+        public Access(IDbConnection connection, Timeout timeout = null) : base(timeout)
+        {
+            if (connection == null) throw new ArgumentNullException(nameof(connection), "指定的连接无效。");
+
+            var conn = connection as OleDbConnection;
+            if (conn == null) throw new ArgumentException(nameof(connection), "指定的连接不是支持的类型。");
+
+            _conn = conn;
+            _connstr = conn.ConnectionString;
+        }
 
         #endregion
 
@@ -47,8 +61,10 @@ namespace Apewer.Source
         /// <summary></summary>
         public override string[] ColumnNames(string tableName)
         {
+            if (_conn == null) _conn = new OleDbConnection(_connstr);
+
             // OleDbConnection.GetOleDbSchemaTable(OleDbSchemaGuid.Tables, new object[] { null, null, null, "TABLE" });
-            var table = OleDbConnection.GetOleDbSchemaTable(OleDbSchemaGuid.Columns, new object[] { null, null, tableName.ToString(), null });
+            var table = _conn.GetOleDbSchemaTable(OleDbSchemaGuid.Columns, new object[] { null, null, tableName.ToString(), null });
             using (var query = new Query(table))
             {
                 var names = new ArrayBuilder<string>();
@@ -67,14 +83,14 @@ namespace Apewer.Source
         public override string[] TableNames() => TextColumn("select name from msysobjects where type=1 and flags = 0");
 
         /// <summary></summary>
-        public override string Insert(object record, string table = null)
+        public override string Insert(object record, string table = null, bool adjust = true)
         {
             if (record == null) return "参数无效。";
-            FixProperties(record);
+            if (adjust) FixProperties(record);
 
             var structure = TableStructure.Parse(record.GetType());
             if (structure == null) return "无法解析记录模型。";
-            if (string.IsNullOrEmpty(table)) table = structure.Name;
+            if (string.IsNullOrEmpty(table)) table = structure.TableName;
             if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
             // 排除字段。
@@ -98,26 +114,29 @@ namespace Apewer.Source
                 values.Add("@" + column);
             }
             var sb = new StringBuilder();
-            sb.Append("insert into [", table, "](", string.Join(", ", names.ToArray()), ") ");
+            sb.Append("insert into ", table, "(", string.Join(", ", names.ToArray()), ") ");
             sb.Append("values(", string.Join(", ", values.ToArray()), "); ");
             var sql = sb.ToString();
 
-            var execute = Execute(sql, ps);
+            var execute = Execute(sql, ps, false);
             if (execute.Success) return TextUtility.Empty;
             return execute.Message;
         }
 
         /// <summary></summary>
-        public override string Update(IRecord record, string table = null)
+        public override string Update(IRecord record, string table = null, bool adjust = true)
         {
             if (record == null) return "参数无效。";
-            FixProperties(record);
-            SetUpdated(record);
+            if (adjust)
+            {
+                FixProperties(record);
+                SetUpdated(record);
+            }
 
             var structure = TableStructure.Parse(record.GetType());
             if (structure == null) return "无法解析记录模型。";
             if (structure.Independent) return "无法更新带有 Independent 特性的模型。";
-            if (string.IsNullOrEmpty(table)) table = structure.Name;
+            if (string.IsNullOrEmpty(table)) table = structure.TableName;
             if (string.IsNullOrEmpty(table)) return "表名称无效。";
 
             // 排除字段。
@@ -126,7 +145,7 @@ namespace Apewer.Source
             foreach (var ca in structure.Columns)
             {
                 // 排除不使用 ORM 的属性、自增属性和主键属性。
-                if (ca.Independent || ca.Incremental || ca.PrimaryKey) excluded.Add(ca.Field);
+                if (ca.Independent || ca.Incremental || ca.PrimaryKey || ca.NoUpdate) excluded.Add(ca.Field);
             }
 
             var ps = structure.CreateParameters(record, Parameter, excluded);
@@ -140,9 +159,9 @@ namespace Apewer.Source
                 items.Add(TextUtility.Merge("[", pn, "] = @", pn));
             }
             var key = record.Key.SafeKey();
-            var sql = $"update [{table}] set {string.Join(", ", items.ToArray())} where [{structure.Key.Field}]='{key}'";
+            var sql = $"update {table} set {string.Join(", ", items.ToArray())} where [{structure.Key.Field}]='{key}'";
 
-            var execute = Execute(sql, ps);
+            var execute = Execute(sql, ps, false);
             if (execute.Success) return TextUtility.Empty;
             return execute.Message;
         }
@@ -152,10 +171,14 @@ namespace Apewer.Source
         #region protected
 
         /// <summary></summary>
-        protected override string NewConnectionString() => _connstr;
+        public override string ConnectionString { get => _connstr; }
 
         /// <summary></summary>
-        protected override IDbConnection CreateConnection() => new OleDbConnection();
+        protected override IDbConnection GetConnection()
+        {
+            if (_conn == null) _conn = new OleDbConnection(_connstr);
+            return _conn;
+        }
 
         /// <summary></summary>
         protected override IDataAdapter CreateDataAdapter(IDbCommand command) => new OleDbDataAdapter((OleDbCommand)command);
@@ -164,20 +187,21 @@ namespace Apewer.Source
         protected override IDataParameter CreateParameter() => new OleDbParameter();
 
         /// <summary></summary>
-        protected override string Initialize(TableStructure structure)
+        protected override string Initialize(TableStructure structure, string table)
         {
             var model = structure.Model;
+            if (table.IsEmpty()) table = structure.TableName;
 
             // 检查现存表。
             var exists = false;
             var tables = TableNames();
             if (tables.Length > 0)
             {
-                var lower = structure.Name.ToLower();
-                foreach (var table in tables)
+                var lower = table.ToLower();
+                foreach (var tn in tables)
                 {
-                    if (TextUtility.IsBlank(table)) continue;
-                    if (table.ToLower() == lower)
+                    if (TextUtility.IsEmpty(tn)) continue;
+                    if (tn.ToLower() == lower)
                     {
                         exists = true;
                         break;
@@ -188,7 +212,7 @@ namespace Apewer.Source
             if (exists)
             {
                 // 获取已存在的列名。
-                var columns = ColumnNames(structure.Name);
+                var columns = ColumnNames(table);
                 if (columns.Length > 0)
                 {
                     var lower = new List<string>();
@@ -213,8 +237,8 @@ namespace Apewer.Source
                     var type = Declaration(column);
                     if (string.IsNullOrEmpty(type)) return TextUtility.Merge("类型 ", column.Type.ToString(), " 不受支持。");
 
-                    var sql = TextUtility.Merge("alter table [", structure.Name, "] add ", type, "; ");
-                    var execute = Execute(sql);
+                    var sql = TextUtility.Merge("alter table [", table, "] add ", type, "; ");
+                    var execute = Execute(sql, null, false);
                     if (execute.Success == false) return execute.Message;
                 }
                 return TextUtility.Empty;
@@ -238,8 +262,8 @@ namespace Apewer.Source
                     sqlcolumns.Add(type);
                 }
                 if (sqlcolumns.Count < 1) return $"无法对类型 {model.FullName} 创建表：没有定义任何字段。";
-                var sql = TextUtility.Merge("create table [", structure.Name, "](", string.Join(", ", sqlcolumns.ToArray()), "); ");
-                var execute = Execute(sql);
+                var sql = TextUtility.Merge("create table [", table, "](", string.Join(", ", sqlcolumns.ToArray()), "); ");
+                var execute = Execute(sql, null, false);
                 if (execute.Success) return TextUtility.Empty;
                 return execute.Message;
             }
@@ -462,7 +486,7 @@ namespace Apewer.Source
     }
 
     /// <summary>使用 Microsoft.Jet.OLEDB.4.0 访问 Access 97 - 2003 数据库文件。</summary>
-    public class AccessJet4 : Access
+    public sealed class AccessJet4 : Access
     {
 
         const string JetOleDB4 = "microsoft.jet.oledb.4.0";
@@ -471,10 +495,15 @@ namespace Apewer.Source
         public AccessJet4(string path, string pass = null, string jo = null, Timeout timeout = null)
             : base(GenerateCS(JetOleDB4, path, pass, jo), timeout) { }
 
+        /// <summary>使用连接字符串创建数据库连接实例。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentException"></exception>
+        public AccessJet4(IDbConnection connection, Timeout timeout = null) : base(connection, timeout) { }
+
     }
 
     /// <summary>使用 Microsoft.ACE.OLEDB.12.0 访问 Access 2007 数据库文件。</summary>
-    public class AccessAce12 : Access
+    public sealed class AccessAce12 : Access
     {
 
         const string AceOleDB12 = "microsoft.ace.oledb.12.0";
@@ -482,6 +511,11 @@ namespace Apewer.Source
         /// <summary>创建 Access 类的新实例。</summary>
         public AccessAce12(string path, string pass = null, string jo = null, Timeout timeout = null)
             : base(GenerateCS(AceOleDB12, path, pass, jo), timeout) { }
+
+        /// <summary>使用连接字符串创建数据库连接实例。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentException"></exception>
+        public AccessAce12(IDbConnection connection, Timeout timeout = null) : base(connection, timeout) { }
 
     }
 

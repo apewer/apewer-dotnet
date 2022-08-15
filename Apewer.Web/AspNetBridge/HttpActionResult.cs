@@ -34,6 +34,18 @@ namespace Apewer.AspNetBridge
             Cookies = new StringPairs();
         }
 
+        internal ApiModel ToModel()
+        {
+            var har = this;
+            if (har == null) return new ApiStatusModel(204);
+            var model = new ApiBytesModel();
+            model.Status = har.Status;
+            model.Bytes = har.Bytes;
+            model.ContentType = har.ContentType;
+            model.Attachment = har.Attachment;
+            return model;
+        }
+
     }
 
 }

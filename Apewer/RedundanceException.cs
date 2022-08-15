@@ -35,6 +35,9 @@ namespace Apewer
         /// <summary></summary>
         public override string Message { get { return _message; } }
 
+        /// <summary>从 <see cref="RedundanceException"/> 到 Boolean 的隐式转换，判断 <see cref="RedundanceException"/> 有效。</summary>
+        public static implicit operator bool(RedundanceException instance) => instance != null;
+
     }
 
 }

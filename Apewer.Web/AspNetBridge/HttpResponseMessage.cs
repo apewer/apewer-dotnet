@@ -8,7 +8,7 @@ namespace Apewer.AspNetBridge
 {
 
     /// <summary></summary>
-    public class HttpResponseMessage : IDisposable
+    public class HttpResponseMessage
     {
 
         /// <summary></summary>
@@ -16,10 +16,6 @@ namespace Apewer.AspNetBridge
 
         /// <summary></summary>
         public HttpStatusCode StatusCode { get; set; }
-
-        private string ReasonPhrase { get; set; }
-
-        private bool IsSuccessStatusCode { get { var code = (int)StatusCode; return code >= 200 && code <= 299; } }
 
         /// <exception cref="ArgumentOutOfRangeException"></exception>
         public HttpResponseMessage(HttpStatusCode statusCode = HttpStatusCode.OK)
@@ -32,17 +28,25 @@ namespace Apewer.AspNetBridge
         /// <summary></summary>
         public override string ToString() => "";
 
-        private bool ContainsNewLineCharacter(string value)
-        {
-            foreach (char c in value)
-            {
-                if (c == '\r' || c == '\n') return true;
-            }
-            return false;
-        }
-
         /// <summary></summary>
-        public void Dispose() { }
+        internal ApiModel ToModel()
+        {
+            var hrm = this;
+            if (hrm == null) return new ApiStatusModel(204);
+            if (hrm.Content == null) return new ApiStatusModel(204);
+
+            var stream = hrm.Content.Stream;
+            if (stream == null) return new ApiStatusModel(204);
+
+            var model = new ApiStreamModel(stream);
+            model.Status = (int)hrm.StatusCode;
+            if (hrm.Content.Headers != null)
+            {
+                if (hrm.Content.Headers.ContentType != null) model.ContentType = hrm.Content.Headers.ContentType.MediaType;
+                if (hrm.Content.Headers.ContentDisposition != null) model.Attachment = hrm.Content.Headers.ContentDisposition.FileName;
+            }
+            return model;
+        }
 
     }
 

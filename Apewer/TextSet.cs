@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Collections;
 
 #if !NET20
 using System.Dynamic;
@@ -11,33 +12,31 @@ namespace Apewer
 
     /// <summary>文本字典模型。</summary>
     [Serializable]
-    public class TextSet
-#if !NET20
-        : DynamicObject
+
+#if NET20
+    public partial class TextSet
+#else
+    public partial class TextSet : DynamicObject
+
 #endif
     {
 
-        [NonSerialized]
-        private const string Null = "";
+        const string Null = "";
+        bool _autotrim = false;
+        bool _locked = false;
+        Dictionary<string, string> _origin;
 
-        private Dictionary<string, string> _origin;
-
-        private bool _autotrim = false;
-
-        private bool _locked = false;
+        #region properties
 
         /// <summary>获取或设置字典内容。</summary>
-        public string this[string key]
-        {
-            get { return Get(key); }
-            set { Set(key, value); }
-        }
+        public string this[string key] { get { return Get(key); } set { Set(key, value); } }
 
         /// <summary>获取字典。</summary>
-        internal Dictionary<string, string> Origin
-        {
-            get { return _origin; }
-        }
+        internal Dictionary<string, string> Origin { get { return _origin; } }
+
+        #endregion
+
+        #region ctor
 
         internal bool Locked { get { return _locked; } set { _locked = value; } }
 
@@ -60,6 +59,10 @@ namespace Apewer
                 }
             }
         }
+
+        #endregion
+
+        #region methods
 
         /// <summary>构造函数。</summary>
         public TextSet(bool autotrim = false)
@@ -122,6 +125,20 @@ namespace Apewer
             return true;
         }
 
+        #endregion
+
+        #region operator
+
+        /// <summary></summary>
+        public static implicit operator TextSet(Dictionary<string, string> dictionary) => new TextSet(dictionary, false);
+
+        /// <summary></summary>
+        public static implicit operator Dictionary<string, string>(TextSet set) => set?._origin;
+
+        #endregion
+
+        #region dynamic
+
 #if !NET20
 
         /// <summary></summary>
@@ -138,7 +155,15 @@ namespace Apewer
             return Set(binder.Name, value as string);
         }
 
+        /// <summary></summary>
+        public override IEnumerable<string> GetDynamicMemberNames()
+        {
+            return _origin.Keys;
+        }
+
 #endif
+
+        #endregion
 
     }
 

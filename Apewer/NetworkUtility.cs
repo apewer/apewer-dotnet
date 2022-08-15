@@ -62,12 +62,17 @@ namespace Apewer
         {
             try
             {
-                var addresses = Dns.GetHostEntry(server).AddressList;
-                if (addresses.Length > 0)
+                var ipa = null as IPAddress;
+                var parseIP = IPAddress.TryParse(server, out ipa);
+                if (!parseIP)
                 {
-                    var endpoint = new IPEndPoint(addresses[0], port);
-                    return GetUtcFromNtp(endpoint, timeout);
+                    var addresses = Dns.GetHostEntry(server).AddressList;
+                    if (addresses.Length > 0) ipa = addresses[0];
                 }
+                if (ipa == null) return null;
+
+                var endpoint = new IPEndPoint(ipa, port);
+                return GetUtcFromNtp(endpoint, timeout);
             }
             catch { }
             return null;
@@ -293,35 +298,39 @@ namespace Apewer
 
         #region HTTP
 
-        /// <summary>GET</summary>
-        public static HttpClient HttpGet(string url, int timeout = 30000)
+        /// <summary>解析 HTTP 方法。</summary>
+        public static HttpMethod ParseHttpMethod(string method)
         {
-            return HttpClient.SimpleGet(url, timeout);
+            if (!string.IsNullOrEmpty(method))
+            {
+                var upper = TextUtility.Upper(method);
+                if (upper.Contains("OPTIONS")) return HttpMethod.OPTIONS;
+                else if (upper.Contains("POST")) return HttpMethod.POST;
+                else if (upper.Contains("GET")) return HttpMethod.GET;
+                else if (upper.Contains("CONNECT")) return HttpMethod.CONNECT;
+                else if (upper.Contains("DELETE")) return HttpMethod.DELETE;
+                else if (upper.Contains("HEAD")) return HttpMethod.HEAD;
+                else if (upper.Contains("PATCH")) return HttpMethod.PATCH;
+                else if (upper.Contains("PUT")) return HttpMethod.PUT;
+                else if (upper.Contains("TRACE")) return HttpMethod.TRACE;
+            }
+            return HttpMethod.NULL;
         }
+
+        /// <summary>GET</summary>
+        public static HttpClient HttpGet(string url, int timeout = 30000) => HttpClient.Get(url, timeout);
 
         /// <summary>POST</summary>
-        public static HttpClient HttpPost(string url, byte[] data, int timeout = 30000, string type = "application/octet-stream")
-        {
-            return HttpClient.SimplePost(url, data, timeout, type);
-        }
+        public static HttpClient HttpPost(string url, byte[] data, int timeout = 30000, string type = "application/octet-stream") => HttpClient.Post(url, data, timeout, type);
 
         /// <summary>POST text/plain</summary>
-        public static HttpClient HttpPost(string url, string text, int timeout = 30000, string type = "text/plain")
-        {
-            return HttpClient.SimpleText(url, text, timeout, type);
-        }
+        public static HttpClient HttpPost(string url, string text, int timeout = 30000, string type = "text/plain") => HttpClient.Text(url, text, timeout, type);
 
         /// <summary>POST application/x-www-form-urlencoded</summary>
-        public static HttpClient HttpPost(string url, IDictionary<string, string> form, int timeout = 30000)
-        {
-            return HttpClient.SimpleForm(url, form, timeout);
-        }
+        public static HttpClient HttpPost(string url, IDictionary<string, string> form, int timeout = 30000) => HttpClient.Form(url, form, timeout);
 
         /// <summary>POST application/x-www-form-urlencoded</summary>
-        public static HttpClient HttpPost(string url, TextSet form, int timeout = 30000)
-        {
-            return HttpClient.SimpleForm(url, form, timeout);
-        }
+        public static HttpClient HttpPost(string url, Dictionary<string, string> form, int timeout = 30000) => HttpClient.Form(url, form, timeout);
 
         /// <summary>获取 HTTP 状态的文本。</summary>
         public static string HttpStatusDescription(int code)
@@ -386,7 +395,7 @@ namespace Apewer
             if (string.IsNullOrEmpty(extension)) return Default;
 
             var split = extension.Split('.');
-            var lower = split.Length > 0 ? null : split[split.Length -1].Lower();
+            var lower = split.Length < 1 ? null : split[split.Length - 1].Lower();
             switch (lower)
             {
                 // text/plain; charset=utf-8
@@ -445,6 +454,7 @@ namespace Apewer
                 case "m4v": return "video/x-m4v";
                 case "mid": return "audio/midi";
                 case "midi": return "audio/midi";
+                case "mkv": return "video/x-matroska";
                 case "mng": return "video/x-mng";
                 case "mov": return "video/quicktime";
                 case "mp3": return "audio/mpeg";
