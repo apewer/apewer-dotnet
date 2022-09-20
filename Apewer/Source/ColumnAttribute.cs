@@ -116,17 +116,13 @@ namespace Apewer.Source
         }
 
         /// <summary>从 <see cref="ColumnAttribute"/> 到 Boolean 的隐式转换，判断 <see cref="ColumnAttribute"/> 有效。</summary>
-        public static implicit operator bool(ColumnAttribute instance)
-        {
-            if (instance == null) return false;
-            return true;
-        }
+        public static implicit operator bool(ColumnAttribute instance) => instance != null;
 
         /// <summary>解析列特性。</summary>
         /// <remarks>注意：此方法不再抛出异常，当不存在正确的列特性时将返回 NULL 值</remarks>
-        public static ColumnAttribute Parse(Type type, PropertyInfo property, TableAttribute ta)
+        public static ColumnAttribute Parse(PropertyInfo property, bool force = false)
         {
-            if (type == null || property == null || ta == null) return null;
+            if (property == null) return null;
 
             // 属性带有 Independent 特性。
             if (property.Contains<IndependentAttribute>()) return null;
@@ -137,7 +133,7 @@ namespace Apewer.Source
                 var cas = property.GetCustomAttributes(typeof(ColumnAttribute), false);
                 if (cas.LongLength < 1L)
                 {
-                    if (!ta.AllProperties) return null;
+                    if (!force) return null;
                     ca = new ColumnAttribute();
                 }
                 else ca = (ColumnAttribute)cas[0];
@@ -248,6 +244,8 @@ namespace Apewer.Source
             sorted.AddRange(temp);
             return sorted.ToArray();
         }
+
+        internal void SetPrimaryKey() => _primarykey = true;
 
     }
 

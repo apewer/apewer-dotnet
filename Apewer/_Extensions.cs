@@ -5,12 +5,12 @@ using Apewer.Web;
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Collections.Specialized;
 using System.Data;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Text;
+using System.Collections.Specialized;
 
 #if !NET20
 using System.Dynamic;
@@ -66,7 +66,7 @@ public static class Extensions
     /// <param name="obj">要设置属性的对象。</param>
     /// <param name="value">属性值。</param>
     /// <exception cref="ArgumentNullException"></exception>
-    public static void SetValue(this PropertyInfo property , object obj, object value)
+    public static void SetValue(this PropertyInfo property, object obj, object value)
     {
         if (property == null) throw new ArgumentNullException(nameof(property));
         property.SetValue(obj, value, null);
@@ -278,7 +278,7 @@ public static class Extensions
 
     /// <summary>从毫秒时间戳获取 DateTime 对象。发生异常且不允许异常时将返回 1970-01-01 00:00:00.000。</summary>
     /// <exception cref="ArgumentOutOfRangeException"></exception>
-    public static DateTime DateTime(this long stamp, bool throwException = true) => ClockUtility.FromStamp(stamp, throwException);
+    public static DateTime DateTime(this long stamp, DateTimeKind kind = DateTimeKind.Unspecified, bool throwException = true) => ClockUtility.FromStamp(stamp, kind, throwException);
 
     #endregion
 
@@ -437,55 +437,55 @@ public static class Extensions
     }
 
     /// <summary>添加元素。</summary>
-    public static bool Add<TKey, TValue>(this IList<KeyValuePair<TKey, TValue>> @this, TKey key, TValue value) => CollectionHelper.Add<TKey, TValue>(@this, key, value);
+    public static bool Add<TKey, TValue>(this IList<KeyValuePair<TKey, TValue>> @this, TKey key, TValue value) => CollectionUtility.Add<TKey, TValue>(@this, key, value);
 
     /// <summary>判断集合为空。</summary>
-    public static bool IsEmpty<T>(this IEnumerable<T> @this) => CollectionHelper.IsEmpty(@this);
+    public static bool IsEmpty<T>(this IEnumerable<T> @this) => CollectionUtility.IsEmpty(@this);
 
     /// <summary>判断集合存在元素。</summary>
-    public static bool NotEmpty<T>(this IEnumerable<T> @this) => CollectionHelper.NotEmpty(@this);
+    public static bool NotEmpty<T>(this IEnumerable<T> @this) => CollectionUtility.NotEmpty(@this);
 
     /// <summary>检查集合是否包含 item。</summary>
-    public static bool Contains<T>(this IEnumerable<T> @this, T item) => CollectionHelper.Contains(@this, item);
+    public static bool Contains<T>(this IEnumerable<T> @this, T item) => CollectionUtility.Contains(@this, item);
 
     /// <summary>获取 item 在集合中的偏移位置，不存在时返回 -1。</summary>
-    public static int IndexOf<T>(this IEnumerable<T> objects, T item) => CollectionHelper.IndexOf(objects, item);
+    public static int IndexOf<T>(this IEnumerable<T> objects, T item) => CollectionUtility.IndexOf(objects, item);
 
     /// <summary>获取集合中元素的数量。</summary>
-    public static int Count<T>(this IEnumerable<T> @this) => CollectionHelper.Count(@this);
+    public static int Count<T>(this IEnumerable<T> @this) => CollectionUtility.Count(@this);
 
     /// <summary>对元素去重，且去除 NULL 值。</summary>
-    public static T[] Distinct<T>(this IEnumerable<T> @this) => CollectionHelper.Distinct(@this);
+    public static T[] Distinct<T>(this IEnumerable<T> @this) => CollectionUtility.Distinct(@this);
 
     /// <summary>获取可枚举集合的部分元素。</summary>
-    public static T[] Slice<T>(this IEnumerable<T> @this, int start = 0, int count = -1, Func<T> stuffer = null) => CollectionHelper.Slice<T>(@this, start, count, stuffer);
+    public static T[] Slice<T>(this IEnumerable<T> @this, int start = 0, int count = -1, Func<T> stuffer = null) => CollectionUtility.Slice<T>(@this, start, count, stuffer);
 
     /// <summary>安全转换为 List&lt;<typeparamref name="T"/>&gt; 对象。可指定排除 NULL 值元素。</summary>
-    public static List<T> List<T>(this IEnumerable<T> @this, bool excludeNull = false) => CollectionHelper.ToList<T>(@this, excludeNull);
+    public static List<T> List<T>(this IEnumerable<T> @this, bool excludeNull = false) => CollectionUtility.List<T>(@this, excludeNull);
 
     /// <summary>安全转换为 &lt;<typeparamref name="T"/>&gt;[] 对象。可指定排除 NULL 值元素。</summary>
-    public static T[] Array<T>(IEnumerable<T> @this, bool excludeNull = false) => CollectionHelper.ToArray<T>(@this, excludeNull);
+    public static T[] Array<T>(IEnumerable<T> @this, bool excludeNull = false) => CollectionUtility.Array<T>(@this, excludeNull);
 
     /// <summary>对列表中的元素排序。</summary>
-    public static List<T> Sort<T>(this List<T> @this, Func<T, T, int> comparison) => CollectionHelper.Sort(@this, comparison);
+    public static List<T> Sort<T>(this List<T> @this, Func<T, T, int> comparison) => CollectionUtility.Sort(@this, comparison);
 
     /// <summary>对字典中的键排序。</summary>
-    public static Dictionary<TKey, TValue> SortKey<TKey, TValue>(this Dictionary<TKey, TValue> @this, Func<TKey, TKey, int> comparison) => CollectionHelper.SortKey(@this, comparison);
+    public static Dictionary<TKey, TValue> SortKey<TKey, TValue>(this Dictionary<TKey, TValue> @this, Func<TKey, TKey, int> comparison) => CollectionUtility.SortKey(@this, comparison);
 
     /// <summary>对字典中的键排序。</summary>
-    public static Dictionary<TKey, TValue> SortKey<TKey, TValue>(this Dictionary<TKey, TValue> @this) where TKey : IComparable<TKey> => CollectionHelper.SortKey(@this, (a, b) => a.CompareTo(b));
+    public static Dictionary<TKey, TValue> SortKey<TKey, TValue>(this Dictionary<TKey, TValue> @this) where TKey : IComparable<TKey> => CollectionUtility.SortKey(@this, (a, b) => a.CompareTo(b));
 
     /// <summary>对字典中的值排序。</summary>
-    public static Dictionary<TKey, TValue> SortValue<TKey, TValue>(this Dictionary<TKey, TValue> @this, Func<TValue, TValue, int> comparison) => CollectionHelper.SortValue(@this, comparison);
+    public static Dictionary<TKey, TValue> SortValue<TKey, TValue>(this Dictionary<TKey, TValue> @this, Func<TValue, TValue, int> comparison) => CollectionUtility.SortValue(@this, comparison);
 
     /// <summary>对字典中的值排序。</summary>
-    public static Dictionary<TKey, TValue> SortValue<TKey, TValue>(this Dictionary<TKey, TValue> @this) where TValue : IComparable<TValue> => CollectionHelper.SortValue(@this, (a, b) => a.CompareTo(b));
+    public static Dictionary<TKey, TValue> SortValue<TKey, TValue>(this Dictionary<TKey, TValue> @this) where TValue : IComparable<TValue> => CollectionUtility.SortValue(@this, (a, b) => a.CompareTo(b));
 
     /// <summary>获取集合中的第一个元素。可指定失败时的默认返回值。</summary>
-    public static T First<T>(this IEnumerable<T> collection, T failed = default(T)) => CollectionHelper.First(collection, failed);
+    public static T First<T>(this IEnumerable<T> collection, T failed = default(T)) => CollectionUtility.First(collection, failed);
 
     /// <summary>获取集合中的最后一个元素。可指定失败时的默认返回值。</summary>
-    public static T Last<T>(this IEnumerable<T> collection, T failed = default(T)) => CollectionHelper.Last(collection, failed);
+    public static T Last<T>(this IEnumerable<T> collection, T failed = default(T)) => CollectionUtility.Last(collection, failed);
 
     /// <summary>生成 StringPairs 对象实例为副本。</summary>
     public static StringPairs StringPairs(this NameValueCollection @this) => Apewer.StringPairs.From(@this);
@@ -604,19 +604,10 @@ public static class Extensions
     public static void Json(this ApiResponse @this, Json json, bool indented = true, bool camel = false) => ApiUtility.Model(@this, new ApiJsonModel(json, camel, indented));
 
     /// <summary>输出文件。</summary>
-    public static void File(this ApiResponse @this, string path, string name = null) => ApiUtility.Model(@this, new ApiFileModel(path, name));
+    public static void File(this ApiResponse @this, string path) => ApiUtility.Model(@this, new ApiFileModel(path));
 
     /// <summary>重定向。</summary>
     public static void Redirect(this ApiResponse @this, string location) => ApiUtility.Model(@this, new ApiRedirectModel() { Location = location });
-
-    /// <summary>设置响应，当发生错误时设置响应。返回错误信息。</summary>
-    public static string Set(this ApiResponse @this, IList list, bool lower = true, int depth = -1, bool force = false) => ApiUtility.Respond(@this, list, lower, depth, force);
-
-    /// <summary>设置响应，当发生错误时设置响应。返回错误信息。</summary>
-    public static string Set(this ApiResponse @this, IRecord record, bool lower = true) => ApiUtility.Respond(@this, record, lower);
-
-    /// <summary>设置响应，当发生错误时设置响应。返回错误信息。</summary>
-    public static string Set(this ApiResponse @this, Json data, bool lower = true) => ApiUtility.Respond(@this, data, lower);
 
     #endregion
 

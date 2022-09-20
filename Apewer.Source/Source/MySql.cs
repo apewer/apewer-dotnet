@@ -1,24 +1,18 @@
 ﻿#if MYSQL_6_9 || MYSQL_6_10
 
-/* 2021.11.07 */
-
 using Externals.MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Drawing;
-using System.Net;
-using System.Security.Cryptography.X509Certificates;
 using System.Text;
-using System.Transactions;
 
 using static Apewer.Source.SourceUtility;
 
 namespace Apewer.Source
 {
 
-    /// <summary></summary>
-    public sealed class MySql : DbClient
+    /// <summary>连接 MySQL 数据库的客户端。</summary>
+    public class MySql : DbClient
     {
 
         #region connection
@@ -47,13 +41,13 @@ namespace Apewer.Source
         }
 
         /// <summary>构建连接字符串以创建实例。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
         public MySql(string address, string store, string user, string pass, Timeout timeout = null) : base(timeout)
         {
-            var a = address ?? "";
-            var s = store ?? "";
-            var u = user ?? "";
-            var p = pass ?? "";
-            var cs = $"server={a}; database={s}; uid={u}; pwd={p}; ";
+            if (string.IsNullOrEmpty(address)) throw new ArgumentNullException(nameof(address));
+            if (string.IsNullOrEmpty(store)) store = "mysql";
+            if (string.IsNullOrEmpty(user)) user = "root";
+            var cs = $"server={address}; database={store}; uid={user}; pwd={pass ?? ""}; ";
             _connstr = cs;
         }
 
@@ -96,7 +90,7 @@ namespace Apewer.Source
         {
             var store = StoreName();
             var sql = $"select table_name from information_schema.tables where table_schema='{store}' and table_type='base table'";
-            return TextColumn(sql);
+            return QueryStrings(sql);
         }
 
         /// <summary></summary>
@@ -105,7 +99,7 @@ namespace Apewer.Source
             var store = StoreName();
             var table = TextUtility.AntiInject(tableName);
             var sql = $"select column_name from information_schema.columns where table_schema='{store}' and table_name='{table}'";
-            return TextColumn(sql);
+            return QueryStrings(sql);
         }
 
         /// <summary></summary>
@@ -302,21 +296,21 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        protected override string KeysSql(string tableName, string keyField, string flagField, long flagValue)
+        protected override string Keys(string tableName, string keyField, string flagField, long flagValue)
         {
             if (flagValue == 0) return $"select `{keyField}` from `{tableName}`";
             else return $"select `{keyField}` from `{tableName}` where `{flagField}` = {flagValue}";
         }
 
         /// <summary></summary>
-        protected override string RecordSql(string tableName, string keyField, string keyValue, string flagField, long flagValue)
+        protected override string Get(string tableName, string keyField, string keyValue, string flagField, long flagValue)
         {
             if (flagValue == 0) return $"select * from `{tableName}` where `{keyField}` = '{keyValue}' limit 1";
             else return $"select * from `{tableName}` where `{keyField}` = '{keyValue}' and `{flagField}` = {flagValue} limit 1";
         }
 
         /// <summary></summary>
-        protected override string RecordsSql(string tableName, string flagField, long flagValue)
+        protected override string List(string tableName, string flagField, long flagValue)
         {
             if (flagValue == 0) return $"select * from `{tableName}`";
             else return $"select * from `{tableName}` where `{flagField}` = {flagValue}";
@@ -333,27 +327,31 @@ namespace Apewer.Source
         {
             var store = StoreName();
             var sql = $"select table_name from information_schema.tables where table_schema='{store}' and table_type='view'";
-            return TextColumn(sql);
+            return QueryStrings(sql);
         }
 
         /// <summary>获取记录。</summary>
         /// <param name="model">填充的记录模型。</param>
         /// <param name="skip">要跳过的记录数，可用最小值为 0。</param>
         /// <param name="count">要获取的记录数，可用最小值为 1。</param>
-        public Result<T[]> Range<T>(Type model, int skip, int count) where T : class, new()
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentOutOfRangeException"></exception>
+        /// <exception cref="ModelException"></exception>
+        public T[] Range<T>(Type model, int skip, int count) where T : class, new()
         {
-            if (model == null) return new Result<T[]>("参数 model 无效。");
-            if (skip < 0) return new Result<T[]>("参数 skip 超出了范围。");
-            if (count < 1) return new Result<T[]>("参数 count 超出了范围。");
+            if (model == null) throw new ArgumentNullException(nameof(model));
+            if (skip < 0) throw new ArgumentOutOfRangeException(nameof(skip));
+            if (count < 1) throw new ArgumentOutOfRangeException(nameof(count));
 
             var ts = TableStructure.Parse(model);
-            if (ts.TableName.IsEmpty()) return new Result<T[]>($"无法解析类型 {model.FullName}。");
+            if (ts.TableName.IsEmpty()) throw ModelException.InvalidTableName(model);
 
             var sql = $"select * from `{ts.TableName}` limit {skip}, {count}";
             using (var query = Query(sql))
             {
-                if (!query.Success) return new Result<T[]>(query.Message);
-                return new Result<T[]>(query.Fill<T>());
+                if (!query.Success) throw new SqlException(query, sql);
+                var array = query.Fill<T>();
+                return array;
             }
         }
 

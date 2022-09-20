@@ -1,15 +1,10 @@
-﻿/* 2021.12.07 */
-
-using Apewer;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.Common;
+using System.Data.SqlClient;
 using System.Text;
 
 using static Apewer.Source.SourceUtility;
-using System.Data.SqlClient;
-using System.IO;
 
 #if NETFRAMEWORK
 using System.Data.Sql;
@@ -18,9 +13,9 @@ using System.Data.Sql;
 namespace Apewer.Source
 {
 
-    /// <summary></summary>
+    /// <summary>连接 SQL Server 数据库的客户端。</summary>
     [Serializable]
-    public sealed class SqlClient : DbClient
+    public class SqlClient : DbClient
     {
 
         #region connection
@@ -49,18 +44,18 @@ namespace Apewer.Source
         }
 
         /// <summary>使用连接凭据创建数据库连接实例。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
         public SqlClient(string address, string store, string user, string pass, Timeout timeout = null) : base(timeout)
         {
-            var a = address ?? "";
-            var s = store ?? "";
-            var u = user ?? "";
-            var p = pass ?? "";
-            var cs = $"data source = {a}; initial catalog = {s}; ";
-            if (string.IsNullOrEmpty(u)) cs += "integrated security = sspi; ";
+            if (address.IsEmpty()) throw new ArgumentNullException(nameof(address));
+            if (store.IsEmpty()) store = "master";
+
+            var cs = $"data source = {address ?? ""}; initial catalog = {store}; ";
+            if (string.IsNullOrEmpty(user)) cs += "integrated security = sspi; ";
             else
             {
-                cs += $"user id = {u}; ";
-                if (!string.IsNullOrEmpty(p)) cs += $"password = {p}; ";
+                cs += $"user id = {user}; ";
+                if (!string.IsNullOrEmpty(pass)) cs += $"password = {pass}; ";
             }
             if (timeout != null) cs += $"connection timeout = {timeout.Connect}; ";
 
@@ -80,13 +75,13 @@ namespace Apewer.Source
         #region override
 
         /// <summary>查询数据库中的所有表名。</summary>
-        public override string[] TableNames() => TextColumn("select [name] from [sysobjects] where [type] = 'u' order by [name]");
+        public override string[] TableNames() => QueryStrings("select [name] from [sysobjects] where [type] = 'u' order by [name]");
 
         /// <summary>查询数据库实例中的所有数据库名。</summary>
-        public override string[] StoreNames() => TextColumn("select [name] from [master]..[sysdatabases] order by [name]", new string[] { "master", "model", "msdb", "tempdb" });
+        public override string[] StoreNames() => QueryStrings("select [name] from [master]..[sysdatabases] order by [name]", new string[] { "master", "model", "msdb", "tempdb" });
 
         /// <summary>查询表中的所有列名。</summary>
-        public override string[] ColumnNames(string tableName) => TextColumn($"select [name] from [syscolumns] where [id] = object_id('{TextUtility.AntiInject(tableName)}')");
+        public override string[] ColumnNames(string tableName) => QueryStrings($"select [name] from [syscolumns] where [id] = object_id('{TextUtility.AntiInject(tableName)}')");
 
         /// <summary>创建表，当表不存在时创建表，当现存表中缺少模型中属性对应的列时增加列。成功时返回空字符串，发生异常时返回异常信息。</summary>
         protected override string Initialize(TableStructure structure, string table)
@@ -273,21 +268,21 @@ namespace Apewer.Source
         protected override IDataParameter CreateParameter() => new SqlParameter();
 
         /// <summary></summary>
-        protected override string KeysSql(string tableName, string keyField, string flagField, long flagValue)
+        protected override string Keys(string tableName, string keyField, string flagField, long flagValue)
         {
             if (flagValue == 0) return $"select [{keyField}] from [{tableName}]";
             else return $"select [{keyField}] from [{tableName}] where [{flagField}] = {flagValue}";
         }
 
         /// <summary></summary>
-        protected override string RecordSql(string tableName, string keyField, string keyValue, string flagField, long flagValue)
+        protected override string Get(string tableName, string keyField, string keyValue, string flagField, long flagValue)
         {
             if (flagValue == 0) return $"select top 1 * from [{tableName}] where [{keyField}] = '{keyValue}'";
             else return $"select top 1 * from [{tableName}] where [{keyField}] = '{keyValue}' and [{flagField}] = {flagValue}";
         }
 
         /// <summary></summary>
-        protected override string RecordsSql(string tableName, string flagField, long flagValue)
+        protected override string List(string tableName, string flagField, long flagValue)
         {
             if (flagValue == 0) return $"select * from [{tableName}]";
             else return $"select * from [{tableName}] where [{flagField}] = {flagValue}";
@@ -320,6 +315,7 @@ namespace Apewer.Source
         /// <summary>批量插入，必须在 DataTable 中指定表名，或指定 tableName 参数。</summary>
         /// <exception cref="ArgumentNullException"></exception>
         /// <exception cref="ArgumentException"></exception>
+        /// <exception cref="Exception"></exception>
         public void BulkCopy(DataTable table, string tableName = null)
         {
             // 检查 table 参数。
@@ -334,14 +330,20 @@ namespace Apewer.Source
             var connect = Connect();
             if (connect.NotEmpty()) throw new Exception(connect);
 
+            // 准备参数。
+            var options = SqlBulkCopyOptions.Default;
+            var trans = Transaction as SqlTransaction;
+            if (trans == null) options |= SqlBulkCopyOptions.UseInternalTransaction;
+
             // 批量插入。
             var bc = null as SqlBulkCopy;
             try
             {
-                bc = new SqlBulkCopy((SqlConnection)Connection);
+                bc = new SqlBulkCopy((SqlConnection)Connection, options, trans);
                 bc.DestinationTableName = tableName;
                 bc.BatchSize = table.Rows.Count;
                 bc.WriteToServer(table);
+                try { bc.Close(); } catch { }
             }
             catch (Exception ex)
             {
@@ -365,10 +367,10 @@ namespace Apewer.Source
                 var connect = source.Connect();
                 if (connect.NotEmpty()) return "创建失败：" + connect;
 
-                var schema = source.SimpleCell("select default_schema_name from sys.database_principals where type = 'S' and name=user_name()");
+                var schema = source.Cell("select default_schema_name from sys.database_principals where type = 'S' and name=user_name()");
                 if (schema.IsEmpty()) return "创建失败：无法获取默认模式名称。";
 
-                var refPath = source.SimpleCell(@"select f.physical_name path from sys.filegroups g left join sys.database_files f on f.data_space_id = g.data_space_id where g.name = 'PRIMARY' and g.type = 'FG' and g.is_default = 1 and g.filegroup_guid is null");
+                var refPath = source.Cell(@"select f.physical_name path from sys.filegroups g left join sys.database_files f on f.data_space_id = g.data_space_id where g.name = 'PRIMARY' and g.type = 'FG' and g.is_default = 1 and g.filegroup_guid is null");
                 if (refPath.IsEmpty()) return "创建失败：无法获取文件路径。";
 
                 var win = refPath.Substring(1, 2) == ":\\";
@@ -465,22 +467,43 @@ COLLATE Chinese_PRC_CI_AS
 
 #if NET20 || NET40
 
-        /// <summary>枚举本地网络中服务器的名称。</summary>
-        public static SqlServerSource[] EnumerateServer()
+        /// <summary>枚举本地网络中的 SQL Server 实例的信息。</summary>
+        public static Source[] EnumerateSources()
         {
-            var list = new List<SqlServerSource>();
+            var list = new List<Source>();
 
             // 表中列名：ServerName、InstanceName、IsClustered、Version。
-            using (var query = new Query(SqlDataSourceEnumerator.Instance.GetDataSources()))
+            using (var table = SqlDataSourceEnumerator.Instance.GetDataSources())
             {
-                for (int i = 0; i < query.Rows; i++)
+                var query = new Query(table);
+                var rows = query.Rows;
+                list.Capacity = rows;
+                for (int i = 0; i < rows; i++)
                 {
-                    var item = new SqlServerSource();
+                    var item = new Source();
                     item.ServerName = query.Text(i, "ServerName");
                     list.Add(item);
                 }
             }
             return list.ToArray();
+        }
+
+        /// <summary>SQL Server 实例的信息。</summary>
+        public sealed class Source
+        {
+
+            /// <summary></summary>
+            public string ServerName { get; set; }
+
+            /// <summary></summary>
+            public string InstanceName { get; set; }
+
+            /// <summary></summary>
+            public string IsClustered { get; set; }
+
+            /// <summary></summary>
+            public string Version { get; set; }
+
         }
 
 #endif

@@ -106,6 +106,8 @@ namespace Apewer
         /// <summary>无效的路径字符。</summary>
         public static char[] InvalidPathChars
         {
+            // SMB 共享文件夹无效字符
+            // ! " # % & ' ( ) * + , / : ; < = > ? @ [ ] \ ^ ` { } | ~
             get => new char[] {
                 '\\', '/', '\'', '"', ':', '*', '?', '<', '>', '|',
                 '\0', '\a', '\b', '\t', '\n', '\v', '\f', '\r',

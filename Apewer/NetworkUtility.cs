@@ -296,6 +296,37 @@ namespace Apewer
 
         #endregion
 
+        #region ICMP
+
+        /// <summary>发送 PING 命令，命令中包含 32 位零数据。</summary>
+        /// <param name="address">目标地址。</param>
+        /// <param name="timeout">等待响应的超时时间（毫秒）。</param>
+        /// <param name="ttl">命令的起始 TTL 值（在丢弃数据之前可以转发该数据的路由节点数）。</param>
+        /// <param name="df">是否分段。</param>
+        /// <returns>命令的返回结果。</returns>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentOutOfRangeException"></exception>
+        /// <exception cref="PingException"></exception>
+        public static PingReply Ping(string address, int timeout = 1000, byte ttl = 255, bool df = true)
+        {
+            if (string.IsNullOrEmpty(address)) throw new ArgumentNullException(nameof(address));
+            if (timeout < 1) throw new ArgumentOutOfRangeException(nameof(timeout));
+
+            var ip = IsIP(address) ? address : Resolve(address);
+            if (ip.Contains(",")) ip = ip.Split(',')[0];
+
+            var options = new PingOptions();
+            options.DontFragment = df;
+            options.Ttl = ttl;
+
+            var buffer = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+            var ping = new Ping();
+            var reply = ping.Send(ip, timeout, buffer, options);
+            return reply;
+        }
+
+        #endregion
+
         #region HTTP
 
         /// <summary>解析 HTTP 方法。</summary>

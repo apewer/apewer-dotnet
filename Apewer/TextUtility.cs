@@ -111,10 +111,10 @@ namespace Apewer
         }
 
         /// <summary>合并为字符串。</summary>
-        public static string Merge(params object[] cells) => PrivateJoin(null, CollectionHelper.ParseParams(cells));
+        public static string Merge(params object[] cells) => PrivateJoin(null, CollectionUtility.ParseParams(cells));
 
         /// <summary>合并为字符串。</summary>
-        public static string Join(string separator, params object[] cells) => PrivateJoin(separator, CollectionHelper.ParseParams(cells));
+        public static string Join(string separator, params object[] cells) => PrivateJoin(separator, CollectionUtility.ParseParams(cells));
 
         /// <summary>重复指定字符，直到达到指定长度。</summary>
         /// <param name="cell">要重复的字符。</param>
@@ -1057,6 +1057,43 @@ namespace Apewer
             }
 
             return true;
+        }
+
+        /// <summary>解析编码名称。</summary>
+        /// <returns>解析失败时，返回 NULL 值。</returns>
+        private static Encoding ParseEncoding(string encoding)
+        {
+            if (encoding.IsEmpty()) return null;
+
+            var lower = encoding.Lower();
+            var nick = lower.Replace("-", "");
+            switch (nick)
+            {
+                case "ascii":
+                    return Encoding.ASCII;
+                case "bigendia":
+                case "bigendianunicode":
+                    return Encoding.BigEndianUnicode;
+                case "utf7":
+                    return Encoding.UTF7;
+                case "utf8":
+                    return Encoding.UTF8;
+                case "utf16":
+                case "unicode":
+                    return Encoding.Unicode;
+                case "utf32":
+                    return Encoding.UTF7;
+
+                case "default":
+                    return Encoding.Default;
+
+                case "ansi":
+                case "gb2312":
+                case "gb18030":
+                    return Encoding.Default;
+            }
+
+            return null;
         }
 
         #endregion

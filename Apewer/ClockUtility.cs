@@ -9,14 +9,23 @@ namespace Apewer
 {
 
     /// <summary>时钟。</summary>
-    public class ClockUtility
+    public static class ClockUtility
     {
 
-        /// <summary>创建新的零值 DateTime 对象。</summary>
-        public static DateTime Zero { get => new DateTime(0L, DateTimeKind.Utc); }
+        #region Fixed
 
-        /// <summary>获取一个 DateTime 对象，该对象设置为 1970-01-01 00:00:00.000。</summary>
-        public static DateTime Origin { get => new DateTime(1970, 1, 1, 0, 0, 0, 0); }
+        private static DateTime _zero = new DateTime(0L, DateTimeKind.Unspecified);
+        private static DateTime _origin = NewOrigin(DateTimeKind.Unspecified);
+        private static DateTime _utc_origin = NewOrigin(DateTimeKind.Utc);
+
+        /// <summary>创建新的零值 DateTime 对象。</summary>
+        public static DateTime Zero { get => _zero; }
+
+        /// <summary>获取一个 DateTime 对象，该对象设置为 1970-01-01 00:00:00.000，表示为本地时间。</summary>
+        public static DateTime Origin { get => _origin; }
+
+        /// <summary>获取一个 DateTime 对象，该对象设置为 1970-01-01 00:00:00.000，表示为协调通用时间 (UTC)。</summary>
+        public static DateTime UtcOrigin { get => _utc_origin; }
 
         /// <summary>获取一个 DateTime 对象，该对象设置为此计算机上的当前日期和时间，表示为本地时间。</summary>
         public static DateTime Now { get => DateTime.Now; }
@@ -24,10 +33,28 @@ namespace Apewer
         /// <summary>获取一个 DateTime 对象，该对象设置为此计算机上的当前日期和时间，表示为协调通用时间 (UTC)。</summary>
         public static DateTime UtcNow { get => DateTime.UtcNow; }
 
+        /// <summary>创建一个 DateTime 对象，该对象设置为 1970-01-01 00:00:00.000。</summary>
+        public static DateTime NewOrigin(DateTimeKind kind) => new DateTime(1970, 1, 1, 0, 0, 0, 0, kind);
+
+        #endregion
+
+        #region Clone
+
+        /// <summary>克隆 DateTime 对象，并使用新的 Kind。</summary>
+        /// <param name="dateTime">要克隆的 DateTime 对象。</param>
+        /// <param name="kind">时间类型。</param>
+        /// <returns>克隆后带有新 Kind 的 DateTime 对象。</returns>
+        public static DateTime Clone(this DateTime dateTime, DateTimeKind kind)
+        {
+            return new DateTime(dateTime.Ticks, kind);
+        }
+
+        #endregion
+
         #region Common
 
         /// <summary>判断指定年份是闰年。</summary>
-        public static bool IsLeapYear(int year)
+        public static bool IsLeapYear(this int year)
         {
             if (year % 400 == 0) return true;
             if (year % 100 == 0) return false;
@@ -105,11 +132,12 @@ namespace Apewer
 
         /// <summary>从毫秒时间戳获取 DateTime 对象。发生异常且不允许异常时将返回 1970-01-01 00:00:00.000。</summary>
         /// <exception cref="ArgumentOutOfRangeException"></exception>
-        public static DateTime FromStamp(long stamp, bool throwException = true)
+        public static DateTime FromStamp(long stamp, DateTimeKind kind = DateTimeKind.Unspecified, bool throwException = true)
         {
             try
             {
-                var datetime = Origin.AddMilliseconds(Convert.ToDouble(stamp));
+                var origin = NewOrigin(kind);
+                var datetime = origin.AddMilliseconds(Convert.ToDouble(stamp));
                 return datetime;
             }
             catch

@@ -74,7 +74,8 @@ namespace Apewer.Network
         /// <remarks>默认值：False</remarks>
         public bool AllowRedirect { get; set; }
 
-        /// <summary>获取或设置要写入响应主体的流。</summary>
+        /// <summary>获取或设置要接收响应主体的流。默认为 NULL 值。</summary>
+        /// <remarks>指定为 NULL 时，响应体将写入字节数组；<br />非 NULL 时，响应体将写入此流，并忽略 ResponseData 属性。</remarks>
         public Stream ResponseStream { get; set; }
 
         /// <summary>获取或设置读取响应主体的进度回调</summary>
@@ -287,8 +288,9 @@ namespace Apewer.Network
             foreach (var key in response.Headers.AllKeys)
             {
                 var values = response.Headers.GetValues(key);
-                foreach (var value in values) headers.Add(key, value);
+                headers.Add(key, values.Join(","));
             }
+            ResponseHeaders = headers;
 
             var cb = new ArrayBuilder<Cookie>();
             foreach (var item in response.Cookies)

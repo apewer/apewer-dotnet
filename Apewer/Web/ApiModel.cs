@@ -107,6 +107,7 @@ namespace Apewer.Web
             }
             _provider.ResponseBody().Write(stream);
             _provider.Sent();
+            if (dispose) RuntimeUtility.Dispose(stream);
         }
 
         #endregion
@@ -228,18 +229,19 @@ namespace Apewer.Web
                 var info = new FileInfo(Path);
                 if (string.IsNullOrEmpty(Attachment)) Attachment = info.Name;
 
-                var stream = new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.Read);
-                Output(stream, true);
+                using (var stream = new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    Output(stream, false);
+                }
             }
             catch { }
         }
 
         /// <summary></summary>
         /// <exception cref="FileNotFoundException"></exception>
-        public ApiFileModel(string path, string name = null)
+        public ApiFileModel(string path)
         {
             SetPath(path);
-            Attachment = name;
         }
 
     }

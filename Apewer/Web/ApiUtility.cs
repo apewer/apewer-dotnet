@@ -756,6 +756,13 @@ namespace Apewer.Web
             return json;
         }
 
+        /// <summary>停止 Invoker 对返回值的处理。</summary>
+        public static void StopReturn(ApiResponse response)
+        {
+            if (response == null) return;
+            response.StopReturn = true;
+        }
+
         #endregion
 
         #region ApiModel

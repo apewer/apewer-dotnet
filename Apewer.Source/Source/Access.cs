@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.OleDb;
-using System.Drawing;
 using System.IO;
 using System.Text;
 using static Apewer.Source.SourceUtility;
@@ -14,7 +13,7 @@ using static Apewer.Source.SourceUtility;
 namespace Apewer.Source
 {
 
-    /// <summary>用于快速连接 Microsoft Access 数据库的辅助。</summary>
+    /// <summary>连接 Access 数据库的客户端。</summary>
     public abstract partial class Access
     {
 
@@ -80,7 +79,7 @@ namespace Apewer.Source
         public override string[] StoreNames() => throw new InvalidOperationException();
 
         /// <summary></summary>
-        public override string[] TableNames() => TextColumn("select name from msysobjects where type=1 and flags = 0");
+        public override string[] TableNames() => QueryStrings("select name from msysobjects where type=1 and flags = 0");
 
         /// <summary></summary>
         public override string Insert(object record, string table = null, bool adjust = true)
@@ -271,21 +270,21 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        protected override string KeysSql(string tableName, string keyField, string flagField, long flagValue)
+        protected override string Keys(string tableName, string keyField, string flagField, long flagValue)
         {
             if (flagValue == 0) return $"select [{keyField}] from [{tableName}]";
             else return $"select [{keyField}] from [{tableName}] where [{flagField}] = {flagValue}";
         }
 
         /// <summary></summary>
-        protected override string RecordSql(string tableName, string keyField, string keyValue, string flagField, long flagValue)
+        protected override string Get(string tableName, string keyField, string keyValue, string flagField, long flagValue)
         {
             if (flagValue == 0) return $"select top 1 * from [{tableName}] where [{keyField}] = '{keyValue}'";
             else return $"select top 1 * from [{tableName}] where [{keyField}] = '{keyValue}' and [{flagField}] = {flagValue}";
         }
 
         /// <summary></summary>
-        protected override string RecordsSql(string tableName, string flagField, long flagValue)
+        protected override string List(string tableName, string flagField, long flagValue)
         {
             if (flagValue == 0) return $"select * from [{tableName}]";
             else return $"select * from [{tableName}] where [{flagField}] = {flagValue}";
@@ -406,9 +405,10 @@ namespace Apewer.Source
         #region protected
 
         /// <summary>获取或设置连接字符串。</summary>
+        /// <exception cref="FileNotFoundException"></exception>
         internal protected static string GenerateCS(string provider, string path, string pass, string jo)
         {
-            if (!File.Exists(path)) return null;
+            if (!File.Exists(path)) throw new FileNotFoundException("文件不存在。", path);
 
             var sb = new StringBuilder();
 
@@ -486,12 +486,13 @@ namespace Apewer.Source
     }
 
     /// <summary>使用 Microsoft.Jet.OLEDB.4.0 访问 Access 97 - 2003 数据库文件。</summary>
-    public sealed class AccessJet4 : Access
+    public class AccessJet4 : Access
     {
 
         const string JetOleDB4 = "microsoft.jet.oledb.4.0";
 
         /// <summary>创建 Access 类的新实例。</summary>
+        /// <exception cref="FileNotFoundException"></exception>
         public AccessJet4(string path, string pass = null, string jo = null, Timeout timeout = null)
             : base(GenerateCS(JetOleDB4, path, pass, jo), timeout) { }
 
@@ -503,12 +504,13 @@ namespace Apewer.Source
     }
 
     /// <summary>使用 Microsoft.ACE.OLEDB.12.0 访问 Access 2007 数据库文件。</summary>
-    public sealed class AccessAce12 : Access
+    public class AccessAce12 : Access
     {
 
         const string AceOleDB12 = "microsoft.ace.oledb.12.0";
 
         /// <summary>创建 Access 类的新实例。</summary>
+        /// <exception cref="FileNotFoundException"></exception>
         public AccessAce12(string path, string pass = null, string jo = null, Timeout timeout = null)
             : base(GenerateCS(AceOleDB12, path, pass, jo), timeout) { }
 

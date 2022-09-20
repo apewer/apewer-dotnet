@@ -1461,7 +1461,7 @@ namespace Apewer
             else if (entity is IDictionary<string, object> asExpando) { return From(new Dictionary<string, object>(asExpando), lower, depth, force); }
             else if (entity is IDictionary) { return From(entity as IDictionary, lower, depth, force); }
             else if (entity is IList) { return From(entity as IList, lower, depth, force); }
-            else if (entity is NameValueCollection) { return From(CollectionHelper.Dict(entity as NameValueCollection), lower, depth, force); }
+            else if (entity is NameValueCollection nc) { return From(CollectionUtility.Dictionary(nc), lower, depth, force); }
 
             var type = entity.GetType();
             var independent = RuntimeUtility.Contains<IndependentAttribute>(type);

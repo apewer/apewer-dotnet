@@ -21,7 +21,7 @@ namespace Apewer.Source
         ColumnAttribute _key = null;
         ColumnAttribute _flag = null;
         ColumnAttribute[] _columns = null;
-        IndexAttribute[] _indexes = null;
+        ColumnAttribute[] _fillable = null;
 
         private TableStructure() { }
 
@@ -31,11 +31,11 @@ namespace Apewer.Source
         /// <summary>表特性。</summary>
         public TableAttribute Table { get => _table; }
 
-        /// <summary>索引。</summary>
-        public IndexAttribute[] Indexed { get => _indexes; }
-
         /// <summary>列信息。</summary>
         public ColumnAttribute[] Columns { get => _columns; }
+
+        /// <summary>可填充的列信息。</summary>
+        public ColumnAttribute[] Fillable { get => _fillable; }
 
         /// <summary>主键。</summary>
         public ColumnAttribute Key { get => _key; }
@@ -87,6 +87,7 @@ namespace Apewer.Source
         public static TableStructure Parse<T>(bool useCache = true, bool force = false) where T : IRecord => Parse(typeof(T), useCache, force);
 
         /// <summary>解析表结构。</summary>
+        /// <returns>表结构。类型不可用于表结构时返回 NULL 值。</returns>
         public static TableStructure Parse(Type model, bool useCache = true, bool force = false)
         {
             var type = model;
@@ -94,6 +95,7 @@ namespace Apewer.Source
 
             // 使用缓存。
             var cacheKey = type.FullName;
+            if (force) cacheKey = "[force] " + cacheKey;
             if (useCache)
             {
                 lock (_tsc)
@@ -103,36 +105,63 @@ namespace Apewer.Source
                 }
             }
 
-            // 获取 Table Attribute。
+            // 解析 TableAttribute。
             var ta = TableAttribute.Parse(type, useCache, force);
+            if (!ta && !force) return null;
 
-            // 获取索引。
-            var ias = IndexAttribute.Parse(type);
-
-            // 遍历所有属性。
+            // 类型。
+            var isRecord = RuntimeUtility.IsInherits(type, typeof(Record));
             var properties = type.GetProperties();
+            var total = properties.Length;
+
+            // 解析 ColumnAttribute。
             var key = null as ColumnAttribute;
             var flag = null as ColumnAttribute;
-            var columns = new ColumnAttribute[properties.Length];
+            var columns = new ColumnAttribute[total];
             var columnsCount = 0;
-            if (properties.Length > 0)
+            var fillable = new List<ColumnAttribute>(total);
+            if (total > 0)
             {
-                var addedFields = new List<string>(properties.Length);
+                var caForce = force || (ta ? ta.AllProperties : false);
+                var addedFields = new List<string>(total);
                 foreach (var property in properties)
                 {
-                    // 解析 ColumnAttribute，抛弃无效。
-                    var ca = ColumnAttribute.Parse(type, property, ta);
-                    if (ca == null) continue;
+                    var ca = ColumnAttribute.Parse(property, caForce);
+                    if (ca != null)
+                    {
+                        // 检查 field 重复，只保留第一个。
+                        var field = ca.Field;
+                        if (!addedFields.Contains(field))
+                        {
+                            addedFields.Add(field);
+                            columns[columnsCount] = ca;
+                            columnsCount += 1;
 
-                    // 检查 field 重复，只保留第一个。
-                    var field = ca.Field;
-                    if (addedFields.Contains(field)) continue;
-                    addedFields.Add(field);
+                            if (isRecord)
+                            {
+                                if (property.Name == "Key")
+                                {
+                                    key = ca;
+                                    if (ta != null && ta.PrimaryKey) ca.SetPrimaryKey();
+                                }
+                                else if (property.Name == "Flag")
+                                {
+                                    flag = ca;
+                                }
+                            }
+                        }
 
-                    if (property.Name == "Key") key = ca;
-                    if (property.Name == "Flag") flag = ca;
-                    columns[columnsCount] = ca;
-                    columnsCount += 1;
+                        // 可查询的列。
+                        fillable.Add(ca);
+                        continue;
+                    }
+
+                    // 可查询的列。
+                    if (!caForce)
+                    {
+                        ca = ColumnAttribute.Parse(property, caForce);
+                        if (ca) fillable.Add(ca);
+                    }
                 }
             }
             if (columnsCount > 0 && columnsCount != columns.Length) columns = columns.Slice(0, columnsCount);
@@ -143,11 +172,11 @@ namespace Apewer.Source
             // 返回结果。
             var ts = new TableStructure();
             ts._table = ta;
-            ts._indexes = ias;
             ts._key = key;
             ts._flag = flag;
             ts._columns = columns;
             ts._model = model;
+            ts._fillable = fillable.ToArray();
 
             // 加入缓存。
             if (useCache)

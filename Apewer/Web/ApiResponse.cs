@@ -16,6 +16,8 @@ namespace Apewer.Web
         private ApiModel _model = null;
         private Json _data = Json.NewObject();
 
+        internal bool StopReturn = false;
+
         /// <summary>API 的执行时间，以毫秒为单位。</summary>
         public long Duration { get; set; }
 

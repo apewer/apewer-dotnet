@@ -372,7 +372,11 @@ namespace Apewer
         public static bool IsInherits(Type child, Type @base)
         {
             // 检查参数。
-            if (child == null || @base == null || child == @base) return false;
+            if (child == null || @base == null) return false;
+            if (child == @base) return false;
+
+            // 检查 interface 类型。
+            if (@base.IsInterface) return @base.IsAssignableFrom(child);
 
             // 忽略 System.Object。
             var quantum = typeof(object);
@@ -461,6 +465,27 @@ namespace Apewer
                 list.Add(type);
             }
             return list.ToArray();
+        }
+
+        /// <summary>是匿名类型。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        public static bool IsAnonymousType(Type type)
+        {
+            if (type == null) throw new ArgumentNullException(nameof(type));
+
+            // 类型是由编译器生成。
+            if (!Attribute.IsDefined(type, typeof(CompilerGeneratedAttribute), false)) return false;
+
+            // 是泛型。
+            if (!type.IsGenericType) return false;
+
+            // 名称。
+            if (!type.Name.StartsWith("<>") || !type.Name.Contains("AnonymousType")) return false;
+
+            // 私有。
+            if (type.IsPublic) return false;
+
+            return true;
         }
 
         #endregion

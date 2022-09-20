@@ -214,7 +214,11 @@ namespace Apewer.Web
 
                 if (function != null)
                 {
+                    // 调用 API，获取返回值。
                     var result = function.Method.Invoke(controller, ReadParameters(request, function));
+                    if (response.StopReturn) return;
+
+                    // 检查返回值。
                     if (result == null || function.Returnable == null) return;
                     var returnable = function.Returnable;
 

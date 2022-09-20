@@ -34,12 +34,20 @@ namespace Apewer.Source
         /// <param name="model">目标记录的类型。</param>
         /// <param name="sql">要执行的 SQL 语句。</param>
         /// <param name="parameters">为 SQL 命令提供参数。</param>
-        public Result<object[]> Query(Type model, string sql, IEnumerable<IDataParameter> parameters = null);
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentException"></exception>
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public object[] Query(Type model, string sql, IEnumerable<IDataParameter> parameters = null);
 
         /// <summary>使用指定语句查询，获取查询结果。</summary>
         /// <param name="sql">要执行的 SQL 语句。</param>
         /// <param name="parameters">为 SQL 命令提供参数。</param>
-        public Result<T[]> Query<T>(string sql, IEnumerable<IDataParameter> parameters = null) where T : class, new();
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentException"></exception>
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public T[] Query<T>(string sql, IEnumerable<IDataParameter> parameters = null) where T : class, new();
 
         #endregion
 
@@ -55,31 +63,46 @@ namespace Apewer.Source
         /// <summary>获取指定类型的主键，按 Flag 属性筛选。</summary>
         /// <param name="model">要查询的类型。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<string[]> Keys(Type model, long flag = 0);
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public string[] Keys(Type model, long flag = 0);
 
         /// <summary>获取指定类型的主键，按 Flag 属性筛选。</summary>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<string[]> Keys<T>(long flag = 0) where T : class, IRecord, new();
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public string[] Keys<T>(long flag = 0) where T : class, IRecord, new();
 
         /// <summary>获取具有指定 Key 的记录，并要求记录具有指定的 Flag 属性。</summary>
         /// <param name="model">目标记录的类型。</param>
         /// <param name="key">目标记录的主键。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<object> Record(Type model, string key, long flag = 0);
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public object Get(Type model, string key, long flag = 0);
 
         /// <summary>获取具有指定 Key 的记录，并要求记录具有指定的 Flag 属性。</summary>
         /// <param name="key">目标记录的主键。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<T> Record<T>(string key, long flag = 0) where T : class, IRecord, new();
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public T Get<T>(string key, long flag = 0) where T : class, IRecord, new();
 
         /// <summary>查询所有记录。</summary>
         /// <param name="model">目标记录的类型。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<object[]> Records(Type model, long flag = 0);
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public object[] List(Type model, long flag = 0);
 
         /// <summary>查询所有记录。</summary>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<T[]> Records<T>(long flag = 0) where T : class, IRecord, new();
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public T[] List<T>(long flag = 0) where T : class, IRecord, new();
 
         #endregion
 

@@ -1,6 +1,21 @@
 ﻿
 ### 最新提交
 
+### 6.7.0
+- 大更新
+  - Result 模型已完全删除，使用 Result 的程序现在已经改为抛出异常，解决程序返回值混乱的问题；
+  - 新增了 SqlException 和 ModelException 类型。
+- 新功能
+  - 新增 ApiUtility.StopReturn 方法，可阻止框架解析 ApiResponse 的返回值；
+  - 新增 RuntimeUtility.IsAnonymousType 方法，用于判断匿名对象；
+  - 新增 NetworkUtility.Ping 方法，替代原 Icmp 类。
+  - 增加了基类 KeyRecord 和接口 IRecordPrimaryKey，可以方便地将 Key 属性标记为主键；
+  - 新增 CollectionUtility 类；开放其中方法，不再限于扩展方法；
+  - 新增关于时区的方法。
+- 问题修正
+  - 修正 HttpClient 缺少 ResponseHeaders 的问题；
+  - 修正 ApiModel 不释放 Stream 的问题。
+
 ### 6.6.28
 - BytesUtility：优化 ToX2 性能；
 - Logger：修正默认删除所有日志文件的问题；

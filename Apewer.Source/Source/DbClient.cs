@@ -1,9 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.Common;
-using System.Reflection;
-using System.Text;
 
 namespace Apewer.Source
 {
@@ -21,7 +18,7 @@ namespace Apewer.Source
             _timeout = timeout ?? Timeout.Default;
         }
 
-        #region connection
+        #region Connection
 
         Timeout _timeout = null;
         IDbConnection _conn = null;
@@ -84,7 +81,7 @@ namespace Apewer.Source
         }
 
         /// <summary>关闭连接，并释放对象所占用的系统资源。</summary>
-        public void Close()
+        public virtual void Close()
         {
             if (_conn != null)
             {
@@ -100,7 +97,7 @@ namespace Apewer.Source
         }
 
         /// <summary>关闭连接，释放对象所占用的系统资源，并清除连接信息。</summary>
-        public void Dispose()
+        public virtual void Dispose()
         {
             Close();
         }
@@ -110,7 +107,7 @@ namespace Apewer.Source
 
         #endregion
 
-        #region transaction
+        #region Transaction
 
         private IDbTransaction _transaction = null;
         private bool _autocommit = false;
@@ -205,9 +202,11 @@ namespace Apewer.Source
 
         #endregion
 
-        #region ado
+        #region ADO
 
         /// <summary>查询。</summary>
+        /// <param name="sql">SQL 语句。</param>
+        /// <param name="parameters">为 SQL 语句提供的参数。</param>
         public IQuery Query(string sql, IEnumerable<IDataParameter> parameters = null)
         {
             if (TextUtility.IsEmpty(sql)) return new Query(false, "语句无效。");
@@ -268,7 +267,32 @@ namespace Apewer.Source
             }
         }
 
-        /// <summary>执行 SQL 语句，并加入参数。</summary>
+        /// <summary>输出查询结果的首列数据。</summary>
+        /// <exception cref="SqlException"></exception>
+        protected string[] QueryStrings(string sql, string[] excluded = null)
+        {
+            if (Connect().NotEmpty()) return new string[0];
+            using (var query = Query(sql))
+            {
+                if (!query.Success) throw new SqlException(query, sql);
+
+                var rows = query.Rows;
+                var list = new List<string>(rows);
+                for (int r = 0; r < query.Rows; r++)
+                {
+                    var cell = query.Text(r, 0);
+                    if (TextUtility.IsEmpty(cell)) continue;
+                    if (excluded != null && excluded.Contains(cell)) continue;
+                    list.Add(cell);
+                }
+                return list.ToArray();
+            }
+        }
+
+        /// <summary>执行。</summary>
+        /// <param name="sql">SQL 语句。</param>
+        /// <param name="parameters">为 SQL 语句提供的参数。</param>
+        /// <param name="autoTransaction">自动启动事务。</param>
         public IExecute Execute(string sql, IEnumerable<IDataParameter> parameters = null, bool autoTransaction = false)
         {
             if (TextUtility.IsEmpty(sql)) return new Execute(false, "语句无效。");
@@ -310,28 +334,18 @@ namespace Apewer.Source
             }
         }
 
-        /// <summary>输出查询结果的首列数据。</summary>
-        protected string[] TextColumn(string sql, string[] excluded = null)
-        {
-            if (Connect().NotEmpty()) return new string[0];
-            using (var query = Query(sql))
-            {
-                var rows = query.Rows;
-                var list = new List<string>(rows);
-                for (int r = 0; r < query.Rows; r++)
-                {
-                    var cell = query.Text(r, 0);
-                    if (TextUtility.IsEmpty(cell)) continue;
-                    if (excluded != null && excluded.Contains(cell)) continue;
-                    list.Add(cell);
-                }
-                return list.ToArray();
-            }
-        }
+        /// <summary>查询数据库中的所有表名。</summary>
+        public abstract string[] TableNames();
+
+        /// <summary>查询数据库实例中的所有数据库名。</summary>
+        public abstract string[] StoreNames();
+
+        /// <summary>查询表中的所有列名。</summary>
+        public abstract string[] ColumnNames(string tableName);
 
         #endregion
 
-        #region parameter
+        #region Parameter
 
         /// <summary>创建参数。</summary>
         /// <exception cref="ArgumentNullException"></exception>
@@ -360,7 +374,22 @@ namespace Apewer.Source
 
         #endregion
 
-        #region orm
+        #region ORM
+
+        /// <summary>检查数据模型结构，存在异常时抛出异常。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ModelException"></exception>
+        protected static TableStructure Parse(Type model)
+        {
+            if (model == null) throw new ArgumentNullException(nameof(model), "数据模型类型无效。");
+
+            var ts = TableStructure.Parse(model);
+            if (ts == null) throw ModelException.InvalidStructure(model);
+            if (ts.TableName.IsEmpty()) throw ModelException.InvalidTableName(ts.Model);
+            if (ts.Key == null || ts.Key.Field.IsEmpty()) throw ModelException.MissingKey(ts.Model);
+            if (ts.Flag == null || ts.Flag.Field.IsEmpty()) throw ModelException.MissingFlag(ts.Model);
+            return ts;
+        }
 
         /// <summary>初始化指定类型，以创建表或增加字段。</summary>
         /// <param name="table">指定新的表名。</param>
@@ -402,35 +431,32 @@ namespace Apewer.Source
         /// <param name="model">目标记录的类型。</param>
         /// <param name="sql">要执行的 SQL 语句。</param>
         /// <param name="parameters">为 SQL 语句提供的参数。</param>
-        public Result<object[]> Query(Type model, string sql, IEnumerable<IDataParameter> parameters = null)
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentException"></exception>
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public object[] Query(Type model, string sql, IEnumerable<IDataParameter> parameters = null)
         {
-            if (model == null) return new Result<object[]>("数据模型类型无效。");
-            if (string.IsNullOrEmpty(sql)) return new Result<object[]>("SQL 语句无效。");
-
+            if (string.IsNullOrEmpty(sql)) throw new ArgumentNullException(nameof(sql), "SQL 语句无效。");
             using (var query = Query(sql, parameters))
             {
-                var result = null as Result<object[]>;
-                if (query.Success)
-                {
-                    try
-                    {
-                        var array = SourceUtility.Fill(query, model);
-                        return new Result<object[]>(array);
-                    }
-                    catch (Exception ex) { return new Result<object[]>(ex); }
-                }
-                else return new Result<object[]>(query.Message);
+                if (!query.Success) throw new SqlException(query, sql);
+                return SourceUtility.Fill(query, model);
             }
         }
 
         /// <summary>使用指定语句查询，获取查询结果。</summary>
         /// <param name="sql">要执行的 SQL 语句。</param>
         /// <param name="parameters">为 SQL 语句提供的参数。</param>
-        public Result<T[]> Query<T>(string sql, IEnumerable<IDataParameter> parameters = null) where T : class, new() => Query(typeof(T), sql, parameters).As<object, T>();
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentException"></exception>
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public T[] Query<T>(string sql, IEnumerable<IDataParameter> parameters = null) where T : class, new() => Query(typeof(T), sql, parameters).As<object, T>();
 
         #endregion
 
-        #region record
+        #region ORM: Record
 
         /// <summary>更新记录。</summary>
         /// <param name="record">要更新的记录实体。</param>
@@ -439,83 +465,89 @@ namespace Apewer.Source
         /// <returns>错误信息。当成功时候返回空字符串。</returns>
         public abstract string Update(IRecord record, string table = null, bool adjust = true);
 
-        /// <summary></summary>
-        protected abstract string KeysSql(string tableName, string keyField, string flagField, long flagValue);
+        /// <summary>生成用于 Keys 方法的 SQL 语句。</summary>
+        protected abstract string Keys(string tableName, string keyField, string flagField, long flagValue);
 
         /// <summary>获取指定类型的主键，按 Flag 属性筛选。</summary>
         /// <param name="model">要查询的类型。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
         /// <exception cref="ArgumentNullException"></exception>
-        public Result<string[]> Keys(Type model, long flag = 0)
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public string[] Keys(Type model, long flag = 0)
         {
-            if (model == null) throw new ArgumentNullException(nameof(model));
-
-            var ts = TableStructure.Parse(model);
-            if (ts.TableName.IsEmpty()) return new Result<string[]>($"类型 <{model.FullName}> 中不包含表名称。");
-            if (ts.Key == null || ts.Key.Field.IsEmpty()) return new Result<string[]>($"类型 <{model.FullName}> 中不包含 Key 的字段。");
-            if (ts.Flag == null || ts.Flag.Field.IsEmpty()) return new Result<string[]>($"类型 <{model.FullName}> 中不包含 Flag 的字段。");
-
-            var sql = KeysSql(ts.TableName, ts.Key.Field, ts.Flag.Field, flag);
-            return new Result<string[]>(TextColumn(sql));
+            var ts = Parse(model);
+            var sql = Keys(ts.TableName, ts.Key.Field, ts.Flag.Field, flag);
+            return QueryStrings(sql);
         }
 
         /// <summary>获取指定类型的主键，按 Flag 属性筛选。</summary>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<string[]> Keys<T>(long flag = 0) where T : class, IRecord, new() => Keys(typeof(T), flag);
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public string[] Keys<T>(long flag = 0) where T : class, IRecord, new() => Keys(typeof(T), flag);
 
-        /// <summary></summary>
-        protected abstract string RecordSql(string tableName, string keyField, string keyValue, string flagField, long flagValue);
+        /// <summary>生成用于 Get 方法的 SQL 语句。</summary>
+        protected abstract string Get(string tableName, string keyField, string keyValue, string flagField, long flagValue);
 
         /// <summary>获取具有指定 Key 的记录，并要求记录具有指定的 Flag 属性。</summary>
         /// <param name="model">目标记录的类型。</param>
         /// <param name="key">目标记录的主键。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<object> Record(Type model, string key, long flag = 0)
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public object Get(Type model, string key, long flag = 0)
         {
             if (model == null) throw new ArgumentNullException(nameof(model));
 
             var ts = TableStructure.Parse(model);
-            if (ts.TableName.IsEmpty()) return new Result<object>($"类型 <{model.FullName}> 中不包含表名称。");
-            if (ts.Key == null || ts.Key.Field.IsEmpty()) return new Result<object>($"类型 <{model.FullName}> 中不包含 Key 的字段。");
-            if (ts.Flag == null || ts.Flag.Field.IsEmpty()) return new Result<object>($"类型 <{model.FullName}> 中不包含 Flag 的字段。");
+            if (ts == null) throw new ModelException($"无法解析类型 {model.Name}。", model);
 
-            var sql = RecordSql(ts.TableName, ts.Key.Field, key, ts.Flag.Field, flag);
+            key = key.SafeKey();
+            if (key.IsEmpty()) return null;
+
+            var sql = Get(ts.TableName, ts.Key.Field, key, ts.Flag.Field, flag);
             var records = Query(model, sql, null);
-            if (records) return new Result<object>(records.Value.First());
-            else return new Result<object>(records.Message);
+            return records.First();
         }
 
         /// <summary>获取具有指定 Key 的记录，并要求记录具有指定的 Flag 属性。</summary>
         /// <param name="key">目标记录的主键。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<T> Record<T>(string key, long flag = 0) where T : class, IRecord, new() => Record(typeof(T), key, flag).As<object, T>();
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public T Get<T>(string key, long flag = 0) where T : class, IRecord, new() => Get(typeof(T), key, flag) as T;
 
-        /// <summary></summary>
-        protected abstract string RecordsSql(string tableName, string flagField, long flagValue);
+        /// <summary>生成用于 List 方法的 SQL 语句。</summary>
+        protected abstract string List(string tableName, string flagField, long flagValue);
 
         /// <summary>查询所有记录，可按 Flag 筛选。</summary>
         /// <param name="model">目标记录的类型。</param>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<object[]> Records(Type model, long flag = 0)
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public object[] List(Type model, long flag = 0)
         {
             if (model == null) throw new ArgumentNullException(nameof(model));
 
-            var ts = TableStructure.Parse(model);
-            if (ts.TableName.IsEmpty()) return new Result<object[]>($"类型 <{model.FullName}> 中不包含表名称。");
-            if (ts.Key == null || ts.Key.Field.IsEmpty()) return new Result<object[]>($"类型 <{model.FullName}> 中不包含 Key 的字段。");
-            if (ts.Flag == null || ts.Flag.Field.IsEmpty()) return new Result<object[]>($"类型 <{model.FullName}> 中不包含 Flag 的字段。");
+            var ts = Parse(model);
+            if (ts == null) throw new ModelException($"无法解析类型 {model.Name}。", model);
 
-            var sql = RecordsSql(ts.TableName, ts.Flag.Field, flag);
+            var sql = List(ts.TableName, ts.Flag.Field, flag);
             return Query(model, sql, null);
         }
 
         /// <summary>查询所有记录，可按 Flag 筛选。</summary>
         /// <param name="flag">要求目标记录具有的 Flag 属性，当指定 0 时忽略此要求。</param>
-        public Result<T[]> Records<T>(long flag = 0) where T : class, IRecord, new() => Records(typeof(T), flag).As<object, T>();
+        /// <exception cref="ModelException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public T[] List<T>(long flag = 0) where T : class, IRecord, new() => List(typeof(T), flag).As<object, T>();
 
         #endregion
 
-        #region static
+        #region Static
 
         /// <summary>获取表名。</summary>
         protected static string Table<T>() => Table(typeof(T));
@@ -533,7 +565,7 @@ namespace Apewer.Source
 
         #endregion
 
-        #region derived
+        #region Derived
 
         /// <summary>为 Ado 创建 IDataAdapter 对象。</summary>
         protected abstract IDataAdapter CreateDataAdapter(IDbCommand command);
@@ -543,19 +575,6 @@ namespace Apewer.Source
 
         /// <summary>为 Ado 创建 IDataParameter 对象。</summary>
         protected abstract IDataParameter CreateParameter();
-
-        #endregion
-
-        #region initialization
-
-        /// <summary>查询数据库中的所有表名。</summary>
-        public abstract string[] TableNames();
-
-        /// <summary>查询数据库实例中的所有数据库名。</summary>
-        public abstract string[] StoreNames();
-
-        /// <summary>查询表中的所有列名。</summary>
-        public abstract string[] ColumnNames(string tableName);
 
         #endregion
 

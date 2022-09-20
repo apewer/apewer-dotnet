@@ -9,7 +9,7 @@
         <Description></Description>
         <RootNamespace>Apewer</RootNamespace>
         <Product>Apewer Libraries</Product>
-        <Version>6.6.28</Version>
+        <Version>6.7.0</Version>
     </PropertyGroup>
 
     <!-- 生成 -->
@@ -51,13 +51,11 @@
     </PropertyGroup>
 
     <!-- Visual Studio 2022 -->
-    <!-- 
-	<ItemGroup>
-		<PackageReference Condition="'$(TargetFramework)'=='net461'" Include="Microsoft.NETFramework.ReferenceAssemblies.net461" Version="1.0.2" PrivateAssets="all" />
-		<PackageReference Condition="'$(TargetFramework)'=='net40'" Include="Microsoft.NETFramework.ReferenceAssemblies.net40" Version="1.0.2" PrivateAssets="all" />
-		<PackageReference Condition="'$(TargetFramework)'=='net20'" Include="Microsoft.NETFramework.ReferenceAssemblies.net20" Version="1.0.2" PrivateAssets="all" />
-	</ItemGroup>
-	-->
+    <ItemGroup>
+        <PackageReference Condition="'$(TargetFramework)' == 'net461'" Include="Microsoft.NETFramework.ReferenceAssemblies.net461" Version="1.0.3" PrivateAssets="all" />
+        <PackageReference Condition="'$(TargetFramework)' == 'net40'" Include="Microsoft.NETFramework.ReferenceAssemblies.net40" Version="1.0.3" PrivateAssets="all" />
+        <PackageReference Condition="'$(TargetFramework)' == 'net20'" Include="Microsoft.NETFramework.ReferenceAssemblies.net20" Version="1.0.3" PrivateAssets="all" />
+    </ItemGroup>
 
     <!-- <Import Sdk="Microsoft.NET.Sdk" Project="Sdk.targets" /> -->
 

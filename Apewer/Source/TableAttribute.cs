@@ -21,6 +21,7 @@ namespace Apewer.Source
         private string _name = null;
         private string _store = null;
         private Type _model = null;
+        private bool _primarykey = false;
 
         /// <summary>标记表属性。</summary>
         public TableAttribute(string name = null, string store = null)
@@ -37,6 +38,9 @@ namespace Apewer.Source
 
         /// <summary>使用此特性的类型。</summary>
         public Type Model { get => _model; }
+
+        /// <summary>模型实现了 <see cref="IRecordPrimaryKey"/> 接口。</summary>
+        public bool PrimaryKey { get => _primarykey; }
 
         /// <summary>从 <see cref="TableAttribute"/> 到 Boolean 的隐式转换，判断 <see cref="TableAttribute"/> 有效。</summary>
         public static implicit operator bool(TableAttribute instance)
@@ -64,6 +68,7 @@ namespace Apewer.Source
         #region cache
 
         private static Dictionary<string, TableAttribute> _tac = new Dictionary<string, TableAttribute>();
+        private static Type InterfacePrimaryKey = typeof(IRecordPrimaryKey);
 
         /// <summary>解析表特性，默认使用缓存以提升性能。</summary>
         public static TableAttribute Parse<T>(bool useCache = true) where T : class, new() => Parse(typeof(T), useCache);
@@ -103,6 +108,7 @@ namespace Apewer.Source
             ta._model = type;
             if (string.IsNullOrEmpty(ta.Name)) ta._name = type.Name;
             ta.Independent = RuntimeUtility.Contains<IndependentAttribute>(type, true);
+            ta._primarykey = RuntimeUtility.IsInherits(type, InterfacePrimaryKey);
 
             if (useCache)
             {

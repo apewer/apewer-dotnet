@@ -1,11 +1,8 @@
-﻿/* 2021.11.07 */
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.Common;
 using System.Data.SQLite;
-using System.Drawing;
+using System.IO;
 using System.Text;
 //using Mono.Data.Sqlite;
 
@@ -14,18 +11,26 @@ using static Apewer.Source.SourceUtility;
 namespace Apewer.Source
 {
 
-    /// <summary>用于快速连接 SQLite 数据库的辅助。</summary>
-    public sealed class Sqlite : DbClient
+    /// <summary>连接 SQLite 数据库的客户端。</summary>
+    public class Sqlite : DbClient
     {
 
-        #region 基础
+        #region connection
 
         private SQLiteConnection _conn = null;
         private string _connstr = null;
         private string _path = null;
         private string _pass = null;
 
-        /// <summary>使用连接字符串创建数据库连接实例。</summary>
+        /// <summary>连接字符串。</summary>
+        public override string ConnectionString => _connstr;
+
+        /// <summary>当前数据库的文件路径。</summary>
+        public string Path { get => _path; }
+
+        /// <summary>使用现有的连接创建实例。</summary>
+        /// <param name="connection">有效的 SQLite 连接。</param>
+        /// <param name="timeout">超时设定。</param>
         /// <exception cref="ArgumentNullException"></exception>
         /// <exception cref="ArgumentException"></exception>
         public Sqlite(IDbConnection connection, Timeout timeout = null) : base(timeout)
@@ -40,13 +45,33 @@ namespace Apewer.Source
         }
 
         /// <summary>创建连接实例。</summary>
-        /// <remarks>注意：<br />- 构造函数不会创建不存在的文件；<br />- 参数 path 为文件路径，指定为空时将使用 :memory: 作为路径连接内存。</remarks>
+        /// <param name="path">数据库的文件路径，指定为空时将使用 :memory: 作为路径。</param>
+        /// <param name="pass">连接数据库的密码，使用内存数据库时此参数将被忽略。</param>
+        /// <param name="timeout">超时设定。</param>
+        /// <exception cref="FileNotFoundException"></exception>
         public Sqlite(string path = null, string pass = null, Timeout timeout = null) : base(timeout)
         {
-            _path = path.IsEmpty() ? Memory : path;
-            _pass = pass;
-            if (pass.IsEmpty()) _connstr = $"data source='{_path}'; version=3; ";
-            else _connstr = $"data source='{_path}'; password={_pass}; version=3; ";
+            // 使用内存。
+            if (string.IsNullOrEmpty(path) || path.ToLower() == Memory)
+            {
+                _connstr = "data source=':memory:'; version=3; ";
+                _path = Memory;
+                return;
+            }
+
+            // 使用文件。
+            if (!File.Exists(path)) throw new FileNotFoundException("文件不存在。", path);
+            _connstr = $"data source='{_path}'; version=3; ";
+            _path = path;
+            if (!string.IsNullOrEmpty(pass))
+            {
+                pass = pass.Trim();
+                if (!string.IsNullOrEmpty(pass))
+                {
+                    _connstr += $"password={_pass}; ";
+                    _pass = pass;
+                }
+            }
         }
 
         /// <summary>
@@ -86,14 +111,14 @@ namespace Apewer.Source
 
         #region public
 
-        /// <summary></summary>
+        /// <exception cref="NotImplementedException"></exception>
         public override string[] StoreNames() => throw new NotImplementedException();
 
         /// <summary></summary>
-        public override string[] TableNames() => TextColumn("select name from sqlite_master where type='table' order by name");
+        public override string[] TableNames() => QueryStrings("select name from sqlite_master where type='table' order by name");
 
         /// <summary></summary>
-        public override string[] ColumnNames(string tableName) => TextColumn($"pragma table_info('{tableName.SafeName()}'); ");
+        public override string[] ColumnNames(string tableName) => QueryStrings($"pragma table_info('{tableName.SafeName()}'); ");
 
         /// <summary>插入记录。返回错误信息。</summary>
         public override string Insert(object record, string table = null, bool adjust = true)
@@ -245,9 +270,6 @@ namespace Apewer.Source
         }
 
         /// <summary></summary>
-        public override string ConnectionString => _connstr;
-
-        /// <summary></summary>
         protected override IDataAdapter CreateDataAdapter(IDbCommand command) => new SQLiteDataAdapter((SQLiteCommand)command);
 
         /// <summary></summary>
@@ -261,21 +283,21 @@ namespace Apewer.Source
         protected override IDataParameter CreateParameter() => new SQLiteParameter();
 
         /// <summary></summary>
-        protected override string KeysSql(string tableName, string keyField, string flagField, long flagValue)
+        protected override string Keys(string tableName, string keyField, string flagField, long flagValue)
         {
             if (flagValue == 0) return $"select [{keyField}] from [{tableName}] where [{flagField}] = {flagValue}";
             return $"select [{keyField}] from [{tableName}]";
         }
 
         /// <summary></summary>
-        protected override string RecordSql(string tableName, string keyField, string keyValue, string flagField, long flagValue)
+        protected override string Get(string tableName, string keyField, string keyValue, string flagField, long flagValue)
         {
             if (flagValue == 0) return $"select * from [{tableName}] where [{keyField}] = '{keyValue}' limit 1";
             else return $"select * from [{tableName}] where [{keyField}] = '{keyValue}' and [{flagField}] = {flagValue} limit 1";
         }
 
         /// <summary></summary>
-        protected override string RecordsSql(string tableName, string flagField, long flagValue)
+        protected override string List(string tableName, string flagField, long flagValue)
         {
             if (flagValue == 0) return $"select * from [{tableName}]";
             else return $"select * from [{tableName}] where [{flagField}] = {flagValue}";
@@ -292,7 +314,7 @@ namespace Apewer.Source
         public const string Memory = ":memory:";
 
         /// <summary>查询数据库中的所有视图名。</summary>
-        public string[] ViewNames() => TextColumn("select name from sqlite_master where type='view' order by name");
+        public string[] ViewNames() => QueryStrings("select name from sqlite_master where type='view' order by name");
 
         #endregion
 

@@ -13,57 +13,19 @@ namespace Apewer.Source
     public static class SourceUtility
     {
 
-        #region As
-
-        /// <summary>转换模型类型。</summary>
-        public static TDst[] As<TSrc, TDst>(this TSrc[] input) where TDst : class
-        {
-            if (input == null) return null;
-            var count = input.Length;
-            var output = new TDst[count];
-            for (var i = 0; i < count; i++)
-            {
-                var item = input[i];
-                if (item == null) continue;
-                output[i] = item as TDst; // 此处可能抛出异常。
-            }
-            return output;
-        }
-
-        /// <summary>转换模型类型。</summary>
-        public static Result<TDst> As<TSrc, TDst>(this Result<TSrc> input) where TDst : class
-        {
-            if (input == null) return null;
-            if (!input.HasValue) return new Result<TDst>(input.Code, input.Message);
-            var value = input.Value as TDst;
-            if (value == null)
-            {
-                var src = input.Value.GetType().FullName;
-                var dst = typeof(TDst).FullName;
-                return new Result<TDst>($"无法将记录从转换 {src} 到 {dst}。");
-            }
-            return new Result<TDst>(value);
-        }
-
-        /// <summary>转换模型类型。</summary>
-        public static Result<TDst[]> As<TSrc, TDst>(this Result<TSrc[]> input) where TDst : class
-        {
-            if (input == null) return null;
-            if (!input.HasValue) return new Result<TDst[]>(input.Code, input.Message);
-            var count = input.Value.Length;
-            var output = new TDst[count];
-            for (var i = 0; i < count; i++) output[i] = input.Value[i] as TDst;
-            return new Result<TDst[]>(output);
-        }
-
-        #endregion
-
         #region IQuery -> IRecord
 
         /// <summary>读取所有行，生成列表。</summary>
-        public static T[] Fill<T>(this IQuery query) where T : class, new() => As<object, T>(Fill(query, typeof(T)));
+        public static T[] Fill<T>(this IQuery query) where T : class, new()
+        {
+            var objects = Fill(query, typeof(T));
+            var array = CollectionUtility.As<object, T>(objects);
+            return array;
+        }
 
         /// <summary>读取所有行填充到 T，组成 T[]。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentException"></exception>
         public static object[] Fill(this IQuery query, Type model)
         {
             if (query == null) return new object[0];
@@ -203,172 +165,6 @@ namespace Apewer.Source
 
         #endregion
 
-        #region IOrm
-
-        /// <summary>查询记录。</summary>
-        /// <param name="database">数据库对象。</param>
-        /// <param name="model">记录模型。</param>
-        /// <param name="sql">SQL 语句。</param>
-        /// <param name="parameters">为 SQL 命令提供参数。</param>
-        public static Result<object[]> Query(IDbAdo database, Type model, string sql, IEnumerable<IDataParameter> parameters)
-        {
-            if (database == null) return new Result<object[]>("数据库无效。");
-            if (model == null) return new Result<object[]>("模型类型无效。");
-            if (string.IsNullOrEmpty(sql)) return new Result<object[]>("SQL 语句无效。");
-            using (var query = database.Query(sql, parameters))
-            {
-                if (query == null) return new Result<object[]>("查询实例无效。");
-                if (query.Table == null)
-                {
-                    if (!string.IsNullOrEmpty(query.Message)) return new Result<object[]>(query.Message);
-                    return new Result<object[]>("查询实例不包含数据表。");
-                }
-                try
-                {
-                    var array = Fill(query, model);
-                    return new Result<object[]>(array);
-                }
-                catch (Exception ex)
-                {
-                    return new Result<object[]>(ex);
-                }
-            }
-        }
-
-        // /// <summary>查询记录。</summary>
-        // /// <typeparam name="T">记录模型。</typeparam>
-        // /// <param name="database">数据库对象。</param>
-        // /// <param name="sql">SQL 语句。</param>
-        // public static Result<T[]> Query<T>(IDbClientAdo database, string sql) where T : class, new() => As<object, T>(Query(database, typeof(T), sql));
-
-        /// <summary>查询记录。</summary>
-        /// <param name="database">数据库对象。</param>
-        /// <param name="model">记录模型。</param>
-        /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名。</param>
-        public static Result<object[]> Query(IDbAdo database, Type model, Func<string, string> sqlGetter)
-        {
-            if (sqlGetter == null) return new Result<object[]>("SQL 语句获取函数无效。");
-            try
-            {
-                var tableName = TableStructure.Parse(model).TableName;
-                if (string.IsNullOrEmpty(tableName)) return new Result<object[]>("表名无效。");
-                return Query(database, model, sqlGetter(tableName), null);
-            }
-            catch (Exception ex)
-            {
-                return new Result<object[]>(ex);
-            }
-        }
-
-        /// <summary>查询记录。</summary>
-        /// <typeparam name="T">记录模型。</typeparam>
-        /// <param name="database">数据库对象。</param>
-        /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名。</param>
-        public static Result<T[]> Query<T>(IDbAdo database, Func<string, string> sqlGetter) where T : class, new() => As<object, T>(Query(database, typeof(T), sqlGetter));
-
-        /// <summary>获取具有指定主键的记录。</summary>
-        /// <param name="database">数据库对象。</param>
-        /// <param name="model">记录模型。</param>
-        /// <param name="key">主键。</param>
-        /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名和主键值。</param>
-        public static Result<object> Get(IDbAdo database, Type model, string key, Func<string, string, string> sqlGetter)
-        {
-            if (sqlGetter == null) return new Result<object>("SQL 语句获取函数无效。");
-
-            var safetyKey = TextUtility.SafeKey(key);
-            if (string.IsNullOrEmpty(safetyKey)) return new Result<object>("主键无效。");
-
-            var query = null as IQuery;
-            var record = null as object;
-            try
-            {
-                record = Activator.CreateInstance(model);
-                var ts = TableStructure.Parse(model);
-                var tableName = ts.TableName;
-                if (string.IsNullOrEmpty(tableName)) return new Result<object>("表名无效。");
-                var sql = sqlGetter(tableName, safetyKey);
-
-                query = database.Query(sql);
-                if (query.Table == null) return new Result<object>("没有获取到记录。");
-                record = Row(query, 0, model, ts);
-            }
-            catch (Exception ex)
-            {
-                RuntimeUtility.Dispose(query);
-                return new Result<object>(ex);
-            }
-            RuntimeUtility.Dispose(query);
-            if (record == null) return new Result<object>("没有获取到记录。");
-            return new Result<object>(record);
-        }
-
-        /// <summary>获取具有指定主键的记录。</summary>
-        /// <typeparam name="T">记录模型。</typeparam>
-        /// <param name="database">数据库对象。</param>
-        /// <param name="key">主键。</param>
-        /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名和主键值。</param>
-        public static Result<T> Get<T>(IDbAdo database, string key, Func<string, string, string> sqlGetter) where T : class, IRecord, new() => As<object, T>(Get(database, typeof(T), key, sqlGetter));
-
-        /// <summary>获取主键。</summary>
-        /// <param name="database">数据库对象。</param>
-        /// <param name="model">记录模型。</param>
-        /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名。</param>
-        public static Result<string[]> Keys(IDbAdo database, Type model, Func<string, string> sqlGetter)
-        {
-            if (database == null) return new Result<string[]>("数据库无效。");
-            if (model == null) return new Result<string[]>("模型类型无效。");
-            if (sqlGetter == null) return new Result<string[]>("SQL 语句获取函数无效。");
-
-            var tableStructure = null as TableStructure;
-            try
-            {
-                tableStructure = TableStructure.Parse(model);
-            }
-            catch (Exception ex)
-            {
-                return new Result<string[]>(ex);
-            }
-
-            var tableName = tableStructure.TableName;
-            if (string.IsNullOrEmpty(tableName)) return new Result<string[]>("表名无效。");
-
-            var sql = sqlGetter(tableName);
-            var query = null as IQuery;
-            try
-            {
-                query = database.Query(sql);
-                if (query == null) return new Result<string[]>("查询实例无效。");
-
-                var list = new List<string>(query.Rows);
-                for (var r = 0; r < query.Rows; r++)
-                {
-                    var key = TextUtility.SafeKey(query.Text(r));
-                    if (string.IsNullOrEmpty(key)) continue;
-                    list.Add(key);
-                }
-                query.Dispose();
-                list.Capacity = list.Count;
-                var array = list.ToArray();
-                return new Result<string[]>(array);
-            }
-            catch (Exception ex)
-            {
-                RuntimeUtility.Dispose(query);
-                return new Result<string[]>(ex);
-            }
-        }
-
-        /// <summary>获取主键。</summary>
-        /// <typeparam name="T">记录模型。</typeparam>
-        /// <param name="database">数据库对象。</param>
-        /// <param name="sqlGetter">生成 SQL 语句的函数，传入参数为表名。</param>
-        public static Result<string[]> Keys<T>(IDbAdo database, Func<string, string> sqlGetter) where T : IRecord
-        {
-            return Keys(database, typeof(T), sqlGetter);
-        }
-
-        #endregion
-
         #region Record
 
         /// <summary>修复记录属性。</summary>
@@ -449,72 +245,211 @@ namespace Apewer.Source
 
         #endregion
 
-        #region DbClient
+        #region Query
 
         /// <summary>简单查询：取结果中第 0 列所有单元格的文本形式，可指定查询后关闭服务器连接，返回结果中不包含无效文本。</summary>
         /// <param name="source">数据库客户端。</param>
         /// <param name="sql">用于查询的 SQL 语句。</param>
-        /// <param name="close">查询后，关闭数据库链接。</param>
-        public static string[] SimpleColumn(this IDbAdo source, string sql, bool close = false)
+        /// <exception cref="SqlException"></exception>
+        public static string[] Column(this IDbAdo source, string sql)
         {
             if (source == null) return new string[0];
-            var ab = new ArrayBuilder<string>();
+
+            var pool = null as string[];
+            var rows = 0;
+            var count = 0;
             using (var query = source.Query(sql))
             {
-                var rows = query.Rows;
-                if (rows > 0)
+                if (!query.Success) throw new SqlException(query, sql);
+
+                rows = query.Rows;
+                if (rows < 1) return new string[0];
+
+                pool = new string[rows];
+                for (int i = 0; i < rows; i++)
                 {
-                    var added = 0;
-                    for (int i = 0; i < rows; i++)
-                    {
-                        var cell = TextUtility.Trim(query.Text(i));
-                        if (string.IsNullOrEmpty(cell)) continue;
-                        ab.Add(cell);
-                        added++;
-                    }
+                    var cell = TextUtility.Trim(query.Text(i));
+                    if (string.IsNullOrEmpty(cell)) continue;
+                    pool[count] = cell;
+                    count++;
                 }
             }
-            if (close) RuntimeUtility.Dispose(source);
-            return ab.Export();
+
+            if (count < 1) return new string[0];
+
+            var array = new string[count];
+            Array.Copy(pool, 0, array, 0, count);
+            return array;
         }
 
         /// <summary>简单查询：取结果中第 0 行、第 0 列单元格中的文本，可指定查询后关闭服务器连接。</summary>
-        /// <param name="source">数据库客户端。</param>
+        /// <param name="dbClient">数据库客户端。</param>
         /// <param name="sql">用于查询的 SQL 语句。</param>
-        /// <param name="close">查询后，关闭数据库链接。</param>
-        public static string SimpleCell(this IDbAdo source, string sql, bool close = false)
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public static string Cell(this IDbAdo dbClient, string sql)
         {
-            if (source == null) return null;
-            var value = null as string;
-            using (var query = source.Query(sql)) value = TextUtility.Trim(query.Text());
-            if (close) RuntimeUtility.Dispose(source);
-            return value;
+            if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
+            if (sql.IsEmpty()) throw new ArgumentNullException(nameof(sql));
+
+            using (var query = dbClient.Query(sql))
+            {
+                if (!query.Success) throw new SqlException(query, sql);
+                var value = TextUtility.Trim(query.Text());
+                return value;
+            }
         }
 
         /// <summary>查询。</summary>
+        /// <param name="dbClient">数据库连接。</param>
+        /// <param name="sql">SQL 语句。</param>
+        /// <param name="parameters">SQL 参数。</param>
         /// <exception cref="ArgumentNullException"></exception>
         public static IQuery Query(this IDbClient dbClient, string sql, IEnumerable<KeyValuePair<string, object>> parameters)
         {
             if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
-            return dbClient.Query(sql, Parameters(dbClient, parameters));
+            if (sql.IsEmpty()) throw new ArgumentNullException(nameof(sql));
+
+            var ps = Parameters(dbClient, sql, parameters);
+            return dbClient.Query(sql, ps);
         }
+
+        /// <summary>查询。</summary>
+        /// <param name="dbClient">数据库连接。</param>
+        /// <param name="sql">SQL 语句。</param>
+        /// <param name="parameters">参数容器，每个属性表示一个 SQL 参数。此方法将会自动补足参数名称的 @ 前缀。</param>
+        /// <exception cref="ArgumentNullException"></exception>
+        public static IQuery Query(this IDbClient dbClient, string sql, object parameters = null)
+        {
+            if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
+            if (sql.IsEmpty()) throw new ArgumentNullException(nameof(sql));
+
+            if (parameters is IEnumerable<KeyValuePair<string, object>> kvps)
+            {
+                var ps = Parameters(dbClient, sql, kvps);
+                return dbClient.Query(sql, ps);
+            }
+
+            {
+                var ps = ParametersByProperites(dbClient, sql, parameters);
+                return dbClient.Query(sql, ps);
+            }
+        }
+
+        #endregion
+
+        #region Execute
 
         /// <summary>执行 SQL 语句，并加入参数。</summary>
         /// <exception cref="ArgumentNullException"></exception>
         public static IExecute Execute(this IDbClient dbClient, string sql, IEnumerable<KeyValuePair<string, object>> parameters, bool autoTransaction = false)
         {
             if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
-            return dbClient.Execute(sql, Parameters(dbClient, parameters), autoTransaction);
+            if (sql.IsEmpty()) throw new ArgumentNullException(nameof(sql));
+
+            var ps = Parameters(dbClient, sql, parameters);
+            return dbClient.Execute(sql, ps, autoTransaction);
+        }
+
+        /// <summary>执行 SQL 语句，并加入参数。</summary>
+        /// <param name="dbClient">数据库连接。</param>
+        /// <param name="sql">SQL 语句。</param>
+        /// <param name="parameters">参数容器，每个属性表示一个 SQL 参数。此方法将会自动补足参数名称的 @ 前缀。</param>
+        /// <param name="autoTransaction">自动使用事务。</param>
+        /// <exception cref="ArgumentNullException"></exception>
+        public static IExecute Execute(this IDbClient dbClient, string sql, object parameters = null, bool autoTransaction = false)
+        {
+            if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
+            if (sql.IsEmpty()) throw new ArgumentNullException(nameof(sql));
+
+            if (parameters is IEnumerable<KeyValuePair<string, object>> kvps)
+            {
+                var ps = Parameters(dbClient, sql, kvps);
+                return dbClient.Execute(sql, ps, autoTransaction);
+            }
+
+            {
+                var ps = ParametersByProperites(dbClient, sql, parameters);
+                return dbClient.Execute(sql, ps, autoTransaction);
+            }
+        }
+
+        #endregion
+
+        #region Parameter
+
+        /// <exception cref="ArgumentNullException"></exception>
+        static List<IDataParameter> ParametersByProperites(IDbClient dbClient, string sql, object parameters)
+        {
+            if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
+            if (parameters == null) return null;
+
+            var lsql = sql.Lower();
+
+            var type = parameters.GetType();
+            var properties = type.GetProperties(BindingFlags.Instance | BindingFlags.Public);
+            var count = properties.Length;
+            var dict = new Dictionary<string, object>(count);
+            for (var i = 0; i < count; i++)
+            {
+                var property = properties[i];
+
+                // 属性必须能够获取值。
+                var getter = property.GetGetMethod();
+                if (getter == null) continue;
+
+                // 属性值必须有效。
+                var name = property.Name;
+                if (name.IsEmpty()) continue;
+
+                // 属性不可重复。
+                if (!name.EndsWith("@")) name = "@" + name;
+                if (dict.ContainsKey(name)) continue;
+
+                // SQL 语句中必须包含此参数。
+                var lname = name.Lower();
+                if (!lsql.Contains(lname)) continue;
+
+                // 加入字典。
+                var value = getter.Invoke(parameters, null);
+                dict.Add(name, value);
+            }
+            if (dict.Count < 1) return null;
+
+            var ps = new List<IDataParameter>();
+            foreach (var kvp in dict)
+            {
+                var p = dbClient.Parameter(kvp.Key, kvp.Value);
+                ps.Add(p);
+            }
+            return ps;
         }
 
         /// <exception cref="ArgumentNullException"></exception>
-        static List<IDataParameter> Parameters(IDbClient dbClient, IEnumerable<KeyValuePair<string, object>> parameters)
+        static List<IDataParameter> Parameters(IDbClient dbClient, string sql, IEnumerable<KeyValuePair<string, object>> parameters)
         {
             if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
-            var ps = new List<IDataParameter>();
-            if (parameters != null)
+            if (parameters == null) return null;
+
+            var lsql = sql.Lower();
+            var names = new List<string>(20);
+            var ps = new List<IDataParameter>(20);
+            foreach (var kvp in parameters)
             {
-                foreach (var parameter in parameters) ps.Add(dbClient.Parameter(parameter.Key, parameter.Value));
+                var name = kvp.Key;
+                if (name.IsEmpty()) continue;
+
+                // 属性不可重复。
+                if (!name.EndsWith("@")) name = "@" + name;
+                if (names.Contains(name)) continue;
+
+                // SQL 语句中必须包含此参数。
+                var lname = name.Lower();
+                if (!lsql.Contains(lname)) continue;
+
+                var p = dbClient.Parameter(name, kvp.Value);
+                ps.Add(p);
+                names.Add(name);
             }
             return ps;
         }
@@ -625,12 +560,13 @@ namespace Apewer.Source
             if (sc < 1) return array;
 
             // 解析模型列。
+            var cas = ts.Fillable;
             var dc = 0;
-            var dfs = new string[ts.Columns.Length];
-            var dts = new ColumnAttribute[ts.Columns.Length];
-            for (var i = 0; i < ts.Columns.Length; i++)
+            var dfs = new string[cas.Length];
+            var dts = new ColumnAttribute[cas.Length];
+            for (var i = 0; i < cas.Length; i++)
             {
-                var ca = ts.Columns[i];
+                var ca = cas[i];
                 var key = ca.Field.Lower();
                 if (string.IsNullOrEmpty(key)) continue;
                 if (dfs.Contains(key)) continue;
