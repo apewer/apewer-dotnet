@@ -1,6 +1,14 @@
 ﻿
 ### 最新提交
 
+### 6.7.1
+- 问题修正
+  - 修正了 Evaluate 可能不释放计时器的问题；
+  - 修正了 MiniServer 的 302 响应；
+  - 修正了 HttpClient.RequestData 为 NULL 时的报错；
+  - 修正了 HttpClient.RequestHeaders 为 NULL 时的报错；
+  - 修正了 Query<T> 使用字典传参时的 @ 错误。
+
 ### 6.7.0
 - 大更新
   - Result 模型已完全删除，使用 Result 的程序现在已经改为抛出异常，解决程序返回值混乱的问题；

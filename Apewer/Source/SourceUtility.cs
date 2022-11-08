@@ -403,7 +403,7 @@ namespace Apewer.Source
                 if (name.IsEmpty()) continue;
 
                 // 属性不可重复。
-                if (!name.EndsWith("@")) name = "@" + name;
+                if (!name.StartsWith("@")) name = "@" + name;
                 if (dict.ContainsKey(name)) continue;
 
                 // SQL 语句中必须包含此参数。
@@ -440,7 +440,7 @@ namespace Apewer.Source
                 if (name.IsEmpty()) continue;
 
                 // 属性不可重复。
-                if (!name.EndsWith("@")) name = "@" + name;
+                if (!name.StartsWith("@")) name = "@" + name;
                 if (names.Contains(name)) continue;
 
                 // SQL 语句中必须包含此参数。

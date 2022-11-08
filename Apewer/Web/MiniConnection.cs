@@ -524,7 +524,7 @@ namespace Apewer.Web
             }
 
             // redirect
-            if (location != null) lines.Add($"Location: {lines}");
+            if (location != null) lines.Add($"Location: {location}");
 
             // content-type
             var contentType = response.ContentType;
