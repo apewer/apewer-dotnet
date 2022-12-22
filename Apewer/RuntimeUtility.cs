@@ -794,16 +794,9 @@ namespace Apewer
             if (action == null) return 0;
             var stopwatch = new Stopwatch();
             stopwatch.Start();
-            try
-            {
-                action.Invoke();
-                stopwatch.Stop();
-                return stopwatch.ElapsedMilliseconds;
-            }
-            finally
-            {
-                stopwatch.Stop();
-            }
+            action.Invoke();
+            stopwatch.Stop();
+            return stopwatch.ElapsedMilliseconds;
         }
 
         #endregion

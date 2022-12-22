@@ -14,6 +14,7 @@ using System.Net.WebSockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Net.Security;
 using System.Security.Authentication;
+using Microsoft.Extensions.Logging.Console;
 
 namespace Apewer.Web
 {
@@ -38,6 +39,24 @@ namespace Apewer.Web
             try
             {
                 _builder = Host.CreateDefaultBuilder();
+
+                if (!LogConsole)
+                {
+                    _builder.ConfigureLogging((context, builder) =>
+                    {
+                        if (context.HostingEnvironment.IsProduction())
+                        {
+                            foreach (var sd in builder.Services)
+                            {
+                                if (sd.ImplementationType.Equals(typeof(ConsoleLoggerProvider)))
+                                {
+                                    builder.Services.Remove(sd);
+                                    break;
+                                }
+                            }
+                        }
+                    });
+                }
                 _builder.ConfigureWebHostDefaults((builder) =>
                 {
                     Configure(builder);
@@ -116,6 +135,10 @@ namespace Apewer.Web
             get { return _compression; }
             set { if (!_running) _compression = value; }
         }
+
+        /// <summary>使用默认的控制台日志。</summary>
+        /// <remarks>默认值：TRUE</remarks>
+        public bool LogConsole { get; set; } = true;
 
         #endregion
 

@@ -121,7 +121,9 @@ namespace Apewer.Network
         }
 
         /// <summary>发送请求，并获取响应。</summary>
-        public Exception Send()
+        /// <param name="catchEx">捕获发生的异常，将异常作为返回值。</param>
+        /// <returns>发生的异常。</returns>
+        public Exception Send(bool catchEx = true)
         {
             lock (_locker)
             {
@@ -134,7 +136,12 @@ namespace Apewer.Network
                 ResponseData = default;
 
                 var url = Url;
-                if (url.IsEmpty()) return Return(new MissingMemberException("未指定 URL。"));
+                if (url.IsEmpty())
+                {
+                    var ex = new MissingMemberException("未指定 URL。");
+                    if (!catchEx) throw ex;
+                    return Return(ex);
+                }
 
                 var method = Method;
                 if (method == HttpMethod.NULL)
@@ -143,21 +150,30 @@ namespace Apewer.Network
                     else method = HttpMethod.GET;
                 }
 
-                try
+                if (catchEx)
+                {
+                    try
+                    {
+                        _request = Prepare(url, method);
+                        _response = _request.GetResponse() as HttpWebResponse;
+                        Parse(_response);
+                    }
+                    catch (Exception ex)
+                    {
+                        _exception = ex;
+                        if (ex is WebException webEx) Parse((HttpWebResponse)webEx.Response);
+                        return ex;
+                    }
+                }
+                else
                 {
                     _request = Prepare(url, method);
                     _response = _request.GetResponse() as HttpWebResponse;
                     Parse(_response);
-                    return null;
                 }
-                catch (Exception ex)
-                {
-                    _exception = ex;
-                    if (ex is WebException webEx) Parse((HttpWebResponse)webEx.Response);
-                    return ex;
-                }
-
             }
+
+            return null;
         }
 
         /// <exception cref="System.ArgumentException"></exception>

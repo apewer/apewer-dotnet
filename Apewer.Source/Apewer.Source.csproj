@@ -11,7 +11,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\Apewer\Apewer.csproj" />
-		<PackageReference Include="System.Data.SQLite.Core" Version="1.0.110" />
+		<PackageReference Include="System.Data.SQLite.Core" Version="1.0.110" PrivateAssets="all" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)'=='netstandard2.0'">

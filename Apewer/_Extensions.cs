@@ -346,7 +346,7 @@ public static class Extensions
     /// <param name="ignoreCase">忽略属性名称大小写。</param>
     /// <param name="ignoreChars">忽略的属性名称字符。</param>
     /// <param name="force">强制填充，忽略 <typeparamref name="T"/> 的 Serializable 特性。</param>
-    public static T[] Array<T>(this Json @this, bool ignoreCase = true, string ignoreChars = null, bool force = false) where T : class, new() => Apewer.Json.Array<T>(@this, ignoreCase, ignoreChars, force);
+    public static T[] Array<T>(this Json @this, bool ignoreCase = true, string ignoreChars = null, bool force = false) => Apewer.Json.Array<T>(@this, ignoreCase, ignoreChars, force);
 
     /// <summary>设置属性名称为小写。</summary>
     public static Json Lower(this Json @this) => Apewer.Json.Lower(@this);

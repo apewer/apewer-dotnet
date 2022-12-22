@@ -12,6 +12,7 @@ namespace Apewer.Source
 {
 
     /// <summary>连接 SQLite 数据库的客户端。</summary>
+    /// <remarks>Require System.Data.SQLite.Core v1.0.110</remarks>
     public class Sqlite : DbClient
     {
 
@@ -61,7 +62,7 @@ namespace Apewer.Source
 
             // 使用文件。
             if (!File.Exists(path)) throw new FileNotFoundException("文件不存在。", path);
-            _connstr = $"data source='{_path}'; version=3; ";
+            _connstr = $"data source='{path}'; version=3; ";
             _path = path;
             if (!string.IsNullOrEmpty(pass))
             {

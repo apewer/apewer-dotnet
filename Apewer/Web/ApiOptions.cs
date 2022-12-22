@@ -7,7 +7,7 @@ namespace Apewer.Web
 {
 
     /// <summary>选项。</summary>
-    public class ApiOptions
+    public sealed class ApiOptions
     {
 
         /// <summary>允许压缩。</summary>

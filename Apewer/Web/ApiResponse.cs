@@ -18,8 +18,8 @@ namespace Apewer.Web
 
         internal bool StopReturn = false;
 
-        /// <summary>API 的执行时间，以毫秒为单位。</summary>
-        public long Duration { get; set; }
+        /// <summary>API 的执行时间。</summary>
+        public string Duration { get; set; }
 
         /// <summary>Application。</summary>
         public string Application { get; set; }

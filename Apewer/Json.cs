@@ -36,7 +36,7 @@ namespace Apewer
         private static bool _recursively = true;
 
         [NonSerialized]
-        private static bool _forceall = false;
+        private static bool _forceall = true;
 
         /// <summary>允许产生 Exception，默认为不允许。</summary>
         public static bool AllowException { get { return _throw; } set { _throw = value; } }
@@ -1166,17 +1166,20 @@ namespace Apewer
         {
             if (list == null) return null;
             if (list is IToJson) return ((IToJson)list).ToJson();
-            // IList 不再需要 SerializableAttribute 特性。
-            // {
-            //     var ltype = list.GetType();
-            //     var sas = ltype.GetCustomAttributes(typeof(SerializableAttribute), false);
-            //     if (sas == null || sas.Length < 1) return null;
-            // }
 
             var checker = list as IToJsonChecker;
             var json = NewArray();
             try
             {
+                if (list is Array array)
+                {
+                    if (array != null && array.Rank > 1)
+                    { 
+                        ToJson(json, array, array.Rank, new int[0]);
+                        return json;
+                    }
+                }
+
                 foreach (var item in list)
                 {
                     // 由 IToJsonChecker 实现的方法检查是否包含元素。
@@ -1584,6 +1587,38 @@ namespace Apewer
             }
         }
 
+        private static void ToJson(Json parent, Array array, int rank, int[] indices)
+        {
+            var dimension = indices.Length;
+
+            var subIndices = new int[dimension + 1];
+            if (dimension > 0) indices.CopyTo(subIndices, 0);
+            var subLength = array.GetLength(dimension);
+
+            var end = dimension + 1 >= rank;
+            if (end)
+            {
+                var subLinear = new object[subLength];
+                for (var i = 0; i < subLength; i++)
+                {
+                    subIndices[dimension] = i;
+                    subLinear[i] = array.GetValue(subIndices);
+                }
+                var subJson = Json.From(subLinear);
+                parent.Reset(subJson);
+            }
+            else
+            {
+                for (var i = 0; i < subLength; i++)
+                {
+                    subIndices[dimension] = i;
+                    var subJson = Json.NewArray();
+                    ToJson(subJson, array, rank, subIndices);
+                    parent.AddItem(subJson);
+                }
+            }
+        }
+
         #endregion
 
         #region Json -> String
@@ -1624,7 +1659,7 @@ namespace Apewer
         }
 
         /// <summary>将 Json 填充到数组列表，失败时返回 NULL 值。</summary>
-        internal static T[] Array<T>(Json json, bool ignoreCase = true, string ignoreCharacters = null, bool force = false) where T : class, new()
+        internal static T[] Array<T>(Json json, bool ignoreCase = true, string ignoreCharacters = null, bool force = false)
         {
             if (json == null) return null;
             if (json._jtoken == null) return null;

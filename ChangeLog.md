@@ -1,6 +1,16 @@
 ﻿
 ### 最新提交
 
+### 6.7.2
+- 问题修正
+  - 修正了 SQLite 的构造函数中的 path 参数；
+  - Apewer.Source 不再包含对 System.Data.SQLite.Core 的依赖，最终代码项目中需要额外添加引用。
+- 新特性
+  - Json 强制序列化选项已修改为 true，以简化最终代码；
+  - Json 解析新增支持数组类型，提升性能；
+  - HttpClient 增加了参数 catchEx = true；
+  - AspNetCoreServer 新增了 LogConsole 属性，默认值为 true，用于配置控制台输出。
+
 ### 6.7.1
 - 问题修正
   - 修正了 Evaluate 可能不释放计时器的问题；
