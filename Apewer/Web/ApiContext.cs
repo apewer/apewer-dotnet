@@ -7,46 +7,65 @@ using System.Text;
 namespace Apewer.Web
 {
 
-    internal sealed class ApiContext
+    /// <summary>API 上下文。</summary>
+    public sealed class ApiContext
     {
 
-        internal ApiInvoker _invoker = null;
-        internal ApiEntries _entries = null;
-        internal ApiEntry _entry = null;
-        internal ApiProvider _provider = null;
-        internal Action<ApiCatch> _catcher = null;
+        #region 构造参数
 
-        internal ApiOptions _options = null;
-        internal Stopwatch _stopwatch = null;
+        private ApiInvoker _invoker = null;
+        private ApiProvider _provider = null;
+        private ApiEntries _entries = null;
 
-        internal Uri _url = null;
-        internal HttpMethod _method = HttpMethod.NULL;
-        internal ApiRequest _request = null;
-        internal ApiResponse _ersponse = null;
+        private DateTime _beginning = DateTime.Now;
+        private ApiOptions _options = null;
 
+        /// <summary>此上下文启动的时间。</summary>
+        public DateTime Beginning { get => _beginning; }
+
+        /// <summary>API 调用器。</summary>
         public ApiInvoker Invoker { get => _invoker; }
 
-        public ApiEntries Entries { get => _entries; }
-
-        public ApiEntry Entry { get => _entry; }
-
+        /// <summary>API 提供程序。</summary>
         public ApiProvider Provider { get => _provider; }
 
-        public Action<ApiCatch> Catcher { get => _catcher; }
+        /// <summary>API 入口集。</summary>
+        public ApiEntries Entries { get => _entries; }
 
+        /// <summary>API 选项。</summary>
         public ApiOptions Options { get => _options; }
 
-        public Stopwatch Stopwatch { get => _stopwatch; }
+        #endregion
 
-        public Uri Url { get => _url; }
+        #region 执行过程中产生的内容
 
-        public HttpMethod Method { get => _method; }
+        /// <summary>API 入口。</summary>
+        public ApiEntry Entry { get; internal set; }
 
-        public ApiRequest Request { get => _request; }
+        /// <summary>API 请求。</summary>
+        public ApiRequest Request { get; internal set; }
 
-        public ApiResponse Response { get => Response; }
+        /// <summary>API 响应。</summary>
+        public ApiResponse Response { get; internal set; }
 
-        internal ApiContext() { }
+        /// <summary>API 控制器实例。</summary>
+        public ApiController Controller { get; internal set; }
+
+        #endregion
+
+        internal ApiContext(ApiInvoker invoker, ApiProvider provider, ApiEntries entries)
+        {
+            if (invoker == null) throw new ArgumentNullException(nameof(invoker));
+            if (provider == null) throw new ArgumentNullException(nameof(provider));
+            if (entries == null) throw new ArgumentNullException(nameof(entries));
+
+            _invoker = invoker;
+            _provider = provider;
+            _entries = entries;
+
+            _options = invoker.Options ?? new ApiOptions();
+
+        }
 
     }
 

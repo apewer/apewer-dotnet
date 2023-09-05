@@ -22,9 +22,11 @@ namespace Apewer.Internals
         [return: MarshalAs(UnmanagedType.Bool)]
         static extern bool DeleteFile(string name);
 
-        static bool FileExists(string path) => GetFileAttributes(path) != -1;
-
         #endregion
+
+        public const string Postfix = ":Zone.Identifier";
+
+        public static bool FileExists(string path) => GetFileAttributes(path) != -1;
 
         public static string DeleteZoneIdentifier(string path)
         {
@@ -33,7 +35,7 @@ namespace Apewer.Internals
             try
             {
                 var info = new FileInfo(path);
-                var streamPath = info.FullName + ":Zone.Identifier";
+                var streamPath = info.FullName + Postfix;
 
                 var streamExists = FileExists(streamPath);
                 if (!streamExists) return null;

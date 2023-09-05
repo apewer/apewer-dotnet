@@ -420,7 +420,7 @@ COLLATE Chinese_PRC_CI_AS
                 if (!create.Success) return TextUtility.Merge("创建失败：", create.Message);
 
                 // 设置兼容性级别。
-                var sql2 = $"alter database [{store}] set compatibility_level = 0";
+                var sql2 = $"alter database [{store}] set compatibility_level = 100";
                 source.Execute(sql2, null, false);
 
                 // 设置恢复默认为“简单”

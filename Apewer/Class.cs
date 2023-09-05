@@ -13,12 +13,6 @@ namespace Apewer
         /// <summary>装箱对象。</summary>
         public T Value { get; set; }
 
-        /// <summary></summary>
-        public bool IsNull { get { return Value == null; } }
-
-        /// <summary></summary>
-        public bool HasValue { get { return Value != null; } }
-
         /// <summary>创建默认值。</summary>
         public Class(T value = default, bool tryEquals = true, bool tryHashCode = true)
         {
@@ -95,7 +89,6 @@ namespace Apewer
         public int CompareTo(Class<T> other)
         {
             if (Value == null) throw new MissingMemberException(typeof(T).FullName, nameof(Value));
-            if (other == null || !other.HasValue) return 1;
 
             if (Value is IComparable) return ((IComparable)Value).CompareTo(other.Value);
             if (Value is IComparable<T>) return ((IComparable<T>)Value).CompareTo(other.Value);
@@ -119,7 +112,7 @@ namespace Apewer
             var text = instance as Class<string>;
             if (text != null) return !string.IsNullOrEmpty(text.Value);
 
-            return instance.HasValue;
+            return instance.NotNull();
         }
 
         /// <summary>从 <see cref="Class{T}"/> 到 T 的隐式转换。</summary>

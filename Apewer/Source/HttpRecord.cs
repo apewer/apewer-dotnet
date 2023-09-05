@@ -7,7 +7,6 @@ namespace Apewer.Source
 {
 
     /// <summary></summary>
-    [Table]
     [Serializable]
     public class HttpRecord : Record
     {

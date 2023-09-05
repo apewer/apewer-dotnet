@@ -488,6 +488,32 @@ namespace Apewer
             return true;
         }
 
+        /// <summary>获取数组元素的类型。</summary>
+        /// <remarks>参数必须是正确的数组类型。</remarks>
+        /// <exception cref="ArgumentException"></exception>
+        /// <exception cref="ArgumentNullException"></exception>
+        public static Type GetTypeOfArrayItem(Type arrayType)
+        {
+            if (arrayType == null) throw new ArgumentNullException(nameof(arrayType));
+            if (!arrayType.BaseType.Equals(typeof(Array))) throw new ArgumentException($"参数 {arrayType} 不是有效的数组类型。");
+
+            var methods = arrayType.GetMethods();
+            foreach (var method in methods)
+            {
+                if (method.Name.ToLower() != "set") continue;
+
+                var parameters = method.GetParameters();
+                if (parameters.Length != 2) continue;
+
+                var length = parameters[0].ParameterType;
+                if (!length.Equals(typeof(int))) continue;
+
+                var item = parameters[1].ParameterType;
+                return item;
+            }
+            throw new ArgumentException($"参数 {arrayType} 不是有效的数组类型。");
+        }
+
         #endregion
 
         #region Collect & Dispose
@@ -647,6 +673,29 @@ namespace Apewer
             res.Dispose();
             return memory;
         }
+
+#if NETFRAMEWORK
+
+        /// <summary>将代码生成为程序集。</summary>
+        public static Assembly Compile(string code, bool executable = false, bool inMemory = true)
+        {
+            using (var cdp = System.CodeDom.Compiler.CodeDomProvider.CreateProvider("C#"))
+            {
+                var cp = new System.CodeDom.Compiler.CompilerParameters();
+                cp.ReferencedAssemblies.Add(typeof(void).Assembly.Location);
+                cp.GenerateExecutable = false;
+                cp.GenerateInMemory = true;
+                cp.TempFiles = new System.CodeDom.Compiler.TempFileCollection(System.IO.Path.GetTempPath());
+
+                var cr = cdp.CompileAssemblyFromSource(cp, code);
+                if (cr.Errors.Count > 0) throw new Exception(cr.Errors[0].ErrorText);
+
+                var assembly = cr.CompiledAssembly;
+                return assembly;
+            }
+        }
+
+#endif
 
         #endregion
 
@@ -847,20 +896,16 @@ namespace Apewer
                 Logger.Internals.Info(typeof(RuntimeUtility), "Invoke " + type.FullName);
                 RuntimeUtility.Title = type.FullName;
 
-                if (catchException)
-                {
-                    try
-                    {
-                        Activator.CreateInstance(type);
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Internals.Exception(typeof(RuntimeUtility), ex);
-                    }
-                }
-                else
+                try
                 {
                     Activator.CreateInstance(type);
+                }
+                catch (Exception ex)
+                {
+                    var ex2 = ex.InnerException ?? ex;
+                    Logger.Internals.Exception(typeof(RuntimeUtility), ex2);
+
+                    if (!catchException) throw ex2;
                 }
             }
             RuntimeUtility.Title = Title;

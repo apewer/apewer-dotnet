@@ -5,12 +5,37 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 
+using static System.DateTime;
+
 namespace Apewer
 {
 
     /// <summary>时钟。</summary>
     public static class ClockUtility
     {
+
+        #region DateTime
+
+        /// <summary>尝试转换内容为 DateTime 实例。</summary>
+        public static Class<DateTime> DateTime(object value)
+        {
+            if (value is DateTime dt) return dt;
+            if (value.IsNull()) return null;
+
+            DateTime result;
+            try
+            {
+                var text = value.ToString();
+                var parsed = System.DateTime.TryParse(text, out result);
+                return parsed ? new Class<DateTime>(result) : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        #endregion
 
         #region Fixed
 
@@ -28,10 +53,10 @@ namespace Apewer
         public static DateTime UtcOrigin { get => _utc_origin; }
 
         /// <summary>获取一个 DateTime 对象，该对象设置为此计算机上的当前日期和时间，表示为本地时间。</summary>
-        public static DateTime Now { get => DateTime.Now; }
+        public static DateTime Now { get => System.DateTime.Now; }
 
         /// <summary>获取一个 DateTime 对象，该对象设置为此计算机上的当前日期和时间，表示为协调通用时间 (UTC)。</summary>
-        public static DateTime UtcNow { get => DateTime.UtcNow; }
+        public static DateTime UtcNow { get => System.DateTime.UtcNow; }
 
         /// <summary>创建一个 DateTime 对象，该对象设置为 1970-01-01 00:00:00.000。</summary>
         public static DateTime NewOrigin(DateTimeKind kind) => new DateTime(1970, 1, 1, 0, 0, 0, 0, kind);
@@ -94,7 +119,7 @@ namespace Apewer
                     var s = datetime as string;
                     if (string.IsNullOrEmpty(s)) return Zero;
                     DateTime value;
-                    var success = DateTime.TryParse(s, out value);
+                    var success = TryParse(s, out value);
                     return success ? value : Zero;
                 }
                 else
@@ -166,11 +191,11 @@ namespace Apewer
             }
 
             DateTime dt;
-            if (!DateTime.TryParse(str, out dt))
+            if (!TryParse(str, out dt))
             {
-                if (!str.Contains("-") && DateTime.TryParseExact(str, "yyyy-M-d", null, DateTimeStyles.None, out dt))
+                if (!str.Contains("-") && TryParseExact(str, "yyyy-M-d", null, DateTimeStyles.None, out dt))
                 {
-                    if (!str.Contains("/") && DateTime.TryParseExact(str, "yyyy/M/d", null, DateTimeStyles.None, out dt))
+                    if (!str.Contains("/") && TryParseExact(str, "yyyy/M/d", null, DateTimeStyles.None, out dt))
                     {
                         return null;
                     }
@@ -192,7 +217,7 @@ namespace Apewer
         public static string LucidUtc { get => Lucid(UtcNow); }
 
         /// <summary>表示当前本地日期的文本，显示为易于阅读的格式。</summary>
-        public static string LucidDate { get { return Lucid(DateTime.Now, true, false, false, false); } }
+        public static string LucidDate { get { return Lucid(Now, true, false, false, false); } }
 
         /// <summary>表示当前本地时间的文本，显示为紧凑的格式。</summary>
         public static string CompactNow { get => Compact(Now); }
@@ -201,7 +226,7 @@ namespace Apewer
         public static string CompactUtc { get => Compact(UtcNow); }
 
         /// <summary>表示当前本地日期的文本，显示为紧凑的格式。</summary>
-        public static string CompactDate { get { return Compact(DateTime.Now, true, false, false, false); } }
+        public static string CompactDate { get { return Compact(Now, true, false, false, false); } }
 
         /// <summary>转换 DateTime 对象到易于阅读的文本。</summary>
         public static string Lucid(DateTime datetime, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true)
@@ -305,7 +330,7 @@ namespace Apewer
 
             // 使用默认解析。
             {
-                if (DateTime.TryParse(text, out DateTime dt)) return dt;
+                if (TryParse(text, out DateTime dt)) return dt;
             }
 
             // 尝试解析 Lucid 格式。
@@ -332,7 +357,7 @@ namespace Apewer
             day = NumberUtility.Int32(lucid.Substring(8, 2));
             if (year < 1) return failed;
             if (month < 1 || month > 12) return failed;
-            if (day < 1 || day > DateTime.DaysInMonth(year, month)) return failed;
+            if (day < 1 || day > DaysInMonth(year, month)) return failed;
 
             int hour = 0, minute = 0, second = 0, milli = 0;
             if (lucid.Length >= 16)

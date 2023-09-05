@@ -577,6 +577,232 @@ namespace Apewer
 
         #endregion
 
+        #region Find
+
+        /// <summary>根据条件筛选，将符合条件的元素组成新数组。</summary>
+        public static T[] FindAll<T>(this T[] array, Predicate<T> match) => System.Array.FindAll<T>(array, match);
+
+        /// <summary>根据条件筛选，找到第一个符合条件的元素。</summary>
+        public static T Find<T>(this T[] array, Predicate<T> match) => System.Array.Find<T>(array, match);
+
+        #endregion
+
+        #region Map
+
+        /// <summary>遍历集合，转换元素，生成新数组。</summary>
+        /// <typeparam name="TIn">输入的元素类型。</typeparam>
+        /// <typeparam name="TOut">输出的元素类型。</typeparam>
+        /// <param name="collection">要遍历的集合。</param>
+        /// <param name="selector">转换程序。</param>
+        /// <returns>新数组的元素类型。</returns>
+        public static TOut[] Map<TIn, TOut>(this IEnumerable<TIn> collection, Func<TIn, TOut> selector)
+        {
+            if (selector == null) throw new ArgumentNullException(nameof(selector));
+            if (collection == null) return new TOut[0];
+
+            if (collection is TIn[] array)
+            {
+                var count = array.Length;
+                var result = new TOut[count];
+                for (var i = 0; i < count; i++)
+                {
+                    result[i] = selector.Invoke(array[i]);
+                }
+                return result;
+            }
+            else
+            {
+                var capacity = 0;
+                var count = 0;
+                var list = new List<TOut>();
+                foreach (var item in collection)
+                {
+                    if (capacity == count)
+                    {
+                        capacity += 1024;
+                        list.Capacity += capacity;
+                    }
+                    list.Add(selector.Invoke(item));
+                    count += 1;
+                }
+                return list.ToArray();
+            }
+        }
+
+        #endregion
+
+        #region ForEach
+
+        /// <summary>遍历每个元素，执行回调。</summary>
+        /// <typeparam name="T">元素的类型。</typeparam>
+        /// <param name="collection">元素的集合。</param>
+        /// <param name="callback">回调。参数为本次遍历的元素。</param>
+        public static void ForEach<T>(this IEnumerable<T> collection, Action<T> callback)
+        {
+            if (collection == null || callback == null) return;
+            ForEach<T>(collection, (item, index) =>
+            {
+                callback.Invoke(item);
+                return true;
+            });
+        }
+
+        /// <summary>遍历每个元素，执行回调。</summary>
+        /// <typeparam name="T">元素的类型。</typeparam>
+        /// <param name="collection">元素的集合。</param>
+        /// <param name="callback">回调。参数为本次遍历的元素和遍历的索引值，索引值从 0 开始。</param>
+        public static void ForEach<T>(this IEnumerable<T> collection, Action<T, int> callback)
+        {
+            if (collection == null || callback == null) return;
+            ForEach<T>(collection, (item, index) =>
+            {
+                callback.Invoke(item, index);
+                return true;
+            });
+        }
+
+        /// <summary>遍历每个元素，执行回调。</summary>
+        /// <typeparam name="T">元素的类型。</typeparam>
+        /// <param name="collection">元素的集合。</param>
+        /// <param name="callback">回调。参数为本次遍历的元素。返回 true 将继续遍历，返回 false 打断遍历。</param>
+        public static void ForEach<T>(this IEnumerable<T> collection, Func<T, bool> callback)
+        {
+            if (collection == null || callback == null) return;
+            ForEach<T>(collection, (item, index) =>
+            {
+                var result = callback.Invoke(item);
+                return result;
+            });
+        }
+
+        /// <summary>遍历每个元素，执行回调。</summary>
+        /// <typeparam name="T">元素的类型。</typeparam>
+        /// <param name="collection">元素的集合。</param>
+        /// <param name="callback">回调。参数为本次遍历的元素和遍历的索引值，索引值从 0 开始。返回 true 将继续遍历，返回 false 打断遍历。</param>
+        public static void ForEach<T>(this IEnumerable<T> collection, Func<T, int, bool> callback)
+        {
+            if (collection == null || callback == null) return;
+
+            if (collection is T[] array)
+            {
+                var count = array.Length;
+                for (var i = 0; i < count; i++)
+                {
+                    var @continue = callback.Invoke(array[i], i);
+                    if (!@continue) break;
+                }
+            }
+            else
+            {
+                var index = 0;
+                foreach (var item in collection)
+                {
+                    var @continue = callback.Invoke(item, index);
+                    if (!@continue) break;
+                    index += 1;
+                }
+            }
+        }
+
+        /// <summary>遍历每个元素，执行回调。</summary>
+        /// <typeparam name="T">元素的类型。</typeparam>
+        /// <param name="collection">元素的集合。</param>
+        /// <param name="limit">每次遍历的元素数量。</param>
+        /// <param name="callback">回调。参数为本次遍历的元素和遍历的索引值，索引值从 0 开始。</param>
+        public static void ForEach<T>(this IEnumerable<T> collection, int limit, Action<T[]> callback)
+        {
+            if (collection == null || callback == null) return;
+
+            ForEach<T>(collection, limit, (items, index) =>
+            {
+                callback.Invoke(items);
+                return true;
+            });
+        }
+
+        /// <summary>遍历每个元素，执行回调。</summary>
+        /// <typeparam name="T">元素的类型。</typeparam>
+        /// <param name="collection">元素的集合。</param>
+        /// <param name="limit">每次遍历的元素数量。</param>
+        /// <param name="callback">回调。参数为本次遍历的元素和遍历的索引值，索引值从 0 开始。</param>
+        public static void ForEach<T>(this IEnumerable<T> collection, int limit, Action<T[], int> callback)
+        {
+            if (collection == null || callback == null) return;
+
+            ForEach<T>(collection, limit, (items, index) =>
+            {
+                callback.Invoke(items, index);
+                return true;
+            });
+        }
+
+        /// <summary>遍历每个元素，执行回调。</summary>
+        /// <typeparam name="T">元素的类型。</typeparam>
+        /// <param name="collection">元素的集合。</param>
+        /// <param name="limit">每次遍历的元素数量。</param>
+        /// <param name="callback">回调。参数为本次遍历的元素。返回 true 将继续遍历，返回 false 打断遍历。</param>
+        public static void ForEach<T>(this IEnumerable<T> collection, int limit, Func<T[], bool> callback)
+        {
+            if (collection == null || callback == null) return;
+
+            ForEach<T>(collection, limit, (items, index) =>
+            {
+                var result = callback.Invoke(items);
+                return result;
+            });
+        }
+
+        /// <summary>遍历每个元素，执行回调。</summary>
+        /// <typeparam name="T">元素的类型。</typeparam>
+        /// <param name="collection">元素的集合。</param>
+        /// <param name="limit">每次遍历的元素数量。</param>
+        /// <param name="callback">回调。参数为本次遍历的元素和遍历的索引值，索引值从 0 开始。返回 true 将继续遍历，返回 false 打断遍历。</param>
+        public static void ForEach<T>(this IEnumerable<T> collection, int limit, Func<T[], int, bool> callback)
+        {
+            if (limit < 1) throw new ArgumentOutOfRangeException(nameof(limit));
+            if (collection == null) return;
+            if (callback == null) return;
+
+            if (collection is T[] array)
+            {
+                var total = array.LongLength;
+                var start = 0L;
+                var index = 0;
+                var length = 0L;
+                while (start < total)
+                {
+                    length = limit;
+                    if (start + length > total) length = total - start;
+                    var temp = new T[length];
+                    System.Array.Copy(array, start, temp, 0L, length);
+                    var @continue = callback.Invoke(temp, index);
+                    if (!@continue) break;
+
+                    start += length;
+                    index += 1;
+                }
+                return;
+            }
+            else
+            {
+                var queue = new Queue<T>(collection);
+                var index = 0;
+                while (queue.Count > 0)
+                {
+                    var list = new List<T>(limit);
+                    while (list.Count < limit && queue.Count > 0) list.Add(queue.Dequeue());
+
+                    var temp = list.ToArray();
+                    var @continue = callback.Invoke(temp, index);
+                    if (!@continue) break;
+
+                    index += 1;
+                }
+            }
+        }
+
+        #endregion
+
     }
 
 }

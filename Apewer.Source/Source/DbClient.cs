@@ -56,6 +56,7 @@ namespace Apewer.Source
             {
                 Logger.Error(this, "Connect", ex.Message);
                 Close();
+                if (ThrowAdoException) throw;
                 return ex.Message;
             }
         }
@@ -63,7 +64,11 @@ namespace Apewer.Source
         /// <summary>更改已打开的数据库。</summary>
         public string Change(string store)
         {
-            if (store.IsEmpty()) return "未指定数据名称。";
+            if (store.IsEmpty())
+            {
+                if (ThrowAdoException) throw new ArgumentNullException(nameof(store));
+                return "未指定数据名称。";
+            }
 
             var connect = Connect();
             if (connect.NotEmpty()) return connect;
@@ -76,6 +81,7 @@ namespace Apewer.Source
             catch (Exception ex)
             {
                 Logger.Error(this, "Change", ex.Message);
+                if (ThrowAdoException) throw;
                 return ex.Message();
             }
         }
@@ -109,6 +115,8 @@ namespace Apewer.Source
 
         #region Transaction
 
+        const string TransactionNotFound = "事务不存在。";
+
         private IDbTransaction _transaction = null;
         private bool _autocommit = false;
 
@@ -117,9 +125,16 @@ namespace Apewer.Source
 
         string Begin(bool commit, Class<IsolationLevel> isolation)
         {
-            if (_transaction != null) return "已存在未完成的事务，无法再次启动。";
+            if (_transaction != null)
+            {
+                const string msg = "已存在未完成的事务，无法再次启动。";
+                if (ThrowAdoException) throw new SqlException(msg);
+                return msg;
+            }
+
             var connect = Connect();
             if (connect.NotEmpty()) return $"无法启动事务：连接失败。（${connect}）";
+
             try
             {
                 _transaction = isolation ? _conn.BeginTransaction(isolation.Value) : _conn.BeginTransaction();
@@ -129,6 +144,7 @@ namespace Apewer.Source
             catch (Exception ex)
             {
                 Logger.Error(this, "Begin", ex.Message());
+                if (ThrowAdoException) throw;
                 return ex.Message();
             }
         }
@@ -163,7 +179,12 @@ namespace Apewer.Source
         /// <summary>提交事务。</summary>
         public string Commit()
         {
-            if (_transaction == null) return "事务不存在。";
+            if (_transaction == null)
+            {
+                if (ThrowAdoException) throw new SqlException(TransactionNotFound);
+                return TransactionNotFound;
+            }
+
             try
             {
                 _transaction.Commit();
@@ -176,6 +197,7 @@ namespace Apewer.Source
                 RuntimeUtility.Dispose(_transaction);
                 _transaction = null;
                 Logger.Error(this, "Commit", ex.Message());
+                if (ThrowAdoException) throw;
                 return ex.Message();
             }
         }
@@ -183,7 +205,13 @@ namespace Apewer.Source
         /// <summary>从挂起状态回滚事务。</summary>
         public string Rollback()
         {
-            if (_transaction == null) return "事务不存在。";
+            if (_transaction == null)
+            {
+                if (ThrowAdoException) throw new SqlException(TransactionNotFound);
+                return TransactionNotFound;
+            }
+
+
             try
             {
                 _transaction.Rollback();
@@ -196,6 +224,7 @@ namespace Apewer.Source
                 RuntimeUtility.Dispose(_transaction);
                 _transaction = null;
                 Logger.Error(this, "Rollback", ex.Message());
+                if (ThrowAdoException) throw;
                 return ex.Message();
             }
         }
@@ -203,6 +232,10 @@ namespace Apewer.Source
         #endregion
 
         #region ADO
+
+        /// <summary>允许 ADO 抛出异常，取代返回错误信息。</summary>
+        /// <value>FALSE（默认值）</value>
+        public virtual bool ThrowAdoException { get; set; }
 
         /// <summary>查询。</summary>
         /// <param name="sql">SQL 语句。</param>
@@ -262,6 +295,7 @@ namespace Apewer.Source
                 catch (Exception exception)
                 {
                     Logger.Error(this, "Query", exception.Message, sql);
+                    if (ThrowAdoException) throw exception;
                     return new Query(exception);
                 }
             }
@@ -329,6 +363,7 @@ namespace Apewer.Source
                 {
                     Logger.Error(this, "Execute", exception.Message, sql);
                     if (tempTran) Rollback();
+                    if (ThrowAdoException) throw exception;
                     return new Execute(exception);
                 }
             }

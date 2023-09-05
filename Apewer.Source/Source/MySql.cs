@@ -51,6 +51,18 @@ namespace Apewer.Source
             _connstr = cs;
         }
 
+        /// <summary>构建连接字符串以创建实例。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        public MySql(string address, int port, string store, string user, string pass, Timeout timeout = null) : base(timeout)
+        {
+            if (string.IsNullOrEmpty(address)) throw new ArgumentNullException(nameof(address));
+            if (port < 1 || port > 65535) throw new ArgumentOutOfRangeException(nameof(port));
+            if (string.IsNullOrEmpty(store)) store = "mysql";
+            if (string.IsNullOrEmpty(user)) user = "root";
+            var cs = $"server={address}; port={port}; database={store}; uid={user}; pwd={pass ?? ""}; ";
+            _connstr = cs;
+        }
+
         /// <summary></summary>
         protected override void ClearPool(bool all = false)
         {

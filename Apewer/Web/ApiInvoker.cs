@@ -35,6 +35,9 @@ namespace Apewer.Web
         /// <summary>异常捕获程序。</summary>
         public Action<ApiCatch> Catcher { get; set; }
 
+        /// <summary>输出前的检查。</summary>
+        public ApiPreOutput PreOutput { get; set; }
+
         /// <summary>执行初始化程序，每个 ApiInvoker 实例仅执行一次初始化。</summary>
         public void Initialize(Action action)
         {
@@ -62,11 +65,8 @@ namespace Apewer.Web
             if (provider == null) return "未指定有效的服务程序。";
             if (entries == null) return "未指定有效的入口。";
 
-            var processor = new ApiProcessor();
-            processor.Invoker = this;
-            processor.Entries = entries;
-            processor.Provider = provider;
-            processor.Catcher = Catcher;
+            var context = new ApiContext(this, provider, entries);
+            var processor = new ApiProcessor(context);
             return processor.Run();
         }
 

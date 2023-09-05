@@ -9,7 +9,6 @@ namespace Apewer.Network
 {
 
     /// <summary>简单邮件传输协议客户端。</summary>
-    [Table("_mail_client")]
     [Serializable]
     public sealed class MailClient : Record
     {

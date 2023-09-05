@@ -38,7 +38,7 @@ namespace Apewer
         [NonSerialized]
         private static bool _forceall = true;
 
-        /// <summary>允许产生 Exception，默认为不允许。</summary>
+        /// <summary>允许抛出 Exception，默认为不允许。</summary>
         public static bool AllowException { get { return _throw; } set { _throw = value; } }
 
         /// <summary>当存在递归引用时候包含递归项。指定为 True 时递归项为 Null 值，指定为 False 时不包含递归项。默认值：False。</summary>
@@ -1174,7 +1174,7 @@ namespace Apewer
                 if (list is Array array)
                 {
                     if (array != null && array.Rank > 1)
-                    { 
+                    {
                         ToJson(json, array, array.Rank, new int[0]);
                         return json;
                     }
@@ -1200,6 +1200,13 @@ namespace Apewer
                     }
                     if (recursively) continue;
 
+                    // value 是 null。
+                    if (value.IsNull())
+                    {
+                        json.AddItem();
+                        continue;
+                    }
+
                     // 处理 Type 对象。
                     if (value.GetType().Equals(typeof(Type)) && (previous.Length > 2)) value = FullName((Type)value);
 
@@ -1207,7 +1214,7 @@ namespace Apewer
                     if (value.GetType().Equals(typeof(Assembly)) && (previous.Length > 2)) value = ((Assembly)value).FullName;
 
                     if (value == null) { json.AddItem(); }
-                    else if (value is DateTime) { json.AddItem(value.ToString()); }
+                    else if (value is DateTime dt) { json.AddItem(SerializeDateTime(dt)); }
                     else if (value is bool) { json.AddItem((bool)value); }
                     else if (value is byte) { json.AddItem((byte)value); }
                     else if (value is sbyte) { json.AddItem((sbyte)value); }
@@ -1318,7 +1325,7 @@ namespace Apewer
                         }
 
                         if (value == null) { json.SetProperty(field); }
-                        else if (value is DateTime) { json.SetProperty(field, value.ToString()); }
+                        else if (value is DateTime dt) { json.SetProperty(field, SerializeDateTime(dt)); }
                         else if (value is bool) { json.SetProperty(field, (bool)value); }
                         else if (value is byte) { json.SetProperty(field, (byte)value); }
                         else if (value is sbyte) { json.SetProperty(field, (sbyte)value); }
@@ -1740,8 +1747,8 @@ namespace Apewer
             var subtype = null as Type;
             if (array is Array)
             {
-                string typeName = FullName(array.GetType()).Replace("[]", string.Empty);
-                subtype = array.GetType().Assembly.GetType(typeName);
+                var arrayType = array.GetType();
+                subtype = RuntimeUtility.GetTypeOfArrayItem(arrayType);
             }
             else
             {
@@ -1812,12 +1819,11 @@ namespace Apewer
                 {
                     try
                     {
-                        setter.Invoke(entity, new object[] { DateTime.Parse(value.ToString()) });
+                        setter.Invoke(entity, new object[] { DeserializeDateTime(value as string) });
                     }
                     catch (Exception exception)
                     {
                         if (AllowException) throw exception;
-                        setter.Invoke(entity, new object[] { "" });
                     }
                 }
                 else if (pt.Equals(typeof(string)))
@@ -2236,6 +2242,35 @@ namespace Apewer
         }
 
 #endif
+
+        #endregion
+
+        #region DateTime
+
+        /// <summary>自定义 DateTime 序列化程序。</summary>
+        public static Func<DateTime, string> DateTimeSerializer { get; set; }
+
+        /// <summary>自定义 DateTime 反序列化程序。</summary>
+        public static Func<string, DateTime> DateTimeDeserializer { get; set; }
+
+        /// <summary>序列化 DateTime 实例。</summary>
+        public static string SerializeDateTime(DateTime dateTime)
+        {
+            var serializer = DateTimeSerializer;
+            if (serializer != null) return serializer.Invoke(dateTime);
+
+            return ClockUtility.Lucid(dateTime);
+        }
+
+        /// <summary>序列化 DateTime 实例。</summary>
+        public static DateTime DeserializeDateTime(string text)
+        {
+            var deserializer = DateTimeDeserializer;
+            if (deserializer != null) return deserializer.Invoke(text);
+
+            var ndt = ClockUtility.Parse(text);
+            return ndt == null ? default(DateTime) : ndt.Value;
+        }
 
         #endregion
 

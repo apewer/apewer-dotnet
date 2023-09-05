@@ -46,6 +46,9 @@ namespace Apewer.Web
         /// <remarks>默认值：-1，不使用 ApiOptions 限制。</remarks>
         public long MaxRequestBody { get; set; } = -1;
 
+        /// <summary>输出前的检查。</summary>
+        public ApiPreOutput PreOutput { get; set; }
+
         /// <summary>在响应头中设置 Content-Security-Policy，要求浏览器升级资源链接，使用 HTTPS。</summary>
         /// <remarks>默认值：不要求。在 HTTPS 页面中，不自动升级 HTTP 资源。</remarks>
         public bool UpgradeHttps { get; set; } = false;

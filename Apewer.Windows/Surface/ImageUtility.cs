@@ -7,6 +7,7 @@ using Apewer.Models;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Text;
@@ -15,7 +16,7 @@ namespace Apewer.Surface
 {
 
     /// <summary>图像实用工具。</summary>
-    public sealed class ImageUtility
+    public static class ImageUtility
     {
 
         internal static byte[] EmptyBytes { get { return new byte[0]; } }
@@ -48,6 +49,58 @@ namespace Apewer.Surface
         public static byte[] SaveAsJpeg(Image image, bool dispose = false)
         {
             return SaveAsBytes(image, ImageFormat.Jpeg, dispose);
+        }
+
+        /// <summary>调整图像尺寸，生成新图像。</summary>
+        /// <param name="image">原图像。</param>
+        /// <param name="width">新图像的宽度，在缩放时此参数用于限定最大宽度。</param>
+        /// <param name="height">新图像的高度，在缩放时此参数用于限定最大高度。</param>
+        /// <param name="scale">保持原比例进行缩放。</param>
+        /// <returns>新图像。</returns>
+        public static Bitmap Resize(this Image image, int width, int height, bool scale = false)
+        {
+            if (image == null) throw new ArgumentNullException(nameof(image));
+            if (width < 0) throw new ArgumentOutOfRangeException(nameof(width));
+            if (height < 0) throw new ArgumentOutOfRangeException(nameof(height));
+
+            var newWidth = width;
+            var newHeight = height;
+            if (scale)
+            {
+                newWidth = image.Width;
+                newHeight = image.Height;
+                var radio = Convert.ToDouble(newWidth) / Convert.ToDouble(newHeight);
+                if (newWidth > width)
+                {
+                    newWidth = width;
+                    newHeight = Convert.ToInt32(width / radio);
+                }
+                if (newHeight > height)
+                {
+                    newWidth = Convert.ToInt32(height * radio);
+                    newHeight = height;
+                }
+            }
+
+            var bitmap = new Bitmap(newWidth, newHeight);
+            try
+            {
+                using (var graphic = Graphics.FromImage(bitmap))
+                {
+                    graphic.CompositingMode = CompositingMode.SourceOver;
+                    graphic.CompositingQuality = CompositingQuality.HighQuality;
+                    graphic.SmoothingMode = SmoothingMode.AntiAlias;
+                    graphic.Clear(Color.Transparent);
+                    graphic.DrawImage(image, 0, 0, width, height);
+                }
+
+                return bitmap;
+            }
+            catch (Exception ex)
+            {
+                RuntimeUtility.Dispose(bitmap);
+                throw ex;
+            }
         }
 
         /// <summary>生成二维码图像，可指定色块边长像素值和纠错率，失败时返回 NULL 值。</summary>

@@ -9,7 +9,7 @@ namespace Apewer
 {
 
     /// <summary>文本实用工具。</summary>
-    public class TextUtility
+    public static class TextUtility
     {
 
         const string BlankChars = " 　\n\r\t\f\b\a"; // 在 IsBlank 和 Trim 中视为空白的字符。
@@ -35,6 +35,27 @@ namespace Apewer
 
         /// <summary>空文本。</summary>
         public const string Empty = "";
+
+        /// <summary>返回表示指定对象的字符串。</summary>
+        public static string Text(object value)
+        {
+            if (value is string str) return str;
+            if (value == null) return null;
+            if (value.Equals(DBNull.Value)) return null;
+
+            if (value is Type t) return t.Name;
+            if (value is char[] chars) return new string(chars);
+
+            var type = value.GetType();
+            var toString = type.GetMethod(nameof(object.ToString), Type.EmptyTypes);
+            if (toString.DeclaringType.Equals(type))
+            {
+                try { return value.ToString(); }
+                catch { return null; }
+            }
+
+            return "<" + type.Name + ">";
+        }
 
         /// <summary>字符串为空。</summary>
         public static bool IsEmpty(string text) => text == null || text == Empty;
@@ -111,10 +132,51 @@ namespace Apewer
         }
 
         /// <summary>合并为字符串。</summary>
-        public static string Merge(params object[] cells) => PrivateJoin(null, CollectionUtility.ParseParams(cells));
+        public static string Merge(params object[] cells) => Join(null, cells);
 
         /// <summary>合并为字符串。</summary>
-        public static string Join(string separator, params object[] cells) => PrivateJoin(separator, CollectionUtility.ParseParams(cells));
+        public static string Join(string separator, params object[] cells)
+        {
+            if (cells == null) return Empty;
+
+            while (cells.Length == 1)
+            {
+                var first = cells[0];
+                if (first.IsNull()) return Empty;
+                if (first is char[] chars) return new string(chars);
+                if (first is object[] objects)
+                {
+                    cells = objects;
+                    continue;
+                }
+                break;
+            }
+
+            {
+                var sb = new StringBuilder();
+                var first = true;
+                var hasSeparator = !string.IsNullOrEmpty(separator);
+                foreach (var cell in cells)
+                {
+                    if (cell.IsNull()) continue;
+
+                    var text = null as string;
+                    if (cell is string str) text = str;
+                    else if (cell is char[] chars) text = new string(chars);
+                    else text = Text(cell);
+
+                    if (string.IsNullOrEmpty(text)) continue;
+                    if (hasSeparator)
+                    {
+                        if (first) first = false;
+                        else sb.Append(separator);
+                    }
+                    sb.Append(text);
+                }
+                var result = sb.ToString();
+                return result;
+            }
+        }
 
         /// <summary>重复指定字符，直到达到指定长度。</summary>
         /// <param name="cell">要重复的字符。</param>
@@ -477,6 +539,21 @@ namespace Apewer
 
             if (starts == 0 && ends == 0) return text;
             return text.Substring(starts, length - starts - ends);
+        }
+
+        /// <summary>修剪字符串数组，修剪元素，并去除空字符串。</summary>
+        public static string[] Trim(this IEnumerable<string> strings)
+        {
+            var ab = new ArrayBuilder<string>();
+            if (strings == null) return ab.Export();
+            foreach (var str in strings)
+            {
+                var trim = Trim(str);
+                if (string.IsNullOrEmpty(trim)) continue;
+                ab.Add(trim);
+            }
+            var array = ab.Export();
+            return array;
         }
 
         /// <summary>剪取文本内容，若指定头部为空则从原文本首部起，若指定尾部为空则至原文本末尾。</summary>

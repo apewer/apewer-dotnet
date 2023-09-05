@@ -10,6 +10,10 @@ namespace Apewer.Source
     public interface IDbAdo : IDisposable
     {
 
+        /// <summary>允许 ADO 抛出异常，取代返回错误信息。</summary>
+        /// <value>FALSE（默认值）</value>
+        bool ThrowAdoException { get; set; }
+
         #region Connection
 
         /// <summary>获取连接。</summary>

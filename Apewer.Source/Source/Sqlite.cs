@@ -50,6 +50,10 @@ namespace Apewer.Source
         /// <param name="pass">连接数据库的密码，使用内存数据库时此参数将被忽略。</param>
         /// <param name="timeout">超时设定。</param>
         /// <exception cref="FileNotFoundException"></exception>
+        /// <exception cref="IOException"></exception>
+        /// <exception cref="NotSupportedException"></exception>
+        /// <exception cref="PathTooLongException"></exception>
+        /// <exception cref="UnauthorizedAccessException"></exception>
         public Sqlite(string path = null, string pass = null, Timeout timeout = null) : base(timeout)
         {
             // 使用内存。
@@ -61,7 +65,12 @@ namespace Apewer.Source
             }
 
             // 使用文件。
-            if (!File.Exists(path)) throw new FileNotFoundException("文件不存在。", path);
+            if (!File.Exists(path))
+            {
+                var dir = Directory.GetParent(path).FullName;
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                File.Create(path).Dispose();
+            }
             _connstr = $"data source='{path}'; version=3; ";
             _path = path;
             if (!string.IsNullOrEmpty(pass))
@@ -322,31 +331,32 @@ namespace Apewer.Source
         #region mirror
 
         /// <summary>保存当前数据库到文件，若文件已存在则将重写文件。</summary>
-        public bool Save(string path, string pass = null)
+        public string Save(string path, string pass = null)
         {
+            if (path.IsEmpty()) return "参数 path 无效。";
             if (!StorageUtility.CreateFile(path, 0, true))
             {
-                Logger.Error(nameof(Sqlite), "Save", TextUtility.Merge("创建文件 ", path, " 失败。"));
-                return false;
+                var msg = $"创建文件 {path} 失败。";
+                Logger.Error(nameof(Sqlite), "Save", msg);
+                return msg;
             }
-
             using (var destination = new Sqlite(path, pass)) return Save(destination);
         }
 
         /// <summary>保存当前数据库到目标数据库。</summary>
-        public bool Save(Sqlite destination) => string.IsNullOrEmpty(Backup(this, destination));
+        public string Save(Sqlite destination) => Backup(this, destination);
 
         /// <summary>加载文件到当前数据库。</summary>
-        public bool Load(string path, string pass = null)
+        public string Load(string path, string pass = null)
         {
             using (var source = new Sqlite(path, pass)) return Load(source);
         }
 
         /// <summary>加载源数据库到当前数据库。</summary>
-        public bool Load(Sqlite source) => string.IsNullOrEmpty(Backup(source, this));
+        public string Load(Sqlite source) => Backup(source, this);
 
         /// <summary>备份数据库，返回错误信息。</summary>
-        static string Backup(Sqlite source, Sqlite destination)
+        string Backup(Sqlite source, Sqlite destination)
         {
             if (source == null) return "备份失败：源无效。";
             if (destination == null) return "备份失败：目标无效。";
@@ -355,22 +365,18 @@ namespace Apewer.Source
             var dConnect = source.Connect();
             if (dConnect.NotEmpty()) return dConnect;
 
-            lock (source.Locker)
+            try
             {
-                lock (destination.Locker)
-                {
-                    try
-                    {
-                        var src = (SQLiteConnection)source.Connection;
-                        var dst = (SQLiteConnection)destination.Connection;
-                        src.BackupDatabase(dst, "main", "main", -1, null, 0);
-                        return "";
-                    }
-                    catch (Exception ex)
-                    {
-                        return "SQLite Load Failed: " + ex.Message;
-                    }
-                }
+                var src = (SQLiteConnection)source.Connection;
+                var dst = (SQLiteConnection)destination.Connection;
+                src.BackupDatabase(dst, "main", "main", -1, null, 0);
+                return "";
+            }
+            catch (Exception ex)
+            {
+                var msg = "备份失败：" + ex.Message;
+                Logger?.Error(this, msg);
+                return msg;
             }
         }
 

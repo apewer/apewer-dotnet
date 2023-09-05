@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Apewer
 {
@@ -160,6 +161,28 @@ namespace Apewer
             catch { }
 
             return origin;
+        }
+
+        #endregion
+
+        #region 表达式计算
+
+        /// <summary>计算文本表达式，以 Int64 输出结果。</summary>
+        public static long ComputeInt64(this string expression)
+        {
+            var result = Source.SourceUtility.Compute(expression);
+            if (result == null) return 0L;
+            if (result is long @long) return @long;
+            return Int64(result);
+        }
+
+        /// <summary>计算文本表达式，以 Double 输出结果。</summary>
+        public static double ComputeDouble(this string expression)
+        {
+            var result = Source.SourceUtility.Compute(expression);
+            if (result == null) return 0D;
+            if (result is double @double) return @double;
+            return Double(result);
         }
 
         #endregion
@@ -392,41 +415,243 @@ namespace Apewer
             return false;
         }
 
-        /// <summary>获取单精度浮点对象。</summary>
-        public static float Float(object number) => GetNumber(number, Convert.ToSingle, (v, d) => v / Convert.ToSingle(d));
+        private static Tout Try<Tin, Tout>(Tin value, Func<Tin, Tout> func)
+        {
+            try { return func.Invoke(value); }
+            catch { return default(Tout); }
+        }
 
         /// <summary>获取单精度浮点对象。</summary>
-        public static float Single(object number) => GetNumber(number, Convert.ToSingle, (v, d) => v / Convert.ToSingle(d));
+        public static float Float(object number)
+        {
+            if (number is bool _bool) return Try(_bool, Convert.ToSingle);
+            if (number is byte _byte) return Try(_byte, Convert.ToSingle);
+            if (number is sbyte _sbyte) return Try(_sbyte, Convert.ToSingle);
+            if (number is short _short) return Try(_short, Convert.ToSingle);
+            if (number is ushort _ushort) return Try(_ushort, Convert.ToSingle);
+            if (number is int _int) return Try(_int, Convert.ToSingle);
+            if (number is uint _uint) return Try(_uint, Convert.ToSingle);
+            if (number is long _long) return Try(_long, Convert.ToSingle);
+            if (number is ulong _ulong) return Try(_ulong, Convert.ToSingle);
+            if (number is float _float) return Try(_float, Convert.ToSingle);
+            if (number is double _double) return Try(_double, Convert.ToSingle);
+            if (number is decimal _decimal) return Try(_decimal, Convert.ToSingle);
+            return GetNumber(number, Convert.ToSingle, (v, d) => v / Convert.ToSingle(d));
+        }
+
+        /// <summary>获取单精度浮点对象。</summary>
+        public static float Single(object number)
+        {
+            if (number is bool _bool) return Try(_bool, Convert.ToSingle);
+            if (number is byte _byte) return Try(_byte, Convert.ToSingle);
+            if (number is sbyte _sbyte) return Try(_sbyte, Convert.ToSingle);
+            if (number is short _short) return Try(_short, Convert.ToSingle);
+            if (number is ushort _ushort) return Try(_ushort, Convert.ToSingle);
+            if (number is int _int) return Try(_int, Convert.ToSingle);
+            if (number is uint _uint) return Try(_uint, Convert.ToSingle);
+            if (number is long _long) return Try(_long, Convert.ToSingle);
+            if (number is ulong _ulong) return Try(_ulong, Convert.ToSingle);
+            if (number is float _float) return Try(_float, Convert.ToSingle);
+            if (number is double _double) return Try(_double, Convert.ToSingle);
+            if (number is decimal _decimal) return Try(_decimal, Convert.ToSingle);
+            return GetNumber(number, Convert.ToSingle, (v, d) => v / Convert.ToSingle(d));
+        }
 
         /// <summary>获取双精度浮点对象。</summary>
-        public static double Double(object number) => GetNumber(number, Convert.ToDouble, (v, d) => v / d);
+        public static double Double(object number)
+        {
+            if (number is bool _bool) return Try(_bool, Convert.ToDouble);
+            if (number is byte _byte) return Try(_byte, Convert.ToDouble);
+            if (number is sbyte _sbyte) return Try(_sbyte, Convert.ToDouble);
+            if (number is short _short) return Try(_short, Convert.ToDouble);
+            if (number is ushort _ushort) return Try(_ushort, Convert.ToDouble);
+            if (number is int _int) return Try(_int, Convert.ToDouble);
+            if (number is uint _uint) return Try(_uint, Convert.ToDouble);
+            if (number is long _long) return Try(_long, Convert.ToDouble);
+            if (number is ulong _ulong) return Try(_ulong, Convert.ToDouble);
+            if (number is float _float) return Try(_float, Convert.ToDouble);
+            if (number is double _double) return Try(_double, Convert.ToDouble);
+            if (number is decimal _decimal) return Try(_decimal, Convert.ToDouble);
+            return GetNumber(number, Convert.ToDouble, (v, d) => v / d);
+        }
 
         /// <summary>获取 Decimal 对象。</summary>
-        public static decimal Decimal(object number) => GetNumber(number, DecimalAsFloat, (v, d) => v / Convert.ToDecimal(d));
+        public static decimal Decimal(object number)
+        {
+            if (number is bool _bool) return Try(_bool, Convert.ToDecimal);
+            if (number is byte _byte) return Try(_byte, Convert.ToDecimal);
+            if (number is sbyte _sbyte) return Try(_sbyte, Convert.ToDecimal);
+            if (number is short _short) return Try(_short, Convert.ToDecimal);
+            if (number is ushort _ushort) return Try(_ushort, Convert.ToDecimal);
+            if (number is int _int) return Try(_int, Convert.ToDecimal);
+            if (number is uint _uint) return Try(_uint, Convert.ToDecimal);
+            if (number is long _long) return Try(_long, Convert.ToDecimal);
+            if (number is ulong _ulong) return Try(_ulong, Convert.ToDecimal);
+            if (number is float _float) return Try(_float, Convert.ToDecimal);
+            if (number is double _double) return Try(_double, Convert.ToDecimal);
+            if (number is decimal _decimal) return Try(_decimal, Convert.ToDecimal);
+            return GetNumber(number, DecimalAsFloat, (v, d) => v / Convert.ToDecimal(d));
+        }
 
         /// <summary>获取 Byte 对象。</summary>
-        public static byte Byte(object number) => GetNumber(number, Convert.ToByte);
+        public static byte Byte(object number)
+        {
+            if (number is bool _bool) return Try(_bool, Convert.ToByte);
+            if (number is byte _byte) return Try(_byte, Convert.ToByte);
+            if (number is sbyte _sbyte) return Try(_sbyte, Convert.ToByte);
+            if (number is short _short) return Try(_short, Convert.ToByte);
+            if (number is ushort _ushort) return Try(_ushort, Convert.ToByte);
+            if (number is int _int) return Try(_int, Convert.ToByte);
+            if (number is uint _uint) return Try(_uint, Convert.ToByte);
+            if (number is long _long) return Try(_long, Convert.ToByte);
+            if (number is ulong _ulong) return Try(_ulong, Convert.ToByte);
+            if (number is float _float) return Try(_float, Convert.ToByte);
+            if (number is double _double) return Try(_double, Convert.ToByte);
+            if (number is decimal _decimal) return Try(_decimal, Convert.ToByte);
+            return GetNumber(number, Convert.ToByte);
+        }
 
         /// <summary>获取 SByte 对象。</summary>
-        public static sbyte SByte(object number) => GetNumber(number, Convert.ToSByte);
+        public static sbyte SByte(object number)
+        {
+            if (number is bool _bool) return Try(_bool, Convert.ToSByte);
+            if (number is byte _byte) return Try(_byte, Convert.ToSByte);
+            if (number is sbyte _sbyte) return Try(_sbyte, Convert.ToSByte);
+            if (number is short _short) return Try(_short, Convert.ToSByte);
+            if (number is ushort _ushort) return Try(_ushort, Convert.ToSByte);
+            if (number is int _int) return Try(_int, Convert.ToSByte);
+            if (number is uint _uint) return Try(_uint, Convert.ToSByte);
+            if (number is long _long) return Try(_long, Convert.ToSByte);
+            if (number is ulong _ulong) return Try(_ulong, Convert.ToSByte);
+            if (number is float _float) return Try(_float, Convert.ToSByte);
+            if (number is double _double) return Try(_double, Convert.ToSByte);
+            if (number is decimal _decimal) return Try(_decimal, Convert.ToSByte);
+            return GetNumber(number, Convert.ToSByte);
+        }
 
         /// <summary>获取 Int16 对象。</summary>
-        public static short Int16(object number) => GetNumber(number, Convert.ToInt16);
+        public static short Int16(object number)
+        {
+            if (number is bool _bool) return Try(_bool, Convert.ToInt16);
+            if (number is byte _byte) return Try(_byte, Convert.ToInt16);
+            if (number is sbyte _sbyte) return Try(_sbyte, Convert.ToInt16);
+            if (number is short _short) return Try(_short, Convert.ToInt16);
+            if (number is ushort _ushort) return Try(_ushort, Convert.ToInt16);
+            if (number is int _int) return Try(_int, Convert.ToInt16);
+            if (number is uint _uint) return Try(_uint, Convert.ToInt16);
+            if (number is long _long) return Try(_long, Convert.ToInt16);
+            if (number is ulong _ulong) return Try(_ulong, Convert.ToInt16);
+            if (number is float _float) return Try(_float, Convert.ToInt16);
+            if (number is double _double) return Try(_double, Convert.ToInt16);
+            if (number is decimal _decimal) return Try(_decimal, Convert.ToInt16);
+            return GetNumber(number, Convert.ToInt16);
+        }
 
         /// <summary>获取 UInt16 对象。</summary>
-        public static ushort UInt16(object number) => GetNumber(number, Convert.ToUInt16);
+        public static ushort UInt16(object number)
+        {
+            if (number is bool _bool) return Try(_bool, Convert.ToUInt16);
+            if (number is byte _byte) return Try(_byte, Convert.ToUInt16);
+            if (number is sbyte _sbyte) return Try(_sbyte, Convert.ToUInt16);
+            if (number is short _short) return Try(_short, Convert.ToUInt16);
+            if (number is ushort _ushort) return Try(_ushort, Convert.ToUInt16);
+            if (number is int _int) return Try(_int, Convert.ToUInt16);
+            if (number is uint _uint) return Try(_uint, Convert.ToUInt16);
+            if (number is long _long) return Try(_long, Convert.ToUInt16);
+            if (number is ulong _ulong) return Try(_ulong, Convert.ToUInt16);
+            if (number is float _float) return Try(_float, Convert.ToUInt16);
+            if (number is double _double) return Try(_double, Convert.ToUInt16);
+            if (number is decimal _decimal) return Try(_decimal, Convert.ToUInt16);
+            return GetNumber(number, Convert.ToUInt16);
+        }
 
         /// <summary>获取 Int32 对象。</summary>
-        public static int Int32(object number) => GetNumber(number, Convert.ToInt32);
+        public static int Int32(object number)
+        {
+            if (number is bool _bool) return Try(_bool, Convert.ToInt32);
+            if (number is byte _byte) return Try(_byte, Convert.ToInt32);
+            if (number is sbyte _sbyte) return Try(_sbyte, Convert.ToInt32);
+            if (number is short _short) return Try(_short, Convert.ToInt32);
+            if (number is ushort _ushort) return Try(_ushort, Convert.ToInt32);
+            if (number is int _int) return Try(_int, Convert.ToInt32);
+            if (number is uint _uint) return Try(_uint, Convert.ToInt32);
+            if (number is long _long) return Try(_long, Convert.ToInt32);
+            if (number is ulong _ulong) return Try(_ulong, Convert.ToInt32);
+            if (number is float _float) return Try(_float, Convert.ToInt32);
+            if (number is double _double) return Try(_double, Convert.ToInt32);
+            if (number is decimal _decimal) return Try(_decimal, Convert.ToInt32);
+            return GetNumber(number, Convert.ToInt32);
+        }
 
         /// <summary>获取 UInt32 对象。</summary>
-        public static uint UInt32(object number) => GetNumber(number, Convert.ToUInt32);
+        public static uint UInt32(object number)
+        {
+            if (number is bool _bool) return Try(_bool, Convert.ToUInt32);
+            if (number is byte _byte) return Try(_byte, Convert.ToUInt32);
+            if (number is sbyte _sbyte) return Try(_sbyte, Convert.ToUInt32);
+            if (number is short _short) return Try(_short, Convert.ToUInt32);
+            if (number is ushort _ushort) return Try(_ushort, Convert.ToUInt32);
+            if (number is int _int) return Try(_int, Convert.ToUInt32);
+            if (number is uint _uint) return Try(_uint, Convert.ToUInt32);
+            if (number is long _long) return Try(_long, Convert.ToUInt32);
+            if (number is ulong _ulong) return Try(_ulong, Convert.ToUInt32);
+            if (number is float _float) return Try(_float, Convert.ToUInt32);
+            if (number is double _double) return Try(_double, Convert.ToUInt32);
+            if (number is decimal _decimal) return Try(_decimal, Convert.ToUInt32);
+            return GetNumber(number, Convert.ToUInt32);
+        }
 
         /// <summary>获取 Int64 对象。</summary>
-        public static long Int64(object number) => GetNumber(number, Convert.ToInt64);
+        public static long Int64(object number)
+        {
+            if (number is bool _bool) return Try(_bool, Convert.ToInt64);
+            if (number is byte _byte) return Try(_byte, Convert.ToInt64);
+            if (number is sbyte _sbyte) return Try(_sbyte, Convert.ToInt64);
+            if (number is short _short) return Try(_short, Convert.ToInt64);
+            if (number is ushort _ushort) return Try(_ushort, Convert.ToInt64);
+            if (number is int _int) return Try(_int, Convert.ToInt64);
+            if (number is uint _uint) return Try(_uint, Convert.ToInt64);
+            if (number is long _long) return Try(_long, Convert.ToInt64);
+            if (number is ulong _ulong) return Try(_ulong, Convert.ToInt64);
+            if (number is float _float) return Try(_float, Convert.ToInt64);
+            if (number is double _double) return Try(_double, Convert.ToInt64);
+            if (number is decimal _decimal) return Try(_decimal, Convert.ToInt64);
+            return GetNumber(number, Convert.ToInt64);
+        }
 
         /// <summary>获取 UInt64 对象。</summary>
-        public static ulong UInt64(object number) => GetNumber(number, Convert.ToUInt64);
+        public static ulong UInt64(object number)
+        {
+            if (number is bool _bool) return Try(_bool, Convert.ToUInt64);
+            if (number is byte _byte) return Try(_byte, Convert.ToUInt64);
+            if (number is sbyte _sbyte) return Try(_sbyte, Convert.ToUInt64);
+            if (number is short _short) return Try(_short, Convert.ToUInt64);
+            if (number is ushort _ushort) return Try(_ushort, Convert.ToUInt64);
+            if (number is int _int) return Try(_int, Convert.ToUInt64);
+            if (number is uint _uint) return Try(_uint, Convert.ToUInt64);
+            if (number is long _long) return Try(_long, Convert.ToUInt64);
+            if (number is ulong _ulong) return Try(_ulong, Convert.ToUInt64);
+            if (number is float _float) return Try(_float, Convert.ToUInt64);
+            if (number is double _double) return Try(_double, Convert.ToUInt64);
+            if (number is decimal _decimal) return Try(_decimal, Convert.ToUInt64);
+            return GetNumber(number, Convert.ToUInt64);
+        }
+
+        #endregion
+
+        #region 转为字符串
+
+        /// <summary>转为大写中文金额。</summary>
+        public static string ToChinesePrice(decimal value)
+        {
+            if (value == 0M) return "零圆整";
+            var s = value.ToString("#L#E#D#C#K#E#D#C#J#E#D#C#I#E#D#C#H#E#D#C#G#E#D#C#F#E#D#C#.0B0A");
+            var d = Regex.Replace(s, @"((?<=-|^)[^1-9]*)|((?'z'0)[0A-E]*((?=[1-9])|(?'-z'(?=[F-L\.]|$))))|((?'b'[F-L])(?'z'0)[0A-L]*((?=[1-9])|(?'-z'(?=[\.]|$))))", "${b}${z}");
+            var r = Regex.Replace(d, ".", m => "负元空零壹贰叁肆伍陆柒捌玖空空空空空空空分角拾佰仟万亿兆京垓秭穰"[m.Value[0] - '-'].ToString());
+            if (!(r.Contains("分") || r.Contains("角"))) r = r + "整";
+            if (value < 0M) r = "负" + r;
+            return r;
+        }
 
         #endregion
 

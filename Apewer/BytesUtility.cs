@@ -776,6 +776,36 @@ namespace Apewer
 
         #region AES
 
+        private static void Aes256(byte[] key, byte[] salt, Func<RijndaelManaged, ICryptoTransform> create, Stream input, Stream output)
+        {
+            using (var rm = new RijndaelManaged())
+            {
+                rm.KeySize = 256;
+                rm.BlockSize = 128;
+                rm.Mode = CipherMode.ECB;
+                rm.Padding = PaddingMode.PKCS7;
+
+                var k = new Rfc2898DeriveBytes(SHA256(key), salt, 1);
+                rm.Key = k.GetBytes(32);
+                rm.IV = k.GetBytes(16);
+
+                using (var ct = create.Invoke(rm))
+                {
+                    using (var cs = new CryptoStream(output, ct, CryptoStreamMode.Write))
+                    {
+                        Read(input, cs);
+                        cs.Close();
+                    }
+                }
+            }
+        }
+
+        /// <summary>执行 AES 加密。</summary>
+        public static void Aes256Encrypt(Stream input, Stream output, byte[] key) => Aes256(key, key, rm => rm.CreateEncryptor(), input, output);
+
+        /// <summary>执行 AES 解密。</summary>
+        public static void Aes256Decrypt(Stream input, Stream output, byte[] key) => Aes256(key, key, rm => rm.CreateDecryptor(), input, output);
+
         private static RijndaelManaged Aes256Provider(byte[] key)
         {
             var k = key ?? Empty; // AesFill(key);

@@ -23,6 +23,16 @@ namespace Apewer
 
         #region NTFS 流
 
+        /// <summary>搜索文件是否在 NTFS 流中附带了锁定标记。</summary>
+        /// <remarks>此方法仅支持 Windows 系统。</remarks>
+        public static bool HasZoneIdentifier(string path)
+        {
+            var info = new FileInfo(path);
+            var streamPath = info.FullName + NtfsUnlocker.Postfix;
+            var streamExists = NtfsUnlocker.FileExists(streamPath);
+            return streamExists;
+        }
+
         /// <summary>解锁下载的文件。</summary>
         /// <remarks>此方法仅支持 Windows 系统。</remarks>
         public static string DeleteZoneIdentifier(string path) => NtfsUnlocker.DeleteZoneIdentifier(path);
@@ -325,6 +335,25 @@ namespace Apewer
             }
             catch { }
             return null;
+        }
+
+        /// <summary>确保指定路径存在文件，若不存在则新建。</summary>
+        /// <param name="path">文件路径。</param>
+        public static bool AssureFile(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            if (File.Exists(path)) return true;
+            if (Directory.Exists(path)) return false;
+            if (!AssureParent(path)) return false;
+            try
+            {
+                File.Create(path).Dispose();
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         /// <summary>创建一个空文件且不保留句柄。</summary>

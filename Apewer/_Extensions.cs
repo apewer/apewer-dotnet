@@ -124,25 +124,25 @@ public static class Extensions
     public static string Camel(this string @this) => TextUtility.Camel(@this);
 
     /// <summary>转换为 Boolean 值。</summary>
-    public static bool Boolean(this object @this) => NumberUtility.Boolean(@this);
+    public static bool Boolean(this string @this) => NumberUtility.Boolean(@this);
 
     /// <summary>转换为 Byte 值。</summary>
-    public static byte Byte(this object @this) => NumberUtility.Byte(@this);
+    public static byte Byte(this string @this) => NumberUtility.Byte(@this);
 
     /// <summary>转换为 Int32 值。</summary>
-    public static int Int32(this object @this) => NumberUtility.Int32(@this);
+    public static int Int32(this string @this) => NumberUtility.Int32(@this);
 
     /// <summary>转换为 Int64 值。</summary>
-    public static long Int64(this object @this) => NumberUtility.Int64(@this);
+    public static long Int64(this string @this) => NumberUtility.Int64(@this);
 
     /// <summary>转换为 Decimal 值。</summary>
-    public static decimal Decimal(this object @this) => NumberUtility.Decimal(@this);
+    public static decimal Decimal(this string @this) => NumberUtility.Decimal(@this);
 
     /// <summary>转换为单精度浮点值。</summary>
-    public static float Float(this object @this) => NumberUtility.Float(@this);
+    public static float Float(this string @this) => NumberUtility.Float(@this);
 
     /// <summary>转换为双精度浮点值。</summary>
-    public static double Double(this object @this) => NumberUtility.Double(@this);
+    public static double Double(this string @this) => NumberUtility.Double(@this);
 
     /// <summary>将文本转换为字节数组，默认使用 UTF-8。</summary>
     public static byte[] Bytes(this string @this, Encoding encoding = null) => TextUtility.Bytes(@this, encoding);
@@ -279,6 +279,30 @@ public static class Extensions
     /// <summary>从毫秒时间戳获取 DateTime 对象。发生异常且不允许异常时将返回 1970-01-01 00:00:00.000。</summary>
     /// <exception cref="ArgumentOutOfRangeException"></exception>
     public static DateTime DateTime(this long stamp, DateTimeKind kind = DateTimeKind.Unspecified, bool throwException = true) => ClockUtility.FromStamp(stamp, kind, throwException);
+
+    #region Nullable
+
+    /// <summary>转换为易于阅读的文本。</summary>
+    /// <remarks>格式：1970-01-01 00:00:00.000</remarks>
+    public static string Lucid(this DateTime? @this, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true) => @this == null ? default : ClockUtility.Lucid(@this.Value, date, time, seconds, milliseconds);
+
+    /// <summary>转换为紧凑的文本。</summary>
+    public static string Compact(this DateTime? @this, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true) => @this == null ? default : ClockUtility.Compact(@this.Value, date, time, seconds, milliseconds);
+
+    /// <summary>获取毫秒时间戳。</summary>
+    public static long Stamp(this DateTime? @this, bool byMilliseconds = true) => @this == null ? default : ClockUtility.Stamp(@this.Value, byMilliseconds);
+
+    /// <summary>转换为易于阅读的文本。</summary>
+    /// <remarks>格式：1970-01-01 00:00:00.000</remarks>
+    public static string Lucid(this Class<DateTime> @this, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true) => @this == null ? default : ClockUtility.Lucid(@this.Value, date, time, seconds, milliseconds);
+
+    /// <summary>转换为紧凑的文本。</summary>
+    public static string Compact(this Class<DateTime> @this, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true) => @this == null ? default : ClockUtility.Compact(@this.Value, date, time, seconds, milliseconds);
+
+    /// <summary>获取毫秒时间戳。</summary>
+    public static long Stamp(this Class<DateTime> @this, bool byMilliseconds = true) => @this == null ? default : ClockUtility.Stamp(@this.Value, byMilliseconds);
+
+    #endregion
 
     #endregion
 
@@ -534,10 +558,10 @@ public static class Extensions
     #region Source
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
-    public static Class<DateTime> DateTime(this IQuery @this, int row = 0, int column = 0) => @this == null ? null : Query.DateTime(@this.Value(row, column));
+    public static Class<DateTime> DateTime(this IQuery @this, int row = 0, int column = 0) => @this == null ? null : ClockUtility.DateTime(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
-    public static Class<DateTime> DateTime(this IQuery @this, int row, string column) => @this == null ? null : Query.DateTime(@this.Value(row, column));
+    public static Class<DateTime> DateTime(this IQuery @this, int row, string column) => @this == null ? null : ClockUtility.DateTime(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
     public static Int32 Int32(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0 : NumberUtility.Int32(@this.Value(row, column));
@@ -564,21 +588,14 @@ public static class Extensions
     public static Double Double(this IQuery @this, int row, string column) => @this == null ? 0D : NumberUtility.Double(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
-    public static string Text(this IQuery @this, int row = 0, int column = 0) => @this == null ? null : Query.Text(@this.Value(row, column));
+    public static string Text(this IQuery @this, int row = 0, int column = 0) => @this == null ? null : TextUtility.Text(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
-    public static string Text(this IQuery @this, int row, string column) => @this == null ? null : Query.Text(@this.Value(row, column));
-
-    /// <summary>转换 <see cref="System.Data.DataTable"/> 到 <see cref="ObjectSet{T}"/> 数组，每行记录为一个 ObjectSet 对象。</summary>
-    /// <returns>当参数 table 无效时返回 0 长度的 <see cref="ObjectSet{T}"/> 数组。</returns>
-    public static ObjectSet[] ObjectSet(this DataTable @this) => SourceUtility.ObjectSet(@this);
+    public static string Text(this IQuery @this, int row, string column) => @this == null ? null : TextUtility.Text(@this.Value(row, column));
 
     /// <summary>转换 <see cref="System.Data.DataTable"/> 到 <see cref="ObjectSet{T}"/> 数组，每行记录为一个 ObjectSet 对象。</summary>
     /// <returns>当参数 table 无效时返回 0 长度的 <see cref="ObjectSet{T}"/> 数组。</returns>
     public static ObjectSet[] ObjectSet(this IQuery @this) => @this == null ? null : SourceUtility.ObjectSet(@this.Table);
-
-    /// <summary>转换 <see cref="DataTable"/> 为 CSV 文本，不存在表时返回 NULL 值。可指定是否包含表头。</summary>
-    public static string Csv(this DataTable table, bool withHead = false) => SourceUtility.Csv(table, withHead);
 
     /// <summary>转换 <see cref="DataTable"/> 为 CSV 文本，不存在表时返回 NULL 值。可指定是否包含表头。</summary>
     public static string Csv(this IQuery query, bool withHead = false) => query == null ? null : SourceUtility.Csv(query.Table, withHead);

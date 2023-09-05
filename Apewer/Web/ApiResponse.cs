@@ -73,6 +73,13 @@ namespace Apewer.Web
 
         #endregion
 
+        #region Function
+
+        /// <summary>设置输出前的检查。</summary>
+        public ApiPreOutput PreOutput { get; set; }
+
+        #endregion
+
     }
 
 }

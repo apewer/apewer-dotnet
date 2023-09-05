@@ -8,7 +8,6 @@ namespace Apewer.Network
 {
 
     /// <summary>邮件地址。</summary>
-    [Table("_mail_address")]
     [Serializable]
     public sealed class MailAddress : Record
     {

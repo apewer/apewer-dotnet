@@ -1,6 +1,39 @@
 ﻿
 ### 最新提交
 
+### 6.7.3
+- 问题修正
+  - ClockUtility：修正 Query.DateTime() 出现 null.ToString 问题；
+  - TableAttribute：去除了部分类型不应存在的 TableAttribute；
+  - SqlClient：修正建库功能，现在可以正确设置兼容性级别为 100（SQL Server 2008）；
+  - TextUtility：统一 Merge 和 Join 方法，解决日志中有完整类名的问题。
+- 新特性
+  - ApiException：增加了参数 status，用于指定要输出的状态；
+  - ApiInvoker：增加 PreOutput，按 Response -> Invoker -> Options 的顺序执行检查；
+  - BytesUtility：计算 AES256 支持使用 Stream 作为参数，以支持大文件；
+  - ClockUtility：扩展方法增加 DateTime? 和 Class<DateTime> 类型；
+  - CollectionUtility：增加 Find、FindAll、Map 和 ForEach 扩展方法；
+  - DbClient：增加 ThrowAdoException 属性，可要求 ADO 方法抛出异常；
+  - FormsUtility：增加获取 GUI 字体的静态属性；
+  - Json：修正 From(IList) 参数元素是 null 时的报错；
+  - Json：增加自定义 DateTime 的序列化和反序列化功能；
+  - MySql：构造函数现在支持指定服务器的端口号；
+  - NumberUtility：增加 ToChinesePrice 方法，用于生成中文大写金额；
+  - RuntimeUtility：增加 GetTypeOfArrayItem 方法，获取数组的元素类型；
+  - RuntimeUtility：现在抛出正确的 InnerException，而不是上层 Exception；
+  - Sqlite：调用构造函数时，如果文件不存在，现在会自动尝试创建文件，而不是立即报错；
+  - StorageUtility：增加 AssureFile 方法，创建空文件；
+  - StorageUtility：增加 HasZoneIdentifier，用于检测是否包含标记；
+  - SourceUtility：增加 ObjectSet[] 转为 dynamic[] 的扩展方法；
+  - SourceUtility：增加 Compute 方法，计算数学文本表达式；
+  - 增加扩展方法 Image.Resize;
+  - 增加扩展方法 string[].Trim。
+- 已迁移特性
+  - 迁移 Query 方法，改为 DataTable 的扩展方法。
+- 弃用特性
+  - 去除 object 转数值类型的扩展方法，现在扩展方法只支持明确支持的类型。
+  - Class<T> 去除了无用的 HasValue 属性
+
 ### 6.7.2
 - 问题修正
   - 修正了 SQLite 的构造函数中的 path 参数；

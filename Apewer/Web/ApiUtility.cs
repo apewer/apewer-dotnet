@@ -763,6 +763,51 @@ namespace Apewer.Web
             response.StopReturn = true;
         }
 
+        /// <summary>生成 Response　的 Json 实例。</summary>
+        public static string ToJson(this ApiResponse response, ApiOptions options = null)
+        {
+            if (response == null) return "{}";
+            if (string.IsNullOrEmpty(response.Status)) response.Status = "ok";
+
+            var json = Json.NewObject();
+            if (options == null) options = new ApiOptions();
+
+            // 执行时间。
+            if (options.WithClock)
+            {
+                json.SetProperty("clock", ClockUtility.Lucid(DateTime.Now));
+            }
+
+            // 持续时间。
+            if (options.WithDuration)
+            {
+                if (response.Duration.NotEmpty()) json.SetProperty("duration", response.Duration);
+            }
+
+            // 随机值。
+            var random = response.Random;
+            if (!string.IsNullOrEmpty(random)) json.SetProperty("random", random);
+
+            // 调用。
+            if (options.WithTarget)
+            {
+                json.SetProperty("application", response.Application);
+                json.SetProperty("function", response.Function);
+            }
+
+            // 状态。
+            json.SetProperty("status", (TextUtility.IsBlank(response.Status) ? TextUtility.Empty : response.Status.ToLower()));
+            if (!string.IsNullOrEmpty(response.Message)) json.SetProperty("message", response.Message);
+
+            // 用户数据。
+            if (response.Message == "exception" && !options.WithException) json.SetProperty("data");
+            else json.SetProperty("data", response.Data);
+
+            var indented = response.Indented || options.JsonIndent;
+            var text = json.ToString(indented);
+            return text;
+        }
+
         #endregion
 
         #region ApiModel

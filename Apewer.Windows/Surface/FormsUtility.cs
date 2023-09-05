@@ -9,6 +9,7 @@ using System.Reflection;
 using System.Diagnostics;
 
 #if NETFX || NETCORE
+using Microsoft.Win32;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
@@ -829,14 +830,12 @@ namespace Apewer.Surface
 
         private const string FontYahei = "Microsoft Yahei";
         private const string FontSimsun = "Simsun";
+        private const string GuiFontRegKey = @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\GRE_Initialize";
 
         private static string _fontname = "";
 
         /// <summary>存在微软雅黑字体。</summary>
-        public static bool MsyhExist
-        {
-            get { return File.Exists("c:\\windows\\fonts\\msyh.ttc"); }
-        }
+        public static bool MsyhExist { get => File.Exists("c:\\windows\\fonts\\msyh.ttc"); }
 
         /// <summary>获取默认字体名称。</summary>
         public static string DefaultFontName
@@ -853,7 +852,16 @@ namespace Apewer.Surface
             }
         }
 
+        /// <summary>获取默认字体名称。</summary>
+        public static string GuiFontName { get => Registry.GetValue(GuiFontRegKey, "GUIFont.Facename", "Arial") as string; }
+
+        /// <summary>获取默认字体大小。</summary>
+        public static float GuiFontSize { get => Convert.ToSingle(Registry.GetValue(GuiFontRegKey, "GUIFont.Height", 9F)); }
+
 #if NETFX || NETCORE
+
+        /// <summary>获取默认字体。</summary>
+        public static Font GuiFont { get => new Font(GuiFontName, GuiFontSize); }
 
         /// <summary>获取默认字体。</summary>
         public static Font DefaultFont

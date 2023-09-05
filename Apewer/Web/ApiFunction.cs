@@ -57,7 +57,7 @@ namespace Apewer.Web
                         psJson = new Class<Json>(ps);
                     }
                 }
-                if (psJson.HasValue) json.SetProperty("parameters", psJson.Value);
+                if (psJson) json.SetProperty("parameters", psJson.Value);
             }
             return json;
         }
