@@ -31,17 +31,6 @@ namespace Apewer.Source
 
         #region 读取 DateTime 对象。
 
-        /// <summary>获取默认表中第 0 行、第 0 列的单元格内容。</summary>
-        object Value();
-
-        /// <summary>获取默认表中指定行中第 0 列的内容。</summary>
-        /// <param name="rowIndex">行索引，从 0 开始。</param>
-        object Value(int rowIndex);
-
-        /// <summary>获取默认表中第 0 行指定列的内容。</summary>
-        /// <param name="columnName">列名称/字段名称，此名称不区分大小写。</param>
-        object Value(string columnName);
-
         /// <summary>获取默认表中指定单元的内容。</summary>
         /// <param name="rowIndex">行索引，从 0 开始。</param>
         /// <param name="columnIndex">列索引，从 0 开始。</param>

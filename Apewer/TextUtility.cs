@@ -143,10 +143,20 @@ namespace Apewer
             {
                 var first = cells[0];
                 if (first.IsNull()) return Empty;
-                if (first is char[] chars) return new string(chars);
-                if (first is object[] objects)
+                if (first is string str) return str ?? Empty;
+
+                if (first is IEnumerable<char> chars)
                 {
-                    cells = objects;
+                    var list = new List<char>();
+                    foreach (var @char in chars) list.Add(@char);
+                    return new string(list.ToArray());
+                }
+
+                if (!first.GetType().IsValueType && first is IEnumerable enumerable)
+                {
+                    var list = new List<object>();
+                    foreach (var item in enumerable) list.Add(item);
+                    cells = list.ToArray();
                     continue;
                 }
                 break;

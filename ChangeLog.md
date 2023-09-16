@@ -1,6 +1,13 @@
 ﻿
 ### 最新提交
 
+### 6.7.5
+- 问题修正
+  - Query：删除了一些访问单元格的重载方法，减少歧义；
+  - Source：增加 IDbConnection 的扩展方法 Query 和 Execute；
+  - TextUtility：修正 Join 无法解析 Lis<string> 的问题；
+  - Web：修正 Response 无效时会抛出 NULL 引用的问题。
+
 ### 6.7.4
 - 问题修正
   - Source：修正了 Timeout 的默认值，已经改为连接 5 秒，查询、执行 3600 秒。

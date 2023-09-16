@@ -91,17 +91,6 @@ namespace Apewer.Source
 
         #region Value
 
-        /// <summary>获取默认表中第 0 行、第 0 列的单元格内容。</summary>
-        public object Value() => Table.Value(0, 0);
-
-        /// <summary>获取默认表中指定行中第 0 列的内容。</summary>
-        /// <param name="rowIndex">行索引，从 0 开始。</param>
-        public object Value(int rowIndex) => Table.Value(rowIndex, 0);
-
-        /// <summary>获取默认表中第 0 行指定列的内容。</summary>
-        /// <param name="columnName">列名称/字段名称，此名称不区分大小写。</param>
-        public object Value(string columnName) => Table.Value(0, columnName);
-
         /// <summary>获取默认表中指定单元格的内容。</summary>
         /// <param name="rowIndex">行索引，从 0 开始。</param>
         /// <param name="columnIndex">列索引，从 0 开始。</param>

@@ -26,6 +26,7 @@ namespace Apewer.Web
 
         internal ApiProcessor(ApiContext context)
         {
+            if (context == null) throw new ArgumentNullException(nameof(context));
             _context = context;
         }
 
@@ -518,11 +519,14 @@ namespace Apewer.Web
             var preWrite = provider.PreWrite();
             if (!string.IsNullOrEmpty(preWrite)) return;
 
-            var responsePreOutput = response.PreOutput;
-            if (responsePreOutput != null)
+            if (response != null)
             {
-                var @continue = responsePreOutput.Invoke(_context);
-                if (!@continue) return;
+                var responsePreOutput = response.PreOutput;
+                if (responsePreOutput != null)
+                {
+                    var @continue = responsePreOutput.Invoke(_context);
+                    if (!@continue) return;
+                }
             }
 
             var invokerPreOutput = _context.Invoker.PreOutput;
@@ -556,11 +560,14 @@ namespace Apewer.Web
             var preWrite = provider.PreWrite();
             if (!string.IsNullOrEmpty(preWrite)) return;
 
-            var responsePreOutput = response.PreOutput;
-            if (responsePreOutput != null)
+            if (response != null)
             {
-                var @continue = responsePreOutput.Invoke(_context);
-                if (!@continue) return;
+                var responsePreOutput = response.PreOutput;
+                if (responsePreOutput != null)
+                {
+                    var @continue = responsePreOutput.Invoke(_context);
+                    if (!@continue) return;
+                }
             }
 
             var invokerPreOutput = _context.Invoker.PreOutput;

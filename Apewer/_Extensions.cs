@@ -558,37 +558,37 @@ public static class Extensions
     #region Source
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
-    public static Class<DateTime> DateTime(this IQuery @this, int row = 0, int column = 0) => @this == null ? null : ClockUtility.DateTime(@this.Value(row, column));
+    public static Class<DateTime> DateTime(this IQuery @this, int row, int column) => @this == null ? null : ClockUtility.DateTime(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
     public static Class<DateTime> DateTime(this IQuery @this, int row, string column) => @this == null ? null : ClockUtility.DateTime(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
-    public static Int32 Int32(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0 : NumberUtility.Int32(@this.Value(row, column));
+    public static Int32 Int32(this IQuery @this, int row, int column) => @this == null ? 0 : NumberUtility.Int32(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
     public static Int32 Int32(this IQuery @this, int row, string column) => @this == null ? 0 : NumberUtility.Int32(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
-    public static Int64 Int64(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0L : NumberUtility.Int64(@this.Value(row, column));
+    public static Int64 Int64(this IQuery @this, int row, int column) => @this == null ? 0L : NumberUtility.Int64(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
     public static Int64 Int64(this IQuery @this, int row, string column) => @this == null ? 0L : NumberUtility.Int64(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
-    public static Decimal Decimal(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0M : NumberUtility.Decimal(@this.Value(row, column));
+    public static Decimal Decimal(this IQuery @this, int row, int column) => @this == null ? 0M : NumberUtility.Decimal(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
     public static Decimal Decimal(this IQuery @this, int row, string column) => @this == null ? 0M : NumberUtility.Decimal(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>>
-    public static Double Double(this IQuery @this, int row = 0, int column = 0) => @this == null ? 0D : NumberUtility.Double(@this.Value(row, column));
+    public static Double Double(this IQuery @this, int row, int column) => @this == null ? 0D : NumberUtility.Double(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>>
     public static Double Double(this IQuery @this, int row, string column) => @this == null ? 0D : NumberUtility.Double(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行第 0 列开始。</summary>
-    public static string Text(this IQuery @this, int row = 0, int column = 0) => @this == null ? null : TextUtility.Text(@this.Value(row, column));
+    public static string Text(this IQuery @this, int row, int column) => @this == null ? null : TextUtility.Text(@this.Value(row, column));
 
     /// <summary>获取默认表中指定单元格的内容。从第 0 行开始。</summary>
     public static string Text(this IQuery @this, int row, string column) => @this == null ? null : TextUtility.Text(@this.Value(row, column));
