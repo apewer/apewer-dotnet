@@ -100,6 +100,9 @@ namespace Apewer.Internals.Interop
         [DllImport("User32.dll", CharSet = CharSet.Auto, ExactSpelling = true)]
         public static extern short GetKeyState(int KeyCode);
 
+        [DllImport("User32.dll")]
+        public static extern bool GetLastInputInfo(ref LASTINPUTINFO Dummy);
+
         [DllImport("user32.dll", EntryPoint = "GetSystemMenu")]
         public static extern IntPtr GetSystemMenu(IntPtr hWnd, IntPtr bRevert);
 
@@ -143,6 +146,9 @@ namespace Apewer.Internals.Interop
         /// <param name= "dwExtraInfo">扩展信息，默认为 0。</param>
         [DllImport("user32.dll")]
         public static extern void keybd_event(byte bVk, byte bScan, int dwFlags, int dwExtraInfo);
+
+        [DllImport("User32.dll")]
+        public static extern bool LockWorkStation();
 
         /// <summary></summary>
         /// <param name="type"></param>

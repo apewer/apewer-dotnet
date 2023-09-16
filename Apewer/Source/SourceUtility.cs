@@ -453,7 +453,7 @@ namespace Apewer.Source
         /// <param name="sql">SQL 语句。</param>
         /// <param name="parameters">SQL 参数。</param>
         /// <exception cref="ArgumentNullException"></exception>
-        public static IQuery Query(this IDbClient dbClient, string sql, IEnumerable<KeyValuePair<string, object>> parameters)
+        public static IQuery Query(this IDbAdo dbClient, string sql, IEnumerable<KeyValuePair<string, object>> parameters)
         {
             if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
             if (sql.IsEmpty()) throw new ArgumentNullException(nameof(sql));
@@ -467,7 +467,7 @@ namespace Apewer.Source
         /// <param name="sql">SQL 语句。</param>
         /// <param name="parameters">参数容器，每个属性表示一个 SQL 参数。此方法将会自动补足参数名称的 @ 前缀。</param>
         /// <exception cref="ArgumentNullException"></exception>
-        public static IQuery Query(this IDbClient dbClient, string sql, object parameters = null)
+        public static IQuery Query(this IDbAdo dbClient, string sql, object parameters = null)
         {
             if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
             if (sql.IsEmpty()) throw new ArgumentNullException(nameof(sql));
@@ -490,7 +490,7 @@ namespace Apewer.Source
 
         /// <summary>执行 SQL 语句，并加入参数。</summary>
         /// <exception cref="ArgumentNullException"></exception>
-        public static IExecute Execute(this IDbClient dbClient, string sql, IEnumerable<KeyValuePair<string, object>> parameters, bool autoTransaction = false)
+        public static IExecute Execute(this IDbAdo dbClient, string sql, IEnumerable<KeyValuePair<string, object>> parameters, bool autoTransaction = false)
         {
             if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
             if (sql.IsEmpty()) throw new ArgumentNullException(nameof(sql));
@@ -505,7 +505,7 @@ namespace Apewer.Source
         /// <param name="parameters">参数容器，每个属性表示一个 SQL 参数。此方法将会自动补足参数名称的 @ 前缀。</param>
         /// <param name="autoTransaction">自动使用事务。</param>
         /// <exception cref="ArgumentNullException"></exception>
-        public static IExecute Execute(this IDbClient dbClient, string sql, object parameters = null, bool autoTransaction = false)
+        public static IExecute Execute(this IDbAdo dbClient, string sql, object parameters = null, bool autoTransaction = false)
         {
             if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
             if (sql.IsEmpty()) throw new ArgumentNullException(nameof(sql));
@@ -524,10 +524,45 @@ namespace Apewer.Source
 
         #endregion
 
+        #region Transaction
+
+        /// <summary>启动事务，执行指定的过程并在完成后提交事务。若过程被异常打断，则回滚事务。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public static void InTransaction<T>(this IDbAdo source, Action action)
+        {
+            // 检查参数。
+            if (source == null) throw new ArgumentNullException(nameof(source), "数据源无效。");
+            if (action == null) throw new ArgumentNullException(nameof(action), "没有指定要执行的过程。");
+
+            // 启动事务。
+            var begin = source.Begin();
+            if (begin.NotEmpty()) throw new SqlException("无法启动事务：" + begin);
+
+            try
+            {
+                // 在事务内运行。
+                action.Invoke();
+
+                // 执行成功，提交事务。
+                var commit = source.Commit();
+                if (!string.IsNullOrEmpty(commit)) throw new SqlException(commit);
+            }
+            catch (Exception ex)
+            {
+                // 执行失败，回滚事务。
+                try { source.Rollback(); } catch { }
+
+                throw ex;
+            }
+        }
+
+        #endregion
+
         #region Parameter
 
         /// <exception cref="ArgumentNullException"></exception>
-        static List<IDataParameter> ParametersByProperites(IDbClient dbClient, string sql, object parameters)
+        static List<IDataParameter> ParametersByProperites(IDbAdo dbClient, string sql, object parameters)
         {
             if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
             if (parameters == null) return null;
@@ -574,7 +609,7 @@ namespace Apewer.Source
         }
 
         /// <exception cref="ArgumentNullException"></exception>
-        static List<IDataParameter> Parameters(IDbClient dbClient, string sql, IEnumerable<KeyValuePair<string, object>> parameters)
+        static List<IDataParameter> Parameters(IDbAdo dbClient, string sql, IEnumerable<KeyValuePair<string, object>> parameters)
         {
             if (dbClient == null) throw new ArgumentNullException(nameof(dbClient));
             if (parameters == null) return null;

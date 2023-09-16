@@ -63,14 +63,6 @@ namespace Apewer.Source
             _connstr = cs;
         }
 
-        /// <summary></summary>
-        protected override void ClearPool(bool all = false)
-        {
-            var conn = Connection as MySqlConnection;
-            if (conn != null) MySqlConnection.ClearPool(conn);
-            if (all) MySqlConnection.ClearAllPools();
-        }
-
         #endregion
 
         #region override
@@ -424,6 +416,37 @@ namespace Apewer.Source
         #endregion
 
         #region static
+
+        /// <summary>清空与指定连接关联的连接池。</summary>
+        public static void ClearPool(IDbConnection connection)
+        {
+            var special = connection as MySqlConnection;
+            if (special != null)
+            {
+                try
+                {
+                    MySqlConnection.ClearPool(special);
+                }
+                catch { }
+            }
+        }
+
+        /// <summary>清空与指定连接关联的连接池。</summary>
+        public static void ClearPool(IDbAdo instance)
+        {
+            var connection = instance?.Connection;
+            if (connection != null) ClearPool(connection);
+        }
+
+        /// <summary>清空连接池。</summary>
+        public static void ClearAllPools()
+        {
+            try
+            {
+                MySqlConnection.ClearAllPools();
+            }
+            catch { }
+        }
 
         /// <summary></summary>
         /// <exception cref="ArgumentNullException"></exception>

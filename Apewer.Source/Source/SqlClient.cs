@@ -62,14 +62,6 @@ namespace Apewer.Source
             _connstr = cs;
         }
 
-        /// <summary></summary>
-        protected override void ClearPool(bool all = false)
-        {
-            var conn = Connection as SqlConnection;
-            if (conn != null) SqlConnection.ClearPool(conn);
-            if (all) SqlConnection.ClearAllPools();
-        }
-
         #endregion
 
         #region override
@@ -291,6 +283,37 @@ namespace Apewer.Source
         #endregion
 
         #region special
+
+        /// <summary>清空与指定连接关联的连接池。</summary>
+        public static void ClearPool(IDbConnection connection)
+        {
+            var special = connection as SqlConnection;
+            if (special != null)
+            {
+                try
+                {
+                    SqlConnection.ClearPool(special);
+                }
+                catch { }
+            }
+        }
+
+        /// <summary>清空与指定连接关联的连接池。</summary>
+        public static void ClearPool(IDbAdo instance)
+        {
+            var connection = instance?.Connection;
+            if (connection != null) ClearPool(connection);
+        }
+
+        /// <summary>清空连接池。</summary>
+        public static void ClearAllPools()
+        {
+            try
+            {
+                SqlConnection.ClearAllPools();
+            }
+            catch { }
+        }
 
         /// <summary>获取列信息。</summary>
         public ColumnInfo[] ColumnsInfo(string tableName)

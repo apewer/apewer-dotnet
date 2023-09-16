@@ -34,6 +34,9 @@ namespace Apewer.Internals.Interop
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern uint GetFileSize(IntPtr hFile, out uint highSize);
 
+        [DllImport("kernel32.dll")]
+        private static extern uint GetLastError();
+
         [DllImport("kernel32.dll", CharSet = CharSet.Auto, CallingConvention = CallingConvention.StdCall)]
         public static extern IntPtr GetModuleHandle(string lpModuleName);
 

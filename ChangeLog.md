@@ -1,6 +1,16 @@
 ﻿
 ### 最新提交
 
+### 6.7.4
+- 问题修正
+  - Source：修正了 Timeout 的默认值，已经改为连接 5 秒，查询、执行 3600 秒。
+- 新特性
+  - Source：增加扩展方法 IDbAdo.InTransaction；
+  - WindowsUtility：增加 GetIdleTime 方法，获取系统空闲毫秒数。
+- 已迁移特性
+  - Source：调用 Close 后，不再允许再次连接（之前可以再次发起连接），错误的操作将返回错误信息或抛出 ObjectDisposedException；
+  - Source：分离 ClearPool 方法，去除自动执行，现在可以使用 IDbAdo.OnClosed 属性设置关闭连接之后的回调。
+
 ### 6.7.3
 - 问题修正
   - ClockUtility：修正 Query.DateTime() 出现 null.ToString 问题；
@@ -32,7 +42,8 @@
   - 迁移 Query 方法，改为 DataTable 的扩展方法。
 - 弃用特性
   - 去除 object 转数值类型的扩展方法，现在扩展方法只支持明确支持的类型。
-  - Class<T> 去除了无用的 HasValue 属性
+  - Class<T> 去除了无用的 HasValue 属性。
+
 
 ### 6.7.2
 - 问题修正

@@ -550,6 +550,15 @@ namespace Apewer
             User32.ShowWindow(i, 1);
         }
 
+        /// <summary>获取系统空闲的毫秒数。</summary>
+        public static uint GetIdleTime()
+        {
+            LASTINPUTINFO LastUserAction = new LASTINPUTINFO();
+            LastUserAction.cbSize = (uint)Marshal.SizeOf(LastUserAction);
+            User32.GetLastInputInfo(ref LastUserAction);
+            return ((uint)Environment.TickCount - LastUserAction.dwTime);
+        }
+
         #endregion
 
         #region 鼠标。
