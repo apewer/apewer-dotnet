@@ -187,17 +187,254 @@ namespace Apewer
 
         #endregion
 
+        #region 平均值
+
+        /// <summary>平均值。</summary>
+        public static float Average(params float[] values)
+        {
+            if (values == null) return 0F;
+
+            var amount = 0F;
+            foreach (var i in values) amount += i;
+            return amount / values.Length;
+        }
+
         /// <summary>平均值。</summary>
         public static double Average(params double[] values)
         {
-            var amount = 0d;
+            if (values == null) return 0D;
+
+            var amount = 0D;
             foreach (var i in values) amount += i;
             return amount / Convert.ToDouble(values.Length);
         }
 
-        #region 最小值、最大值。
+        /// <summary>平均值。</summary>
+        public static decimal Average(params decimal[] values)
+        {
+            if (values == null) return 0M;
 
-        private static T GetMost<T>(Func<T, T, bool> replace, T[] values)
+            var amount = 0M;
+            foreach (var i in values) amount += i;
+            return amount / Convert.ToDecimal(values.Length);
+        }
+
+        #endregion
+
+        #region 标准差
+
+        /// <summary>计算标准差。</summary>
+        /// <param name="values">值。</param>
+        /// <param name="sample">计算样本标准差，分母为 n - 1。此值为 false 时计算总体标准差。</param>
+        public static double Stdev(this IEnumerable<double> values, bool sample = false)
+        {
+            if (values == null) return 0;
+
+            var count = 0;
+            var sum = 0D;
+            var up = 0D;
+            if (values is double[] array)
+            {
+                count = array.Length;
+                if (count < 1) return 0;
+                for (var i = 0; i < count; i++) sum += array[i];
+
+                var avg = sum / count;
+                for (var i = 0; i < count; i++) up += (array[i] - avg) * (array[i] - avg);
+            }
+            else if (values is IList<double> list)
+            {
+                count = list.Count;
+                if (count < 1) return 0;
+                for (var i = 0; i < count; i++) sum += list[i];
+
+                var avg = sum / count;
+                for (var i = 0; i < count; i++) up += (list[i] - avg) * (list[i] - avg);
+            }
+            else
+            {
+                foreach (var value in values)
+                {
+                    sum += value;
+                    count++;
+                }
+                if (count < 1) return 0;
+
+                var avg = sum / count;
+                foreach (var value in values)
+                {
+                    up += (value - avg) * (value - avg);
+                    count++;
+                }
+            }
+
+            // 样本标准差，最少要 2 个值。
+            if (sample)
+            {
+                var down = count - 1;
+                if (down == 0) return 0;
+
+                var sigma = Math.Sqrt(up / down);
+                return sigma;
+            }
+            else
+            {
+                var sigma = Math.Sqrt(up / count);
+                return sigma;
+            }
+        }
+
+        /// <summary>计算总体标准差，分母为 n。</summary>
+        /// <param name="values">值。</param>
+        public static double StdevP(this IEnumerable<double> values) => Stdev(values, false);
+
+        /// <summary>计算样本标准差，分母为 n - 1。</summary>
+        /// <param name="values">值。</param>
+        public static double StdevS(this IEnumerable<double> values) => Stdev(values, true);
+
+        /// <summary>计算标准差。</summary>
+        /// <param name="values">值。</param>
+        /// <param name="sample">计算样本标准差，分母为 n - 1。此值为 false 时计算总体标准差。</param>
+        public static float Stdev(this IEnumerable<float> values, bool sample = false)
+        {
+            if (values == null) return 0;
+
+            var count = 0;
+            var sum = 0F;
+            var up = 0F;
+            if (values is float[] array)
+            {
+                count = array.Length;
+                if (count < 1) return 0;
+                for (var i = 0; i < count; i++) sum += array[i];
+
+                var avg = sum / count;
+                for (var i = 0; i < count; i++) up += (array[i] - avg) * (array[i] - avg);
+            }
+            else if (values is IList<float> list)
+            {
+                count = list.Count;
+                if (count < 1) return 0;
+                for (var i = 0; i < count; i++) sum += list[i];
+
+                var avg = sum / count;
+                for (var i = 0; i < count; i++) up += (list[i] - avg) * (list[i] - avg);
+            }
+            else
+            {
+                foreach (var value in values)
+                {
+                    sum += value;
+                    count++;
+                }
+                if (count < 1) return 0;
+
+                var avg = sum / count;
+                foreach (var value in values)
+                {
+                    up += (value - avg) * (value - avg);
+                    count++;
+                }
+            }
+
+            // 样本标准差，最少要 2 个值。
+            if (sample)
+            {
+                var down = count - 1;
+                if (down == 0) return 0;
+
+                var sigma = Convert.ToSingle(Math.Sqrt(up / down));
+                return sigma;
+            }
+            else
+            {
+                var sigma = Convert.ToSingle(Math.Sqrt(up / count));
+                return sigma;
+            }
+        }
+
+        /// <summary>计算总体标准差，分母为 n。</summary>
+        /// <param name="values">值。</param>
+        public static float StdevP(this IEnumerable<float> values) => Stdev(values, false);
+
+        /// <summary>计算样本标准差，分母为 n - 1。</summary>
+        /// <param name="values">值。</param>
+        public static float StdevS(this IEnumerable<float> values) => Stdev(values, true);
+
+        /// <summary>计算标准差。</summary>
+        /// <param name="values">值。</param>
+        /// <param name="sample">计算样本标准差，分母为 n - 1。此值为 false 时计算总体标准差。</param>
+        public static decimal Stdev(this IEnumerable<decimal> values, bool sample = false)
+        {
+            if (values == null) return 0;
+
+            var count = 0;
+            var sum = 0M;
+            var up = 0M;
+            if (values is decimal[] array)
+            {
+                count = array.Length;
+                if (count < 1) return 0;
+                for (var i = 0; i < count; i++) sum += array[i];
+
+                var avg = sum / count;
+                for (var i = 0; i < count; i++) up += (array[i] - avg) * (array[i] - avg);
+            }
+            else if (values is IList<decimal> list)
+            {
+                count = list.Count;
+                if (count < 1) return 0;
+                for (var i = 0; i < count; i++) sum += list[i];
+
+                var avg = sum / count;
+                for (var i = 0; i < count; i++) up += (list[i] - avg) * (list[i] - avg);
+            }
+            else
+            {
+                foreach (var value in values)
+                {
+                    sum += value;
+                    count++;
+                }
+                if (count < 1) return 0;
+
+                var avg = sum / count;
+                foreach (var value in values)
+                {
+                    up += (value - avg) * (value - avg);
+                    count++;
+                }
+            }
+
+            // 样本标准差，最少要 2 个值。
+            if (sample)
+            {
+                var down = count - 1;
+                if (down == 0) return 0;
+
+                var sigma = Convert.ToDecimal(Math.Sqrt(Convert.ToDouble(up / down)));
+                return sigma;
+            }
+            else
+            {
+                var sigma = Convert.ToDecimal(Math.Sqrt(Convert.ToDouble(up / count)));
+                return sigma;
+            }
+        }
+
+        /// <summary>计算总体标准差，分母为 n。</summary>
+        /// <param name="values">值。</param>
+        public static decimal StdevP(this IEnumerable<decimal> values) => Stdev(values, false);
+
+        /// <summary>计算样本标准差，分母为 n - 1。</summary>
+        /// <param name="values">值。</param>
+        public static decimal StdevS(this IEnumerable<decimal> values) => Stdev(values, true);
+
+        #endregion
+
+        #region 最小值、最大值、极差
+
+        private static T Most<T>(Func<T, T, bool> replace, T[] values)
         {
             if (values == null) return default;
 
@@ -223,69 +460,56 @@ namespace Apewer
             return most;
         }
 
-        // 无法输出正确结果。
-        // public static T GetMin<T>(params IComparable[] values)
-        // {
-        //     var result = GetMost((a, b) => a.CompareTo(b) == 1, values);
-        //     return result == null ? default : (T)result;
-        // }
-
-        // 无法输出正确结果。
-        // public static T GetMin<T>(params IComparable<T>[] values)
-        // {
-        //     var result = GetMost((a, b) => a.CompareTo((T)b) == 1, values);
-        //     return result == null ? default : (T)result;
-        // }
-
-        // 无法输出正确结果。
-        // public static T GetMax<T>(params IComparable[] values)
-        // {
-        //     var result = GetMost((a, b) => a.CompareTo(b) == -1, values);
-        //     return result == null ? default : (T)result;
-        // }
-
-        // 无法输出正确结果。
-        // public static T GetMax<T>(params IComparable<T>[] values)
-        // {
-        //     var result = GetMost((a, b) => a.CompareTo((T)b) == -1, values);
-        //     return result == null ? default : (T)result;
-        // }
+        /// <summary>最小值。</summary>
+        public static byte Min(params byte[] values) => Most((a, b) => a > b, values);
 
         /// <summary>最小值。</summary>
-        public static byte Min(params byte[] values) => GetMost((a, b) => a > b, values);
+        public static int Min(params int[] values) => Most((a, b) => a > b, values);
 
         /// <summary>最小值。</summary>
-        public static int Min(params int[] values) => GetMost((a, b) => a > b, values);
+        public static long Min(params long[] values) => Most((a, b) => a > b, values);
 
         /// <summary>最小值。</summary>
-        public static long Min(params long[] values) => GetMost((a, b) => a > b, values);
+        public static float Min(params float[] values) => Most((a, b) => a > b, values);
 
         /// <summary>最小值。</summary>
-        public static float Min(params float[] values) => GetMost((a, b) => a > b, values);
+        public static double Min(params double[] values) => Most((a, b) => a > b, values);
 
         /// <summary>最小值。</summary>
-        public static double Min(params double[] values) => GetMost((a, b) => a > b, values);
-
-        /// <summary>最小值。</summary>
-        public static decimal Min(params decimal[] values) => GetMost((a, b) => a > b, values);
+        public static decimal Min(params decimal[] values) => Most((a, b) => a > b, values);
 
         /// <summary>最大值。</summary>
-        public static byte Max(params byte[] values) => GetMost((a, b) => a < b, values);
+        public static byte Max(params byte[] values) => Most((a, b) => a < b, values);
 
         /// <summary>最大值。</summary>
-        public static int Max(params int[] values) => GetMost((a, b) => a < b, values);
+        public static int Max(params int[] values) => Most((a, b) => a < b, values);
 
         /// <summary>最大值。</summary>
-        public static long Max(params long[] values) => GetMost((a, b) => a < b, values);
+        public static long Max(params long[] values) => Most((a, b) => a < b, values);
 
         /// <summary>最大值。</summary>
-        public static float Max(params float[] values) => GetMost((a, b) => a < b, values);
+        public static float Max(params float[] values) => Most((a, b) => a < b, values);
 
         /// <summary>最大值。</summary>
-        public static double Max(params double[] values) => GetMost((a, b) => a < b, values);
+        public static double Max(params double[] values) => Most((a, b) => a < b, values);
 
         /// <summary>最大值。</summary>
-        public static decimal Max(params decimal[] values) => GetMost((a, b) => a < b, values);
+        public static decimal Max(params decimal[] values) => Most((a, b) => a < b, values);
+
+        /// <summary>极差。</summary>
+        public static int Range(params int[] values) => Max(values) - Min(values);
+
+        /// <summary>极差。</summary>
+        public static long Range(params long[] values) => Max(values) - Min(values);
+
+        /// <summary>极差。</summary>
+        public static float Range(params float[] values) => Max(values) - Min(values);
+
+        /// <summary>极差。</summary>
+        public static double Range(params double[] values) => Max(values) - Min(values);
+
+        /// <summary>极差。</summary>
+        public static decimal Range(params decimal[] values) => Max(values) - Min(values);
 
         #endregion
 

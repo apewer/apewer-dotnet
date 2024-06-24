@@ -14,7 +14,7 @@ namespace Apewer
 {
 
     /// <summary>运行时实用工具。</summary>
-    public class RuntimeUtility
+    public static class RuntimeUtility
     {
 
         /// <summary>使用默认比较器判断相等。</summary>
@@ -514,6 +514,47 @@ namespace Apewer
             throw new ArgumentException($"参数 {arrayType} 不是有效的数组类型。");
         }
 
+        /// <summary>是 Nullable&lt;T&gt; 类型。</summary>
+        public static bool IsNullableType(this Type type)
+        {
+            if (type.IsGenericType && !type.IsGenericTypeDefinition)
+            {
+                Type genericTypeDefinition = type.GetGenericTypeDefinition();
+                if ((object)genericTypeDefinition == typeof(Nullable<>))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>是 Nullable&lt;T&gt; 类型。</summary>
+        public static bool IsNullableType(this Type type, out Type genericType)
+        {
+            if (type.IsGenericType && !type.IsGenericTypeDefinition)
+            {
+                Type genericTypeDefinition = type.GetGenericTypeDefinition();
+                if ((object)genericTypeDefinition == typeof(Nullable<>))
+                {
+                    genericType = type.GetGenericArguments()[0];
+                    return true;
+                }
+            }
+
+            genericType = null;
+            return false;
+        }
+
+        /// <summary>获取 Nullable&lt;T&gt; 实例的值。</summary>
+        public static object GetNullableValue(object nullable)
+        {
+            var type = typeof(Nullable<>);
+            var property = type.GetProperty("Value");
+            var getter = property.GetGetMethod();
+            var value = getter.Invoke(nullable, null);
+            return value;
+        }
+
         #endregion
 
         #region Collect & Dispose
@@ -629,6 +670,34 @@ namespace Apewer
         {
             if (action == null) return null;
             return new Timer((x) => Invoke((Action)x, @try), action, delay > 0 ? delay : 0, -1);
+        }
+
+        /// <summary>尝试在主线程调用。</summary>
+        /// <exception cref="ArgumentNullException" />
+        /// <exception cref="InvalidOperationException" />
+        public static void OnMainThread(Action action)
+        {
+            if (action == null) throw new ArgumentNullException(nameof(action));
+
+            var context = SynchronizationContext.Current;
+            if (context == null) throw new InvalidOperationException("未获取到当前线程的同步上下文。");
+
+            context.Send(state => { action.Invoke(); }, null);
+        }
+
+        /// <summary>尝试在主线程调用。</summary>
+        /// <exception cref="ArgumentNullException" />
+        /// <exception cref="InvalidOperationException" />
+        public static TResult OnMainThread<TResult>(Func<TResult> func)
+        {
+            if (func == null) throw new ArgumentNullException(nameof(func));
+
+            var context = SynchronizationContext.Current;
+            if (context == null) throw new InvalidOperationException("未获取到当前线程的同步上下文。");
+
+            var result = default(TResult);
+            context.Send(state => result = func.Invoke(), null);
+            return result;
         }
 
         #endregion

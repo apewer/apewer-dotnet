@@ -125,6 +125,9 @@ namespace Apewer.Internals.Interop
         [DllImport("user32.dll")]
         public static extern int GetWindowTextW(IntPtr hWnd, [MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder lpString, int nMaxCount);
 
+        [DllImport("user32.dll", CharSet = CharSet.Auto, ExactSpelling = true)]
+        public static extern int GetWindowThreadProcessId(HandleRef hWnd, out int lpdwProcessId);
+
         /// <summary></summary>
         /// <param name="hWnd"></param>
         /// <returns></returns>

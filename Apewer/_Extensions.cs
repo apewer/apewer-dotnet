@@ -192,7 +192,7 @@ public static class Extensions
     public static string AntiInject(this string @this, int length = -1, string blacklist = null) => TextUtility.AntiInject(@this, length, blacklist);
 
     /// <summary>将 Base64 字符串转换为字节数组。</summary>
-    public static byte[] Base64(this string @this) => BytesUtility.FromBase64(@this);
+    public static byte[] Base64(this string text) => BytesUtility.FromBase64(text);
 
     /// <summary>对 URL 编码。</summary>
     public static string EncodeUrl(this string @this) => UrlEncoding.Encode(@this);
@@ -223,35 +223,11 @@ public static class Extensions
 
     #region Byte[]
 
-    /// <summary>将字节数组格式化为十六进制字符串，默认为大写。<para>例：D41D8CD98F00B204E9800998ECF8427E</para></summary>
-    public static string X2(this byte[] @this, bool upperCase = true) => BytesUtility.ToX2(upperCase, @this);
-
-    /// <summary>克隆字节数组。当源为 NULL 时，将获取零元素字节数组。</summary>
-    public static byte[] Clone(this byte[] @this) => BytesUtility.Clone(@this);
-
-    /// <summary>确定此字节数组实例的开头是否与指定的字节数组匹配。</summary>
-    public static bool Starts(this byte[] @this, params byte[] head) => BytesUtility.StartsWith(@this, head);
-
-    /// <summary>确定此字节数组实例的结尾是否与指定的字节数组匹配。</summary>
-    public static bool Ends(this byte[] @this, params byte[] head) => BytesUtility.EndsWith(@this, head);
-
     /// <summary>将字节数组转换为 Base64 字符串。</summary>
     public static string Base64(this byte[] @this) => BytesUtility.ToBase64(@this);
 
-    /// <summary>获取 MD5 值。</summary>
-    public static byte[] MD5(params byte[] @this) => BytesUtility.MD5(@this);
-
-    /// <summary>获取 SHA1 值。</summary>
-    public static byte[] SHA1(params byte[] @this) => BytesUtility.SHA1(@this);
-
-    /// <summary>获取 SHA256 值。</summary>
-    public static byte[] SHA256(params byte[] @this) => BytesUtility.SHA256(@this);
-
     /// <summary>将字节数组转换为文本，默认为 UTF-8。</summary>
     public static string Text(this byte[] @this, Encoding encoding = null) => TextUtility.FromBytes(@this, encoding);
-
-    /// <summary>为字节数组增加字节。</summary>
-    public static byte[] Append(this byte[] @this, params byte[] bytes) => BytesUtility.Merge(@this, bytes);
 
     /// <summary>检查字节数组是 UTF-8 文本，默认最多检测 1MB 数据（指定为 0 将不限制检查长度）。</summary>
     public static bool IsUTF8(this byte[] @this, int checkLength = 1048576) => TextUtility.IsUTF8(@this, checkLength, null);

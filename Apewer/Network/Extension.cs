@@ -134,7 +134,7 @@ namespace Apewer.Network
         {
             if (reply == null) return null;
 
-            var buffer = reply.Buffer.X2();
+            var buffer = BytesUtility.ToX2(reply.Buffer);
             if (buffer.Replace("0", "").IsEmpty()) buffer = null;
 
             var json = Json.NewObject();

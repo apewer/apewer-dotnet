@@ -824,36 +824,6 @@ namespace Apewer.Web
 
         #endregion
 
-        #region Application & Path
-
-        /// <summary>MapPath。</summary>
-        public static string MapPath(params string[] names)
-        {
-            var list = new List<string>();
-            if (names != null)
-            {
-                var invalid = StorageUtility.InvalidPathChars;
-                foreach (var name in names)
-                {
-                    if (string.IsNullOrEmpty(name)) continue;
-                    var split = name.Split('/', '\\');
-                    foreach (var s in split)
-                    {
-                        var sb = new StringBuilder();
-                        foreach (var c in s)
-                        {
-                            if (Array.IndexOf(invalid, "c") < 0) sb.Append(c);
-                        }
-                        var t = sb.ToString();
-                        if (!string.IsNullOrEmpty(t)) list.Add(t);
-                    }
-                }
-            }
-            return list.Count > 1 ? StorageUtility.CombinePath(list.ToArray()) : "";
-        }
-
-        #endregion
-
         #region ApiFunction Parameters
 
 

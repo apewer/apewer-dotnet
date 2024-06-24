@@ -599,32 +599,59 @@ namespace Apewer.Source
         /// <summary>启动事务，执行指定的过程并在完成后提交事务。若过程被异常打断，则回滚事务。</summary>
         /// <exception cref="ArgumentNullException"></exception>
         /// <exception cref="SqlException"></exception>
-        public static void InTransaction<T>(this IDbAdo source, Action action)
+        public static void InTransaction(this IDbAdo source, Action action)
         {
             // 检查参数。
             if (source == null) throw new ArgumentNullException(nameof(source), "数据源无效。");
-            if (action == null) throw new ArgumentNullException(nameof(action), "没有指定要执行的过程。");
+            if (action == null) throw new ArgumentNullException(nameof(action), "没有指定要在事物中执行的程序。");
+
+            InTransaction<object>(source, () =>
+            {
+                action.Invoke();
+                return null;
+            });
+        }
+
+        /// <summary>启动事务，执行指定的过程并在完成后提交事务。若过程被异常打断，则回滚事务。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="SqlException"></exception>
+        public static T InTransaction<T>(this IDbAdo source, Func<T> func)
+        {
+            // 检查参数。
+            if (source == null) throw new ArgumentNullException(nameof(source), "数据源无效。");
+            if (func == null) throw new ArgumentNullException(nameof(func), "没有指定要在事物中执行的程序。");
+
+            // 已经存在事务。
+            if (source.Transaction != null) return func.Invoke();
 
             // 启动事务。
             var begin = source.Begin();
             if (begin.NotEmpty()) throw new SqlException("无法启动事务：" + begin);
 
+            var result = default(T);
+            var success = false;
             try
             {
                 // 在事务内运行。
-                action.Invoke();
-
-                // 执行成功，提交事务。
-                var commit = source.Commit();
-                if (!string.IsNullOrEmpty(commit)) throw new SqlException(commit);
+                result = func.Invoke();
+                success = true;
             }
-            catch (Exception ex)
+            finally
             {
-                // 执行失败，回滚事务。
-                try { source.Rollback(); } catch { }
-
-                throw ex;
+                if (success)
+                {
+                    // 执行成功，提交事务。
+                    var commit = source.Commit();
+                    if (!string.IsNullOrEmpty(commit)) throw new SqlException(commit);
+                }
+                else
+                {
+                    // 执行失败，回滚事务。
+                    try { source.Rollback(); } catch { }
+                }
             }
+
+            return result;
         }
 
         #endregion

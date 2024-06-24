@@ -1,6 +1,19 @@
 ﻿
 ### 最新提交
 
+### 6.7.6
+- 新特性
+  - CollectionUtility：增加数组的 Push 和 Unshift 方法；
+  - Json：支持序号索引访问 Json 数组；
+  - Json：静态属性 Json.DeserializeDateTime 可自定义 DateTime 的反序列化，允许用户代码转换字符串或 DateTime.Kind；
+  - NumberUtility：增加平均值、标准差、极差；
+  - Source：InTransaction 支持使用已存在的事务；
+  - Windows：增加扩展方法 AllowResizeForm，支持鼠标调整无边框窗体的大小。
+- 问题修正
+  - ByetsUtility：修正 ToBase64 的 null 引用问题；
+  - Source：InTransaction(Action) 去除无用的泛型要求；
+  - Source：InTransaction 不再捕获异常，直接抛出 action 的异常。
+
 ### 6.7.5
 - 问题修正
   - Query：删除了一些访问单元格的重载方法，减少歧义；

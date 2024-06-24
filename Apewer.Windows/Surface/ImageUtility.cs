@@ -21,10 +21,12 @@ namespace Apewer.Surface
 
         internal static byte[] EmptyBytes { get { return new byte[0]; } }
 
-        /// <summary>保存图像到文件，失败时返回 NULL 值。</summary>
-        public static byte[] SaveAsBytes(Image image, ImageFormat format, bool dispose = false)
+        /// <summary>保存图像到文件。</summary>
+        /// <exception cref="ArgumentNullException" />
+        public static byte[] SaveAs(this Image image, ImageFormat format)
         {
-            if (image == null) return EmptyBytes;
+            if (image == null) throw new ArgumentNullException(nameof(image));
+            if (format == null) throw new ArgumentNullException(nameof(format));
 
             var memory = new MemoryStream();
             var bytes = null as byte[];
@@ -35,20 +37,21 @@ namespace Apewer.Surface
             }
             catch { }
             memory.Dispose();
-            if (dispose) image.Dispose();
             return bytes;
         }
 
-        /// <summary>保存为 PNG 文件，失败时返回 NULL 值。</summary>
-        public static byte[] SaveAsPng(Image image, bool dispose = false)
+        /// <summary>保存为 PNG 文件。</summary>
+        /// <exception cref="ArgumentNullException" />
+        public static byte[] SaveAsPng(this Image image)
         {
-            return SaveAsBytes(image, ImageFormat.Png, dispose);
+            return SaveAs(image, ImageFormat.Png);
         }
 
-        /// <summary>保存为 JPEG 文件，失败时返回 NULL 值。</summary>
-        public static byte[] SaveAsJpeg(Image image, bool dispose = false)
+        /// <summary>保存为 JPEG 文件。</summary>
+        /// <exception cref="ArgumentNullException" />
+        public static byte[] SaveAsJpeg(this Image image)
         {
-            return SaveAsBytes(image, ImageFormat.Jpeg, dispose);
+            return SaveAs(image, ImageFormat.Jpeg);
         }
 
         /// <summary>调整图像尺寸，生成新图像。</summary>

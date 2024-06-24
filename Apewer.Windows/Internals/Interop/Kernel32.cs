@@ -43,6 +43,9 @@ namespace Apewer.Internals.Interop
         [DllImport("kernel32.dll", ExactSpelling = true)]
         public static extern IntPtr GetCurrentProcess();
 
+        [DllImport("kernel32.dll", CharSet = CharSet.Auto, ExactSpelling = true)]
+        public static extern int GetCurrentThreadId();
+
         [DllImport("kernel32")]
         public static extern int GetShortPathName(string lpszLongPath, string lpszShortPath, int cchBuffer);
 

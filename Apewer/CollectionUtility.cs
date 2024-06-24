@@ -396,6 +396,76 @@ namespace Apewer
             return ab.Export();
         }
 
+        /// <summary>在数组尾部增加元素，生成新数组，不修改原数组。</summary>
+        /// <returns>增加元素后的新数组。</returns>
+        public static T[] Push<T>(this T[] array, T item)
+        {
+            if (array == null) return new T[] { item };
+
+            var length = array.Length;
+            var newArray = new T[length + 1];
+            if (length > 0) System.Array.Copy(array, 0, newArray, 0, length);
+            newArray[length] = item;
+            return newArray;
+        }
+
+        /// <summary>在数组尾部增加元素，生成新数组，不修改原数组。</summary>
+        /// <returns>增加元素后的新数组。</returns>
+        public static T[] Push<T>(this T[] array, T[] items)
+        {
+            if (array == null) return items ?? new T[0];
+            if (items == null)
+            {
+                var result = new T[array.Length];
+                array.CopyTo(result, 0);
+                return result;
+            }
+            else
+            {
+                var length1 = array.Length;
+                var length2 = items.Length;
+                var result = new T[length1 + length2];
+                if (length1 > 0) System.Array.Copy(array, 0, result, 0, length1);
+                if (length2 > 0) System.Array.Copy(items, 0, result, length1, length2);
+                return result;
+            }
+        }
+
+        /// <summary>在数组头部增加元素，生成新数组，不修改原数组。</summary>
+        /// <returns>增加元素后的新数组。</returns>
+        public static T[] Unshift<T>(this T[] array, T item)
+        {
+            if (array == null) return new T[] { item };
+
+            var length = array.Length;
+            var newArray = new T[length + 1];
+            newArray[0] = item;
+            if (length > 0) System.Array.Copy(array, 0, newArray, 1, length);
+            return newArray;
+        }
+
+        /// <summary>在数组头部增加元素，生成新数组，不修改原数组。</summary>
+        /// <returns>增加元素后的新数组。</returns>
+        public static T[] Unshift<T>(this T[] array, T[] items)
+        {
+            if (array == null) return items ?? new T[0];
+            if (items == null)
+            {
+                var result = new T[array.Length];
+                array.CopyTo(result, 0);
+                return result;
+            }
+            else
+            {
+                var length1 = array.Length;
+                var length2 = items.Length;
+                var result = new T[length1 + length2];
+                if (length2 > 0) System.Array.Copy(items, 0, result, 0, length2);
+                if (length1 > 0) System.Array.Copy(array, 0, result, length2, length1);
+                return result;
+            }
+        }
+
         #endregion
 
         #region 排序

@@ -23,7 +23,7 @@ namespace Apewer.Surface
 
     /// <summary>窗体实用工具。</summary>
     [SecuritySafeCritical]
-    public class FormsUtility
+    public static class FormsUtility
     {
 
         /// <summary>线程锁。</summary>
@@ -75,6 +75,50 @@ namespace Apewer.Surface
         }
 
 #endif
+
+        #region 线程
+
+        /// <summary>在拥有此控件的基础窗口句柄的线程上执行指定的委托。</summary>
+        public static void Invoke(this Control control, Action action)
+        {
+            if (control == null) throw new ArgumentNullException(nameof(control));
+            if (action == null) throw new ArgumentNullException(nameof(action));
+
+            // control.Invoke(action as Delegate);
+
+            control.Invoke(new Action(delegate ()
+            {
+                action.Invoke();
+            }));
+        }
+
+        /// <summary>在创建控件的基础句柄所在线程上异步执行指定委托。</summary>
+        /// <exception cref="ArgumentNullException" />
+        public static IAsyncResult BeginInvoke(this Control control, Action action)
+        {
+            if (control == null) throw new ArgumentNullException(nameof(control));
+            if (action == null) throw new ArgumentNullException(nameof(action));
+
+            // control.BeginInvoke(action as Delegate);
+
+            return control.BeginInvoke(new Action(delegate ()
+            {
+                action.Invoke();
+            }));
+        }
+
+        /// <summary>控件属于当前线程。</summary>
+        /// <exception cref="ArgumentNullException" />
+        public static bool OnCurrentThread(Control control)
+        {
+            if (control == null) throw new ArgumentNullException(nameof(control));
+
+            var controlThreadId = User32.GetWindowThreadProcessId(new HandleRef(control, control.Handle), out int _);
+            var currentThreadId = Kernel32.GetCurrentThreadId();
+            return controlThreadId == currentThreadId;
+        }
+
+        #endregion
 
         #region 颜色。
 
@@ -603,38 +647,6 @@ namespace Apewer.Surface
             current.Visible = false;
         }
 
-        /// <summary></summary>
-        public static void Invoke(Control control, Action action, bool async = false)
-        {
-            if (control == null || action == null) return;
-            // control.Invoke(action);
-            if (async)
-            {
-                control.BeginInvoke(new Action(delegate ()
-                {
-                    action.Invoke();
-                }));
-            }
-            else
-            {
-                control.Invoke(new Action(delegate ()
-                {
-                    action.Invoke();
-                }));
-            }
-        }
-
-        /// <summary></summary>
-        public static void BeginInvoke(Control control, Action action)
-        {
-            if (control == null || action == null) return;
-
-            control.BeginInvoke(new Action(delegate ()
-            {
-                action.Invoke();
-            }));
-        }
-
         /// <summary>设置窗体置顶。</summary>
         public static void SetTopMost(IntPtr form, bool value = true)
         {
@@ -1038,6 +1050,86 @@ namespace Apewer.Surface
         }
 
 #endif
+
+        #endregion
+
+        #region WndProc
+
+        /// <summary>允许鼠标调整窗体大小。此方法对 FormBorderStyle 为 None 的窗体生效。</summary>
+        /// <returns>已处理事件。</returns>
+        /// <exception cref="ArgumentNullException" />
+        /// <exception cref="ArgumentOutOfRangeException" />
+        public static bool AllowResizeForm(this Form form, ref Message m, int padding = 4)
+        {
+            if (form == null) throw new ArgumentNullException(nameof(form));
+            if (form.FormBorderStyle != FormBorderStyle.None) return false;
+
+            if (padding < 0) throw new ArgumentOutOfRangeException(nameof(padding));
+
+            const int HT_LEFT = 10;
+            const int HT_RIGHT = 11;
+            const int HT_TOP = 12;
+            const int HT_TOP_LEFT = 13;
+            const int HT_TOP_RIGHT = 14;
+            const int HT_BOTTOM = 15;
+            const int HT_BOTTOM_LEFT = 16;
+            const int HT_BOTTOM_RIGHT = 17;
+
+            switch (m.Msg)
+            {
+                case 0x0084:
+                    var clientSize = form.ClientSize;
+                    var screenPoint = new System.Drawing.Point((int)m.LParam & 0xFFFF, (int)m.LParam >> 16 & 0xFFFF);
+                    var point = form.PointToClient(screenPoint);
+                    if (point.X <= padding)
+                    {
+                        if (point.Y <= padding) m.Result = (IntPtr)HT_TOP_LEFT;
+                        else if (point.Y >= clientSize.Height - padding) m.Result = (IntPtr)HT_BOTTOM_LEFT;
+                        else m.Result = (IntPtr)HT_LEFT;
+                        return true;
+                    }
+                    else if (point.X >= clientSize.Width - padding)
+                    {
+                        if (point.Y <= padding) m.Result = (IntPtr)HT_TOP_RIGHT;
+                        else if (point.Y >= clientSize.Height - padding) m.Result = (IntPtr)HT_BOTTOM_RIGHT;
+                        else m.Result = (IntPtr)HT_RIGHT;
+                        return true;
+                    }
+                    else if (point.Y <= padding)
+                    {
+                        m.Result = (IntPtr)HT_TOP;
+                        return true;
+                    }
+                    else if (point.Y >= clientSize.Height - padding)
+                    {
+                        m.Result = (IntPtr)HT_BOTTOM;
+                        return true;
+                    }
+                    break;
+            }
+
+            return false;
+        }
+
+        /// <summary>允许移动窗体。左键点击时修改消息，认为鼠标点在非客户区（标题栏）。</summary>
+        /// <returns>已处理事件。</returns>
+        /// <exception cref="ArgumentNullException" />
+        public static bool AllowMoveForm(this Form form, ref Message m)
+        {
+            if (form == null) throw new ArgumentNullException(nameof(form));
+
+            switch (m.Msg)
+            {
+                // 左键点击时修改消息，认为鼠标点在非客户区（标题栏）。
+                case 0x0201:
+                    m.Msg = 0x00A1;
+                    m.LParam = IntPtr.Zero;
+                    m.WParam = new IntPtr(2);
+                    return true;
+            }
+
+            return false;
+        }
 
         #endregion
 

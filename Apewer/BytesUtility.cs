@@ -13,7 +13,7 @@ namespace Apewer
 {
 
     /// <summary>二进制。</summary>
-    public class BytesUtility
+    public static class BytesUtility
     {
 
         /// <summary>空字节数组，每次获取都将创建新的引用。</summary>
@@ -42,25 +42,19 @@ namespace Apewer
         #region Bytes Array
 
         /// <summary>克隆字节数组。当源为 NULL 时获取零元素字节数组。</summary>
-        public static byte[] Clone(byte[] bytes)
+        public static byte[] Clone(this byte[] bytes)
         {
-            if (bytes == null || bytes.LongLength < 0L) return Empty;
-            var result = new byte[bytes.LongLength];
-            bytes.CopyTo(result, 0L);
+            if (bytes == null) return Empty;
+            var length = bytes.Length;
+            if (length < 1) return Empty;
+            var result = new byte[length];
+            Buffer.BlockCopy(bytes, 0, result, 0, length);
             return result;
         }
 
-        /// <summary>创建数组，元素值为零。</summary>
-        public static byte[] ZeroArray(int length = 0)
-        {
-            if (length < 1) return new byte[0];
-            var array = new byte[length];
-            for (int i = 0; i < length; i++) array[i] = 0;
-            return array;
-        }
-
-        /// <summary>所有字节取反。</summary>
-        public static byte[] Adverse(byte[] bytes)
+        /// <summary>每个字节取反。</summary>
+        /// <remarks>value = 255 - value</remarks>
+        public static byte[] Adverse(this byte[] bytes)
         {
             if (bytes == null || bytes.LongLength < 1L) return Empty;
             var adverse = new byte[bytes.LongLength];
@@ -69,41 +63,42 @@ namespace Apewer
         }
 
         /// <summary>确定此字节数组实例的开头是否与指定的字节数组匹配。</summary>
-        public static bool StartsWith(byte[] bytes, params byte[] head)
+        public static bool StartsWith(this byte[] bytes, params byte[] head)
         {
-            var data = bytes;
+            // 头部为空，视为匹配。
+            if (head == null) return true;
+            var length = head.Length;
+            if (length < 1) return true;
 
-            if (data == null) return false;
-            if (head == null) return false;
+            // 样本为空，视为不匹配。
+            if (bytes == null) return false;
+            if (bytes.Length < length) return false;
 
-            var datalength = data.LongLength;
-            var headlength = head.LongLength;
-            if (datalength < headlength) return false;
-            if (headlength < 1L) return true;
-
-            for (long i = 0; i < head.LongLength; i++)
+            // 对比头部字节。
+            for (var i = 0; i < length; i++)
             {
-                if (data[i] != head[i]) return false;
+                if (bytes[i] != head[i]) return false;
             }
             return true;
         }
 
         /// <summary>确定此字节数组实例的结尾是否与指定的字节数组匹配。</summary>
-        public static bool EndsWith(byte[] bytes, params byte[] end)
+        public static bool EndsWith(this byte[] bytes, params byte[] foot)
         {
+            // 尾部为空，视为匹配。
+            if (foot == null) return true;
+            var length = foot.Length;
+            if (length < 1) return true;
+
+            // 样本为空，视为不匹配。
             if (bytes == null) return false;
-            if (end == null) return false;
+            if (bytes.Length < length) return false;
 
-            var dataLength = bytes.LongLength;
-            var endLength = end.LongLength;
-            if (dataLength < endLength) return false;
-            if (endLength < 1L) return true;
-
-            for (long i = 0; i < endLength; i++)
+            // 对比尾部字节。
+            var offset = bytes.Length - length;
+            for (var i = 0; i < length; i++)
             {
-                var dataindex = dataLength - i - 1;
-                var headindex = endLength - i - 1;
-                if (bytes[dataindex] != end[headindex]) return false;
+                if (bytes[offset + i] != foot[i]) return false;
             }
             return true;
         }
@@ -142,7 +137,7 @@ namespace Apewer
         public static byte[] Append(byte[] head, params byte[] bytes) => Merge(head, bytes);
 
         /// <summary>为文本数据添加 BOM 字节，若已存在则忽略。</summary>
-        public static byte[] AddTextBom(params byte[] bytes)
+        public static byte[] AddTextBom(this byte[] bytes)
         {
             var bom = new byte[] { 0xEF, 0xBB, 0xBF };
             if (bytes == null || bytes.LongLength < 1L) return bom;
@@ -152,7 +147,7 @@ namespace Apewer
         }
 
         /// <summary>去除文本数据的 BOM 字节，若不存在则忽略。</summary>
-        public static byte[] WipeTextBom(byte[] bytes)
+        public static byte[] WipeTextBom(this byte[] bytes)
         {
             if (bytes == null) return Empty;
             var hasBom = (bytes.Length >= 3) && (bytes[0] == 0xEF) && (bytes[1] == 0xBB) && (bytes[2] == 0xBF);
@@ -171,7 +166,7 @@ namespace Apewer
         #region Text
 
         /// <summary>将字节数组转换为十六进制文本。</summary>
-        public static string ToHex(params byte[] bytes)
+        public static string ToHex(this byte[] bytes)
         {
             int length = bytes.Length;
             if (length > 0)
@@ -188,7 +183,7 @@ namespace Apewer
         }
 
         /// <summary>将十六进制文本转换为字节数组。</summary>
-        public static byte[] FromHex(string hex)
+        public static byte[] FromHex(this string hex)
         {
             if (string.IsNullOrEmpty(hex) || hex.Length < 2) return Empty;
             if (hex.Length % 2 != 0) return Empty;
@@ -208,11 +203,9 @@ namespace Apewer
             return bytes;
         }
 
-        /// <summary>将字节数组格式化为大写十六进制字符串。</summary>
-        public static string ToX2(params byte[] bytes) => ToX2(true, bytes);
-
         /// <summary>将字节数组格式化为十六进制字符串，可指定大小写。</summary>
-        public static string ToX2(bool upper, params byte[] bytes)
+        /// <remarks>例：D41D8CD98F00B204E9800998ECF8427E</remarks>
+        public static string ToX2(this byte[] bytes, bool upper = true)
         {
             if (bytes == null) return "";
             var length = bytes.Length;
@@ -233,7 +226,7 @@ namespace Apewer
         /// <summary>Byte[] -> Base64</summary>
         public static string ToBase64(params byte[] bytes)
         {
-            if (bytes.Length < 1) return Constant.EmptyString;
+            if (bytes == null || bytes.Length < 1) return Constant.EmptyString;
             try { return Convert.ToBase64String(bytes); }
             catch { return Constant.EmptyString; }
         }
@@ -859,123 +852,97 @@ namespace Apewer
             {
                 try
                 {
-                    var algorithm = new T();
-                    var result = algorithm.ComputeHash(bytes);
-                    algorithm.Clear();
-#if !NET20
-                    algorithm.Dispose();
-#endif
-                    return result;
+                    using (var algorithm = new T())
+                    {
+                        var result = algorithm.ComputeHash(bytes);
+                        algorithm.Clear();
+                        return result;
+                    }
                 }
                 catch { }
             }
             return Empty;
         }
 
-        private static byte[] ComputeHash<T>(Stream stream, bool dispose, Action<long> progress) where T : HashAlgorithm, new()
+        private static byte[] ComputeHash<T>(Stream stream, Action<long> progress) where T : HashAlgorithm, new()
         {
             if (progress == null)
             {
-                if (stream != null)
+
+                using (var algorithm = new T())
                 {
-                    var result = Empty;
-                    try
+                    if (stream == null)
                     {
-                        var algorithm = new T();
-                        result = algorithm.ComputeHash(stream);
+                        var result = algorithm.ComputeHash(Empty);
                         algorithm.Clear();
-#if !NET20
-                        algorithm.Dispose();
-#endif
+                        return result;
                     }
-                    catch { }
-                    if (dispose) stream.Dispose();
-                    return result;
+                    else
+                    {
+                        var result = algorithm.ComputeHash(stream);
+                        algorithm.Clear();
+                        return result;
+                    }
                 }
-                return Empty;
             }
             else
             {
                 if (stream == null) return Empty;
 
                 // 初始化。
-                var validcallback = progress != null;
-                var capacity = DefaultBuffer;
-                var buffer = new byte[capacity];
-                var algorithm = new T();
-                algorithm.Initialize();
-
-                // 读取。
-                var failed = false;
-                while (true)
+                using (var algorithm = new T())
                 {
-                    var read = 0;
-                    try { read = stream.Read(buffer, 0, capacity); }
-                    catch { failed = true; }
+                    algorithm.Initialize();
 
-                    if (read < capacity)
+                    // 读取。
+                    var count = 0;
+                    var input = new byte[DefaultBuffer];
+                    var output = new byte[DefaultBuffer];
+                    while (true)
                     {
-                        if (read < 1)
+                        count = stream.Read(input, 0, DefaultBuffer);
+
+                        if (count < DefaultBuffer)
                         {
-                            algorithm.TransformFinalBlock(new byte[0], 0, 0);
+                            algorithm.TransformFinalBlock(input, 0, count);
+                            break;
                         }
                         else
                         {
-                            algorithm.TransformFinalBlock(buffer, 0, Convert.ToInt32(read));
+                            algorithm.TransformBlock(input, 0, count, output, 0);
                         }
-                        break;
                     }
-                    else
-                    {
-                        algorithm.TransformBlock(buffer, 0, Convert.ToInt32(read), buffer, 0);
-                    }
-                }
 
-                if (failed)
-                {
-                    algorithm.Clear();
-#if !NET20
-                    algorithm.Dispose();
-#endif
-                    if (dispose) stream.Dispose();
-                    return Empty;
-                }
-                else
-                {
                     var result = algorithm.Hash;
                     algorithm.Clear();
-#if !NET20
-                    algorithm.Dispose();
-#endif
-                    if (dispose) stream.Dispose();
                     return result;
                 }
             }
         }
 
         /// <summary>获取 MD5 值。</summary>
-        public static byte[] MD5(params byte[] bytes) => ComputeHash<MD5CryptoServiceProvider>(bytes);
+        public static byte[] MD5(this byte[] bytes) => ComputeHash<MD5CryptoServiceProvider>(bytes);
 
         /// <summary>获取 MD5 值。</summary>
-        public static byte[] MD5(Stream stream, Action<long> progress = null) => ComputeHash<MD5CryptoServiceProvider>(stream, false, progress);
+        public static byte[] MD5(this Stream stream, Action<long> progress = null) => ComputeHash<MD5CryptoServiceProvider>(stream, progress);
 
         /// <summary>获取 SHA1 值。</summary>
-        public static byte[] SHA1(params byte[] bytes) => ComputeHash<SHA1CryptoServiceProvider>(bytes);
+        public static byte[] SHA1(this byte[] bytes) => ComputeHash<SHA1CryptoServiceProvider>(bytes);
 
         /// <summary>获取 SHA1 值。</summary>
-        public static byte[] SHA1(Stream stream, Action<long> progress = null) => ComputeHash<SHA1CryptoServiceProvider>(stream, false, progress);
+        public static byte[] SHA1(this Stream stream, Action<long> progress = null) => ComputeHash<SHA1CryptoServiceProvider>(stream, progress);
 
         /// <summary>获取 SHA256 值。</summary>
-        public static byte[] SHA256(params byte[] bytes) => ComputeHash<SHA256CryptoServiceProvider>(bytes);
+        public static byte[] SHA256(this byte[] bytes) => ComputeHash<SHA256CryptoServiceProvider>(bytes);
 
         /// <summary>获取 SHA256 值。</summary>
-        public static byte[] SHA256(Stream stream, Action<long> progress = null) => ComputeHash<SHA256CryptoServiceProvider>(stream, false, progress);
+        public static byte[] SHA256(this Stream stream, Action<long> progress = null) => ComputeHash<SHA256CryptoServiceProvider>(stream, progress);
 
         /// <summary>获取 SHA512 值。</summary>
-        public static byte[] SHA512(params byte[] bytes) => ComputeHash<SHA512CryptoServiceProvider>(bytes);
+        public static byte[] SHA512(this byte[] bytes) => ComputeHash<SHA512CryptoServiceProvider>(bytes);
 
         /// <summary>获取 SHA512 值。</summary>
-        public static byte[] SHA512(Stream stream, Action<long> progress = null) => ComputeHash<SHA512CryptoServiceProvider>(stream, false, progress);
+        public static byte[] SHA512(this Stream stream, Action<long> progress = null) => ComputeHash<SHA512CryptoServiceProvider>(stream, progress);
 
         #endregion
 
