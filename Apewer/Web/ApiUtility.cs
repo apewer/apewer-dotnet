@@ -117,7 +117,7 @@ namespace Apewer.Web
         }
 
         /// <summary>获取 User Agent。</summary>
-        public static string UserAgent(StringPairs headers) => headers == null ? null : headers.GetValue("user-agent");
+        public static string UserAgent(HttpHeaders headers) => headers == null ? null : headers.GetValue("user-agent");
 
         // 从 Uri 对象中解析路径片段。
         private static string[] Segmentals(Uri url)
@@ -162,11 +162,11 @@ namespace Apewer.Web
         }
 
         /// <summary>获取 X-Forwarded-For，不存在时返回 NULL 值。</summary>
-        public static string[] GetForwardedIP(StringPairs headers)
+        public static string[] GetForwardedIP(HttpHeaders headers)
         {
             if (headers != null)
             {
-                var value = headers.GetValue("x-forwarded-for", true);
+                var value = headers.GetValue("x-forwarded-for");
                 if (!string.IsNullOrEmpty(value))
                 {
                     var fips = new List<string>();
@@ -349,12 +349,12 @@ namespace Apewer.Web
             }
         }
 
-        internal static CookieCollection ParseCookies(StringPairs headers)
+        internal static CookieCollection ParseCookies(HttpHeaders headers)
         {
             var cookies = new CookieCollection();
             if (headers == null) return cookies;
 
-            var hvs = headers.GetValues("cookie", true, false);
+            var hvs = headers.GetValues("Cookie");
             foreach (var hv in hvs)
             {
                 if (string.IsNullOrEmpty(hv)) continue;
@@ -534,6 +534,25 @@ namespace Apewer.Web
 
         #endregion
 
+        #region ApiContext
+
+        /// <summary>作为纯文本输出。</summary>
+        /// <remarks>Content-Type: text/plain</remarks>
+        public static void Text(ApiContext context, string text)
+        {
+            if (context == null) return;
+            Model(context.Response, new ApiTextModel(text, "text/plain"));
+        }
+
+        /// <summary>设置 status 为 error，并设置 message 的内容。</summary>
+        public static void Error(ApiContext context, string text)
+        {
+            if (context == null) return;
+            Error(context.Response, text);
+        }
+
+        #endregion
+
         #region ApiRequest
 
         /// <summary>获取 URL 路径段，不存在的段为 NULL 值。可要求解码。</summary>
@@ -707,22 +726,24 @@ namespace Apewer.Web
             if (response == null) return;
             response.Model = null;
             response.Status = "exception";
-            if (exception == null) return;
 
-            try
+            if (exception != null)
             {
-                if (setData)
+                try
                 {
-                    var json = ToJson(exception);
-                    response.Message = json["message"];
-                    response.Data = json;
+                    if (setData)
+                    {
+                        var json = ToJson(exception);
+                        response.Message = json["message"];
+                        response.Data = json;
+                    }
+                    else
+                    {
+                        response.Message = exception.Message();
+                    }
                 }
-                else
-                {
-                    response.Message = exception.Message();
-                }
+                catch { }
             }
-            catch { }
         }
 
         private static Json ToJson(Exception exception, bool withInner = true)
@@ -810,22 +831,23 @@ namespace Apewer.Web
 
         #endregion
 
-        #region ApiModel
+        #region ApiResult
 
-        /// <summary>初始化 ApiMode 的属性。</summary>
-        public static void Initialize(ApiModel model, ApiRequest request, ApiResponse response, ApiOptions options, ApiProvider provider)
+        /// <summary>对 HTTP 结果设置文件名。</summary>
+        /// <param name="result">结果。</param>
+        /// <param name="name">文件名（未编码）。</param>
+        public static void SetAttachemnt(this HeadResult result, string name)
         {
-            if (model == null) return;
-            model._request = request;
-            model._response = response;
-            model._options = options;
-            model._provider = provider;
+            if (result == null) throw new ArgumentNullException(nameof(result));
+            if (name.IsEmpty()) throw new ArgumentNullException(nameof(name));
+
+            var encoded = TextUtility.EncodeUrl(name);
+            result.Headers.Add("Content-Disposition", $"attachment; filename={encoded}");
         }
 
         #endregion
 
         #region ApiFunction Parameters
-
 
         internal static object[] ReadParameters(ApiRequest request, ApiFunction function)
         {
@@ -840,31 +862,41 @@ namespace Apewer.Web
         public static object[] ReadParameters(ApiRequest request, ParameterInfo[] parameters)
         {
             if (request == null || parameters == null || parameters.Length < 1) return null;
+            var apiParameters = parameters.Map(x => ApiParameter.Parse(x) ?? throw new Exception($"参数【{x.Name}】无效。"));
+            return ReadParameters(request, apiParameters);
+        }
 
-            var pis = parameters;
-            if (pis == null) return null;
+        /// <summary>为带有形参的 Function 准备实参。</summary>
+        /// <param name="request">API 请求模型。</param>
+        /// <param name="parameters">Function 的参数信息。</param>
+        /// <returns>实参。</returns>
+        public static object[] ReadParameters(ApiRequest request, ApiParameter[] parameters)
+        {
+            if (request == null || parameters == null || parameters.Length < 1) return null;
 
-            var count = pis.Length;
+            if (parameters == null) return null;
+
+            var count = parameters.Length;
             if (count < 1) return null;
 
             // 当 Function 仅有一个参数时，尝试生成模型。
-            if (count == 1)
+            if (count == 1 && parameters[0] != null)
             {
-                var pin = pis[0].Name;
-                var pit = pis[0].ParameterType;
+                var parameterName = parameters[0].Name;
+                var parameterType = parameters[0].Type;
 
                 // POST
                 if (request.Method == HttpMethod.POST)
                 {
                     // string
-                    if (pit.Equals(typeof(string))) return new object[] { request.Parameters.GetValue(pin, true) };
+                    if (parameterType.Equals(typeof(string))) return new object[] { request.Parameters.GetValue(parameterName, true) };
 
                     // json
-                    if (pit.Equals(typeof(Json))) return new object[] { request.PostJson };
+                    if (parameterType.Equals(typeof(Json))) return new object[] { request.PostJson };
 
 #if !NET20
                     // dynamic
-                    if (pit.Equals(typeof(object)))
+                    if (parameterType.Equals(typeof(object)))
                     {
                         try
                         {
@@ -902,15 +934,13 @@ namespace Apewer.Web
 #endif
 
                     // class
-                    if (pit.IsClass)
+                    if (parameterType.IsClass)
                     {
                         try
                         {
-                            var entity = Activator.CreateInstance(pit);
-                            var setted = false;
-                            if (!setted) setted = ReadParameter(request.Data, entity);
-                            if (!setted) setted = ReadParameter(request.PostJson, entity);
-                            return new object[] { entity };
+                            var entity = ReadParameter(request.Data, parameterType);
+                            if (entity == null) entity = ReadParameter(request.PostJson, parameterType);
+                            if (entity != null) return new object[] { entity.Value };
                         }
                         catch { }
                     }
@@ -923,42 +953,51 @@ namespace Apewer.Web
                 else
                 {
                     // string
-                    if (pit.Equals(typeof(string))) return new object[] { request.Parameters.GetValue(pin, true) };
+                    if (parameterType.Equals(typeof(string))) return new object[] { request.Parameters.GetValue(parameterName, true) };
 
                     // json
-                    if (pit.Equals(typeof(Json))) return new object[] { Json.From(request.Parameters.GetValue(pin, true)) };
+                    if (parameterType.Equals(typeof(Json))) return new object[] { Json.From(request.Parameters.GetValue(parameterName, true)) };
                 }
             }
 
-            var ps = new object[count];
+            var values = new object[count];
             for (var i = 0; i < count; i++)
             {
-                var name = pis[i].Name;
-                var type = pis[i].ParameterType;
-                var text = Parameter(request, name);
-                ps[i] = ReadParameter(text, type);
+                if (parameters[i] != null)
+                {
+                    var name = parameters[i].Name;
+                    var type = parameters[i].Type;
+                    var text = Parameter(request, name);
+                    values[i] = ReadParameter(text, type);
+                }
             }
-            return ps;
+            return values;
         }
 
-        static bool ReadParameter(Json json, object entity)
+        static Class<object> ReadParameter(Json json, Type type)
         {
-            if (!json) return false;
-            if (json.IsObject)
+            if (json)
             {
-                var properties = json.GetProperties();
-                if (properties.Length < 1) return false;
-                Json.Object(entity, json, true, null, true);
-                return true;
+                if (json.IsObject)
+                {
+                    var properties = json.GetProperties();
+                    if (properties.Length > 0)
+                    {
+                        var entity = Json.Object(type, json, true, null, true);
+                        return new Class<object>(entity);
+                    }
+                }
+                if (json.IsArray)
+                {
+                    var items = json.GetItems();
+                    if (items.Length > 0)
+                    {
+                        var entity = Json.Object(type, json, true, null, true);
+                        return new Class<object>(entity);
+                    }
+                }
             }
-            if (json.IsArray)
-            {
-                var items = json.GetItems();
-                if (items.Length < 1) return false;
-                Json.Object(entity, json, true, null, true);
-                return true;
-            }
-            return false;
+            return null;
         }
 
         static object ReadParameter(string text, Type type)
@@ -1004,7 +1043,7 @@ namespace Apewer.Web
             }
             var json = Json.NewObject();
             json.SetProperty("count", count);
-            json.SetProperty("list", list);
+            json.SetProperty("applications", list);
             return json;
         }
 
@@ -1024,7 +1063,7 @@ namespace Apewer.Web
             }
             var json = Json.NewObject();
             json.SetProperty("count", count);
-            json.SetProperty("list", list);
+            json.SetProperty("functions", list);
             return json;
         }
 

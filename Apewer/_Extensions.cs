@@ -20,10 +20,10 @@ using System.Dynamic;
 public static class Extensions
 {
 
-    /// <summary>是 NULL 值。</summary>
+    /// <summary>是 NULL 值，或是 DBNULL 值。</summary>
     public static bool IsNull(this object @this) => @this == null || @this.Equals(DBNull.Value);
 
-    /// <summary>不是 NULL 值。</summary>
+    /// <summary>不是 NULL 值，且不是 DBNULL 值。</summary>
     public static bool NotNull(this object @this) => @this != null && !@this.Equals(DBNull.Value);
 
     /// <summary>是默认值。</summary>
@@ -42,16 +42,6 @@ public static class Extensions
 
     /// <summary>调用 Set 方法。</summary>
     public static void Set<T>(this PropertyInfo @this, object instance, T value) => RuntimeUtility.InvokeSet<T>(instance, @this, value);
-
-    /// <summary>调用方法。</summary>
-    /// <exception cref="ArgumentException"></exception>
-    /// <exception cref="InvalidOperationException"></exception>
-    /// <exception cref="MethodAccessException"></exception>
-    /// <exception cref="NotSupportedException"></exception>
-    /// <exception cref="TargetException"></exception>
-    /// <exception cref="TargetInvocationException"></exception>
-    /// <exception cref="TargetParameterCountException"></exception>
-    public static object Invoke(this MethodInfo @this, object instace, params object[] parameters) => RuntimeUtility.InvokeMethod(instace, @this, parameters);
 
     /// <summary>判断静态属性。</summary>
     public static bool IsStatic(this PropertyInfo @this) => RuntimeUtility.IsStatic(@this);
@@ -239,8 +229,9 @@ public static class Extensions
 
     #region DateTime
 
-    /// <summary>获取毫秒时间戳。</summary>
-    public static long Stamp(this DateTime @this, bool byMilliseconds = true) => ClockUtility.Stamp(@this, byMilliseconds);
+    /// <summary>获取毫秒时间戳。当指定了 <see cref="ClockUtility.CustomToStamp"/> 时将优先使用自定义的方法。</summary>
+    /// <remarks>默认不判断参数的时区，与 <see cref="DateTimeKind.Unspecified"/> 相同。</remarks>
+    public static long Stamp(this DateTime dt) => ClockUtility.ToStamp(dt);
 
     /// <summary>转换为易于阅读的文本。</summary>
     /// <remarks>格式：1970-01-01 00:00:00.000</remarks>
@@ -252,9 +243,10 @@ public static class Extensions
     /// <summary>当前 DateTime 为闰年。</summary>
     public static bool LeapYear(this DateTime @this) => ClockUtility.IsLeapYear(@this);
 
-    /// <summary>从毫秒时间戳获取 DateTime 对象。发生异常且不允许异常时将返回 1970-01-01 00:00:00.000。</summary>
+    /// <summary>解析毫秒时间戳，获取 DateTime 对象。当指定了 <see cref="ClockUtility.CustomFromStamp"/> 时将优先使用自定义的方法。</summary>
+    /// <remarks>默认不判断系统时区，返回的结果是 <see cref="DateTimeKind.Unspecified"/>。</remarks>
     /// <exception cref="ArgumentOutOfRangeException"></exception>
-    public static DateTime DateTime(this long stamp, DateTimeKind kind = DateTimeKind.Unspecified, bool throwException = true) => ClockUtility.FromStamp(stamp, kind, throwException);
+    public static DateTime DateTime(this long stamp) => ClockUtility.FromStamp(stamp);
 
     #region Nullable
 
@@ -265,8 +257,9 @@ public static class Extensions
     /// <summary>转换为紧凑的文本。</summary>
     public static string Compact(this DateTime? @this, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true) => @this == null ? default : ClockUtility.Compact(@this.Value, date, time, seconds, milliseconds);
 
-    /// <summary>获取毫秒时间戳。</summary>
-    public static long Stamp(this DateTime? @this, bool byMilliseconds = true) => @this == null ? default : ClockUtility.Stamp(@this.Value, byMilliseconds);
+    /// <summary>获取毫秒时间戳。当指定了 <see cref="ClockUtility.CustomToStamp"/> 时将优先使用自定义的方法。</summary>
+    /// <remarks>默认不判断参数的时区，与 <see cref="DateTimeKind.Unspecified"/> 相同。</remarks>
+    public static long Stamp(this DateTime? @this) => @this == null ? default : ClockUtility.ToStamp(@this.Value);
 
     /// <summary>转换为易于阅读的文本。</summary>
     /// <remarks>格式：1970-01-01 00:00:00.000</remarks>
@@ -276,7 +269,7 @@ public static class Extensions
     public static string Compact(this Class<DateTime> @this, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true) => @this == null ? default : ClockUtility.Compact(@this.Value, date, time, seconds, milliseconds);
 
     /// <summary>获取毫秒时间戳。</summary>
-    public static long Stamp(this Class<DateTime> @this, bool byMilliseconds = true) => @this == null ? default : ClockUtility.Stamp(@this.Value, byMilliseconds);
+    public static long Stamp(this Class<DateTime> @this) => @this == null ? default : ClockUtility.ToStamp(@this.Value);
 
     #endregion
 
@@ -594,13 +587,13 @@ public static class Extensions
     public static void Text(this ApiResponse @this, string text, string contentType = "text/plain") => ApiUtility.Model(@this, new ApiTextModel(text, contentType));
 
     /// <summary>输出 Json 文本。</summary>
-    public static void Json(this ApiResponse @this, Json json, bool indented = true, bool camel = false) => ApiUtility.Model(@this, new ApiJsonModel(json, camel, indented));
+    public static void Json(this ApiResponse @this, Json json, bool indented = false, bool camel = true) => ApiUtility.Model(@this, new ApiJsonModel(json, indented, camel));
 
     /// <summary>输出文件。</summary>
     public static void File(this ApiResponse @this, string path) => ApiUtility.Model(@this, new ApiFileModel(path));
 
     /// <summary>重定向。</summary>
-    public static void Redirect(this ApiResponse @this, string location) => ApiUtility.Model(@this, new ApiRedirectModel() { Location = location });
+    public static void Redirect(this ApiResponse @this, string location) => ApiUtility.Model(@this, new ApiRedirectModel(location));
 
     #endregion
 

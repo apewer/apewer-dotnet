@@ -11,31 +11,31 @@ namespace Apewer.Network
         /// <summary></summary>
         NULL,
 
-        /// <summary>The CONNECT method establishes a tunnel to the server identified by the target resource.</summary>
+        /// <summary>CONNECT 方法建立一个到由目标资源标识的服务器的隧道。</summary>
         CONNECT,
 
-        /// <summary>The DELETE method deletes the specified resource.</summary>
+        /// <summary>DELETE 方法删除指定的资源。</summary>
         DELETE,
 
-        /// <summary>The GET method requests a representation of the specified resource. Requests using GET should only retrieve data.</summary>
+        /// <summary>GET 方法请求一个指定资源的表示形式，使用 GET 的请求应该只被用于获取数据。</summary>
         GET,
 
-        /// <summary>The HEAD method asks for a response identical to that of a GET request, but without the response body.</summary>
+        /// <summary>HEAD 方法请求一个与 GET 请求的响应相同的响应，但没有响应体。</summary>
         HEAD,
 
-        /// <summary>The OPTIONS method is used to describe the communication options for the target resource.</summary>
+        /// <summary>OPTIONS 方法用于描述目标资源的通信选项。</summary>
         OPTIONS,
 
-        /// <summary>The PATCH method is used to apply partial modifications to a resource.</summary>
+        /// <summary>PATCH 方法用于对资源应用部分修改。</summary>
         PATCH,
 
-        /// <summary>The POST method is used to submit an entity to the specified resource, often causing a change in state or side effects on the server.</summary>
+        /// <summary>POST 方法用于将实体提交到指定的资源，通常导致在服务器上的状态变化或副作用。</summary>
         POST,
 
-        /// <summary>The PUT method replaces all current representations of the target resource with the request payload.</summary>
+        /// <summary>PUT 方法用有效载荷请求替换目标资源的所有当前表示。</summary>
         PUT,
 
-        /// <summary>The TRACE method performs a message loop-back test along the path to the target resource.</summary>
+        /// <summary>TRACE 方法沿着到目标资源的路径执行一个消息环回测试。</summary>
         TRACE
 
     }

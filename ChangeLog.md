@@ -1,6 +1,13 @@
 ﻿
 ### 最新提交
 
+### 6.8.0
+- 新特性
+  - ClockUtility：增加 CustomToStamp 和 CustomFromStamp，支持自定义时间戳的转换方法；
+  - Json：识别实例类型的 .ctor(Json) 构造函数，由类型自己实现反序列化；
+  - Web：兼容微软 API，支持 Route 特性，支持返回 ActionResult；
+  - WindowsUtility：增加读取进程内存的方法。
+
 ### 6.7.6
 - 新特性
   - CollectionUtility：增加数组的 Push 和 Unshift 方法；

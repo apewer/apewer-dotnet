@@ -89,6 +89,10 @@ namespace Apewer.Internals.Interop
         /// <summary></summary>
         public const int PROCESS_QUERY_INFORMATION = 0x400;
 
+        public const int PROCESS_VM_READ = 0x0010;
+
+        public const int PROCESS_VM_WRITE = 0x0020;
+
         /// <summary></summary>
         public const int SC_MOVE = 0xF010;
 

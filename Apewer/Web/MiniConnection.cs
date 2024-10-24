@@ -387,12 +387,12 @@ namespace Apewer.Web
             }
 
             // 保持连接。
-            _context.Request.KeepAlive = _context.Request.Http11 && TextUtility.Lower(_context.Request.Headers.GetValue("connection", true)) == "keep-alive";
+            _context.Request.KeepAlive = _context.Request.Http11 && TextUtility.Lower(_context.Request.Headers.GetValue("Connection")) == "keep-alive";
 
             // 启用压缩。
             if (_server.Compression)
             {
-                var headerValue = _context.Request.Headers.GetValue("accept-encoding", true);
+                var headerValue = _context.Request.Headers.GetValue("Accept-Encoding");
                 if (!string.IsNullOrEmpty(headerValue))
                 {
                     var split = headerValue.ToLower().Split(',');
@@ -408,7 +408,7 @@ namespace Apewer.Web
             }
 
             // URL
-            var host = _context.Request.Headers.GetValue("host", true);
+            var host = _context.Request.Headers.GetValue("Host");
             var port = 0;
             var local = LocalEndPoint;
             if (local != null)
@@ -449,7 +449,7 @@ namespace Apewer.Web
 
             var headers = _context.Request.Headers;
             var length = -1L;
-            var value = headers.GetValue("Content-Length", true);
+            var value = headers.GetValue("Content-Length");
             if (!string.IsNullOrEmpty(value))
             {
                 var num = value.Int64();

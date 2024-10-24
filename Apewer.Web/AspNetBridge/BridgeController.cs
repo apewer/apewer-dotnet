@@ -157,6 +157,7 @@ namespace Apewer.AspNetBridge
             }
 
             // 准备参数。
+            var pis = CollectionUtility.Vacuum(route.Parameters.Map(x => ApiParameter.Parse(x)));
             var ps = ReadParameters(Request, route.Parameters);
 
             // 准备控制器。

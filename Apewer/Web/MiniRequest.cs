@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Apewer.Network;
+using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Globalization;
@@ -28,10 +29,10 @@ namespace Apewer.Web
 
         #region headers
 
-        StringPairs _headers = new StringPairs();
+        HttpHeaders _headers = new HttpHeaders();
 
         /// <summary>头部。</summary>
-        public StringPairs Headers { get => _headers; }
+        public HttpHeaders Headers { get => _headers; }
 
         /// <summary>统一资源定位。</summary>
         public Uri Url { get; internal set; }
@@ -52,7 +53,7 @@ namespace Apewer.Web
         public bool Gzip { get; internal set; }
 
         /// <summary>内容长度，单位：字节。</summary>
-        public long ContentLength { get => _headers.GetValue("Content-Length", true).Int64(); }
+        public long ContentLength { get => _headers.GetValue("Content-Length").Int64(); }
 
         #endregion
 

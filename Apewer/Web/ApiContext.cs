@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection;
 using System.Text;
 
 namespace Apewer.Web
@@ -39,8 +40,8 @@ namespace Apewer.Web
 
         #region 执行过程中产生的内容
 
-        /// <summary>API 入口。</summary>
-        public ApiEntry Entry { get; internal set; }
+        /// <summary>API 行为。</summary>
+        public ApiAction ApiAction { get; internal set; }
 
         /// <summary>API 请求。</summary>
         public ApiRequest Request { get; internal set; }
@@ -50,6 +51,9 @@ namespace Apewer.Web
 
         /// <summary>API 控制器实例。</summary>
         public ApiController Controller { get; internal set; }
+
+        /// <summary>执行的方法。</summary>
+        public MethodInfo MethodInfo { get; internal set; }
 
         #endregion
 

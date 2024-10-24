@@ -1,7 +1,4 @@
-﻿using Apewer.Internals;
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
+﻿using System;
 using System.Globalization;
 using System.Text;
 
@@ -22,11 +19,10 @@ namespace Apewer
             if (value is DateTime dt) return dt;
             if (value.IsNull()) return null;
 
-            DateTime result;
             try
             {
                 var text = value.ToString();
-                var parsed = System.DateTime.TryParse(text, out result);
+                var parsed = System.DateTime.TryParse(text, out var result);
                 return parsed ? new Class<DateTime>(result) : null;
             }
             catch
@@ -45,9 +41,6 @@ namespace Apewer
 
         /// <summary>创建新的零值 DateTime 对象。</summary>
         public static DateTime Zero { get => _zero; }
-
-        /// <summary>获取一个 DateTime 对象，该对象设置为 1970-01-01 00:00:00.000，表示为本地时间。</summary>
-        public static DateTime Origin { get => _origin; }
 
         /// <summary>获取一个 DateTime 对象，该对象设置为 1970-01-01 00:00:00.000，表示为协调通用时间 (UTC)。</summary>
         public static DateTime UtcOrigin { get => _utc_origin; }
@@ -76,6 +69,26 @@ namespace Apewer
 
         #endregion
 
+        #region Round
+
+        /// <summary>对齐时间，小于 <see cref="DateTimePart"/> 的部分将被舍弃。</summary>
+        public static DateTime Round(this DateTime dateTime, DateTimePart datePart)
+        {
+            switch (datePart)
+            {
+                case DateTimePart.Year: return new DateTime(dateTime.Year, 1, 1, 0, 0, 0, 0, dateTime.Kind);
+                case DateTimePart.Month: return new DateTime(dateTime.Year, dateTime.Month, 1, 0, 0, 0, 0, dateTime.Kind);
+                case DateTimePart.Day: return new DateTime(dateTime.Year, dateTime.Month, dateTime.Day, 0, 0, 0, 0, dateTime.Kind);
+                case DateTimePart.Hour: return new DateTime(dateTime.Year, dateTime.Month, dateTime.Day, dateTime.Hour, 0, 0, 0, dateTime.Kind);
+                case DateTimePart.Minute: return new DateTime(dateTime.Year, dateTime.Month, dateTime.Day, dateTime.Hour, dateTime.Minute, 0, 0, dateTime.Kind);
+                case DateTimePart.Second: return new DateTime(dateTime.Year, dateTime.Month, dateTime.Day, dateTime.Hour, dateTime.Minute, dateTime.Second, 0, dateTime.Kind);
+                case DateTimePart.Millisecond: return dateTime;
+                default: throw new ArgumentException($"指定的 {nameof(DateTimePart)} 不受支持。");
+            }
+        }
+
+        #endregion
+
         #region Common
 
         /// <summary>判断指定年份是闰年。</summary>
@@ -88,9 +101,10 @@ namespace Apewer
         }
 
         /// <summary>判断指定年份是闰年。</summary>
-        public static bool IsLeapYear(DateTime datetime) => IsLeapYear(SafeDateTime(datetime).Year);
+        public static bool IsLeapYear(DateTime dateTime) => IsLeapYear(dateTime.Year);
 
         /// <summary>获取指定年月的天数。</summary>
+        /// <exception cref="ArgumentOutOfRangeException" />
         public static int MonthDays(int year, int month)
         {
             switch (month)
@@ -98,41 +112,7 @@ namespace Apewer
                 case 1: case 3: case 5: case 7: case 8: case 10: case 12: return 31;
                 case 4: case 6: case 9: case 11: return 30;
                 case 2: return IsLeapYear(year) ? 29 : 28;
-                default: return 0;
-            }
-        }
-
-        /// <summary>尝试获取安全的 DateTime 对象。</summary>
-        public static DateTime SafeDateTime(object datetime)
-        {
-            if (datetime is DateTime)
-            {
-                var span = (DateTime)datetime - Origin;
-                return Origin.AddMilliseconds(span.TotalMilliseconds);
-            }
-            else
-            {
-                if (datetime == null) return Zero;
-                var type = datetime.GetType();
-                if (type.Equals(typeof(string)))
-                {
-                    var s = datetime as string;
-                    if (string.IsNullOrEmpty(s)) return Zero;
-                    DateTime value;
-                    var success = TryParse(s, out value);
-                    return success ? value : Zero;
-                }
-                else
-                {
-                    if (datetime == null) return Zero;
-                    try
-                    {
-                        var s = datetime.ToString();
-                        if (string.IsNullOrEmpty(s)) return Zero;
-                        return SafeDateTime(s);
-                    }
-                    catch { return Zero; }
-                }
+                default: throw new ArgumentOutOfRangeException(nameof(month));
             }
         }
 
@@ -140,35 +120,92 @@ namespace Apewer
 
         #region Stamp
 
+        /// <summary>自定义从 DateTime 转为时间戳的方法。</summary>
+        public static Func<DateTime, long> CustomToStamp { get; set; }
+
+        /// <summary>自定义从时间戳转为 DateTime 的方法。</summary>
+        public static Func<long, DateTime> CustomFromStamp { get; set; }
+
         /// <summary>获取当前本地时间的毫秒时间戳。</summary>
-        public static long NowStamp { get => Stamp(Now); }
+        public static long NowStamp { get => ToStamp(Now); }
 
         /// <summary>获取当前 UTC 的毫秒时间戳。</summary>
-        public static long UtcStamp { get => Stamp(UtcNow); }
+        public static long UtcStamp { get => ToStamp(UtcNow); }
 
-        /// <summary>获取毫秒时间戳。</summary>
-        public static long Stamp(DateTime datetime, bool byMilliseconds = true)
+        /// <summary>获取毫秒时间戳。当指定了 <see cref="CustomToStamp"/> 时将优先使用自定义的方法。</summary>
+        /// <remarks>默认不判断参数的时区，与 <see cref="DateTimeKind.Unspecified"/> 相同。</remarks>
+        public static long ToStamp(DateTime dateTime)
         {
-            var span = datetime - Origin;
-            var value = byMilliseconds ? span.TotalMilliseconds : span.TotalSeconds;
-            var stamp = Convert.ToInt64(value);
+            var converter = CustomToStamp;
+            if (converter != null) return converter.Invoke(dateTime);
+
+            var span = dateTime - _origin;
+            var value = span.TotalMilliseconds;
+            var stamp = Convert.ToInt64(Math.Floor(value));
             return stamp;
         }
 
-        /// <summary>从毫秒时间戳获取 DateTime 对象。发生异常且不允许异常时将返回 1970-01-01 00:00:00.000。</summary>
-        /// <exception cref="ArgumentOutOfRangeException"></exception>
-        public static DateTime FromStamp(long stamp, DateTimeKind kind = DateTimeKind.Unspecified, bool throwException = true)
+        /// <summary>获取 UTC 毫秒时间戳</summary>
+        public static long ToUtcStamp(DateTime dateTime)
         {
-            try
+            if (dateTime.Kind == DateTimeKind.Local) dateTime = dateTime.ToUniversalTime();
+
+            var span = dateTime - _utc_origin;
+            var value = span.TotalMilliseconds;
+            var stamp = Convert.ToInt64(Math.Floor(value));
+            return stamp;
+        }
+
+        /// <summary>解析毫秒时间戳，获取 DateTime 对象。当指定了 <see cref="CustomFromStamp"/> 时将优先使用自定义的方法。</summary>
+        /// <remarks>默认不判断系统时区，返回的结果是 <see cref="DateTimeKind.Unspecified"/>。</remarks>
+        /// <exception cref="ArgumentOutOfRangeException"></exception>
+        public static DateTime FromStamp(long stamp)
+        {
+            var converter = CustomFromStamp;
+            if (converter != null) return converter.Invoke(stamp);
+            return FromStamp(stamp, DateTimeKind.Unspecified, DateTimeKind.Unspecified);
+        }
+
+        /// <summary>从毫秒时间戳获取 DateTime 对象。</summary>
+        /// <exception cref="ArgumentOutOfRangeException"></exception>
+        public static DateTime FromStamp(long stamp, DateTimeKind stampKind, DateTimeKind dateTimeKind)
+        {
+            switch (dateTimeKind)
             {
-                var origin = NewOrigin(kind);
-                var datetime = origin.AddMilliseconds(Convert.ToDouble(stamp));
-                return datetime;
-            }
-            catch
-            {
-                if (throwException) throw new ArgumentOutOfRangeException();
-                return Origin;
+                case DateTimeKind.Unspecified:
+                    switch (stampKind)
+                    {
+                        case DateTimeKind.Unspecified:
+                        case DateTimeKind.Utc:
+                        case DateTimeKind.Local:
+                            return _origin.AddMilliseconds(stamp);
+                        default:
+                            throw new ArgumentOutOfRangeException(nameof(stampKind));
+                    }
+                case DateTimeKind.Utc:
+                    switch (stampKind)
+                    {
+                        case DateTimeKind.Unspecified:
+                        case DateTimeKind.Utc:
+                            return _utc_origin.AddMilliseconds(stamp);
+                        case DateTimeKind.Local:
+                            return NewOrigin(DateTimeKind.Local).AddMilliseconds(stamp).ToUniversalTime();
+                        default:
+                            throw new ArgumentOutOfRangeException(nameof(stampKind));
+                    }
+                case DateTimeKind.Local:
+                    switch (stampKind)
+                    {
+                        case DateTimeKind.Unspecified:
+                        case DateTimeKind.Utc:
+                            return _utc_origin.AddMilliseconds(stamp).ToLocalTime();
+                        case DateTimeKind.Local:
+                            return NewOrigin(DateTimeKind.Local).AddMilliseconds(stamp);
+                        default:
+                            throw new ArgumentOutOfRangeException(nameof(stampKind));
+                    }
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(dateTimeKind));
             }
         }
 
@@ -229,29 +266,27 @@ namespace Apewer
         public static string CompactDate { get { return Compact(Now, true, false, false, false); } }
 
         /// <summary>转换 DateTime 对象到易于阅读的文本。</summary>
-        public static string Lucid(DateTime datetime, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true)
+        public static string Lucid(DateTime dateTime, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true)
         {
-            var safe = SafeDateTime(datetime);
             var sb = new StringBuilder();
-            if (date) sb.Append(FormatDate(safe, true));
+            if (date) sb.Append(FormatDate(dateTime, true));
             if (time)
             {
                 if (date) sb.Append(" ");
-                sb.Append(FormatTime(safe, true, seconds, milliseconds));
+                sb.Append(FormatTime(dateTime, true, seconds, milliseconds));
             }
             var lucid = sb.ToString();
             return lucid;
         }
 
         /// <summary>转换 DateTime 对象到紧凑的文本。</summary>
-        public static string Compact(DateTime datetime, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true)
+        public static string Compact(DateTime dateTime, bool date = true, bool time = true, bool seconds = true, bool milliseconds = true)
         {
-            var safe = SafeDateTime(datetime);
             var sb = new StringBuilder();
-            if (date) sb.Append(FormatDate(safe, false));
+            if (date) sb.Append(FormatDate(dateTime, false));
             if (time)
             {
-                sb.Append(FormatTime(safe, false, seconds, milliseconds));
+                sb.Append(FormatTime(dateTime, false, seconds, milliseconds));
             }
             var lucid = sb.ToString();
             return lucid;

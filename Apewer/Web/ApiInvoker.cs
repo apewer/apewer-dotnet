@@ -51,23 +51,27 @@ namespace Apewer.Web
         }
 
         /// <summary>发起调用。</summary>
-        public string Invoke(ApiProvider provider)
+        /// <exception cref="ArgumentNullException" />
+        public void Invoke(ApiProvider provider)
         {
+            if (provider == null) throw new ArgumentNullException(nameof(provider));
+
             var entries = Entries;
             if (entries == null) entries = ApiEntries.AppDomain();
             Entries = entries;
-            return Invoke(provider, entries);
+            Invoke(provider, entries);
         }
 
         /// <summary>发起调用。</summary>
-        public string Invoke(ApiProvider provider, ApiEntries entries)
+        /// <exception cref="ArgumentNullException" />
+        public void Invoke(ApiProvider provider, ApiEntries entries)
         {
-            if (provider == null) return "未指定有效的服务程序。";
-            if (entries == null) return "未指定有效的入口。";
+            if (provider == null) throw new ArgumentNullException(nameof(provider));
+            if (entries == null) throw new ArgumentNullException(nameof(entries));
 
             var context = new ApiContext(this, provider, entries);
             var processor = new ApiProcessor(context);
-            return processor.Run();
+            processor.Run();
         }
 
     }

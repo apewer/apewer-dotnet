@@ -1,5 +1,6 @@
 ﻿#if NETFX
 
+using Apewer.Network;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -9,12 +10,15 @@ namespace Apewer.Web
 {
 
     /// <summary>用于网站的服务程序。</summary>
-    public class WebsiteProvider : ApiProvider
+    public class WebsiteProvider : ApiProvider<HttpContext>
     {
 
         private HttpContext context;
         private HttpRequest request;
         private HttpResponse response;
+
+        /// <summary>HttpContext</summary>
+        public override HttpContext Context { get => context; }
 
         /// <summary>创建服务程序实例。</summary>
         /// <exception cref="ArgumentNullException"></exception>
@@ -65,7 +69,7 @@ namespace Apewer.Web
         public override string GetReferrer() => request.UrlReferrer == null ? null : request.UrlReferrer.OriginalString;
 
         /// <summary>获取请求的头。</summary>
-        public override StringPairs GetHeaders() => StringPairs.From(request.Headers);
+        public override HttpHeaders GetHeaders() => new HttpHeaders(request.Headers);
 
         /// <summary>获取请求的内容类型。</summary>
         public override string GetContentType() => request.ContentType;

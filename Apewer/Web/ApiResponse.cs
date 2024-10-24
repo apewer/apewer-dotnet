@@ -1,4 +1,5 @@
 ﻿using Apewer.Models;
+using Apewer.Network;
 using System;
 using System.IO;
 using System.Net;
@@ -11,9 +12,12 @@ namespace Apewer.Web
     public sealed class ApiResponse
     {
 
+        /// <summary>自定义标签。</summary>
+        public object Tag { get; set; }
+
         #region internal
 
-        private ApiModel _model = null;
+        private object _model = null;
         private Json _data = Json.NewObject();
 
         internal bool StopReturn = false;
@@ -35,20 +39,19 @@ namespace Apewer.Web
         #region user
 
         /// <summary>头。</summary>
-        public StringPairs Headers { get; set; } = new StringPairs();
+        public HttpHeaders Headers { get; set; } = new HttpHeaders();
 
         /// <summary>Cookies。</summary>
         public CookieCollection Cookies { get; set; } = new CookieCollection();
 
         /// <summary>获取或设置输出模型。</summary>
-        public ApiModel Model
+        public object Model
         {
             get { return _model; }
             set
             {
-                var old = _model;
+                RuntimeUtility.Dispose(_model);
                 _model = value;
-                RuntimeUtility.Dispose(old);
             }
         }
 

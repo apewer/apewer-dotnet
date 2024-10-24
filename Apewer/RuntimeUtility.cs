@@ -229,32 +229,14 @@ namespace Apewer
         /// <exception cref="TargetException"></exception>
         /// <exception cref="TargetInvocationException"></exception>
         /// <exception cref="TargetParameterCountException"></exception>
-        public static object InvokeMethod(object instance, MethodInfo method, object parameter)
+        public static object Invoke(this MethodInfo method, object instance, params object[] parameters)
         {
             if (instance == null || method == null) return null;
-            {
-                var pis = method.GetParameters();
-                if (pis == null || pis.Length < 1) return method.Invoke(instance, null);
-            }
-            return method.Invoke(instance, new object[] { parameter });
-        }
 
-        /// <summary>调用方法。</summary>
-        /// <exception cref="ArgumentException"></exception>
-        /// <exception cref="InvalidOperationException"></exception>
-        /// <exception cref="MethodAccessException"></exception>
-        /// <exception cref="NotSupportedException"></exception>
-        /// <exception cref="TargetException"></exception>
-        /// <exception cref="TargetInvocationException"></exception>
-        /// <exception cref="TargetParameterCountException"></exception>
-        public static object InvokeMethod(object instance, MethodInfo method, params object[] parameters)
-        {
-            if (instance == null || method == null) return null;
-            {
-                var pis = method.GetParameters();
-                if (pis == null || pis.Length < 1) return method.Invoke(instance, null);
-            }
-            if (parameters == null) return method.Invoke(instance, new object[] { null });
+            var pis = method.GetParameters();
+            if (pis == null || pis.Length < 1) return method.Invoke(instance, null);
+
+            if (parameters == null) return method.Invoke(instance, null);
             return method.Invoke(instance, parameters);
         }
 

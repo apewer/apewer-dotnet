@@ -51,7 +51,7 @@ namespace Apewer.Web
         public abstract string GetReferrer();
 
         /// <summary>获取请求的头。</summary>
-        public abstract StringPairs GetHeaders();
+        public abstract HttpHeaders GetHeaders();
 
         /// <summary>获取请求的内容类型。</summary>
         public abstract string GetContentType();
@@ -88,6 +88,15 @@ namespace Apewer.Web
         public abstract Stream ResponseBody();
 
         #endregion
+
+    }
+
+    /// <summary>API 服务程序。</summary>
+    public abstract class ApiProvider<TContext> : ApiProvider
+    {
+
+        /// <summary>HttpContext</summary>
+        public abstract TContext Context { get; }
 
     }
 

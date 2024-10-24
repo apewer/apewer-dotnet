@@ -14,6 +14,9 @@ namespace Apewer.Web
         private Json _data = null;
         internal string[] _segmentals = null;
 
+        /// <summary>自定义标签。</summary>
+        public object Tag { get; set; }
+
         #region http
 
         /// <summary>客户端 IP 地址。</summary>
@@ -35,7 +38,7 @@ namespace Apewer.Web
         public StringPairs Parameters { get; set; } = new StringPairs();
 
         /// <summary>HTTP 头。</summary>
-        public StringPairs Headers { get; set; } = new StringPairs();
+        public HttpHeaders Headers { get; set; } = new HttpHeaders();
 
         /// <summary>Cookies。</summary>
         public CookieCollection Cookies { get; set; } = new CookieCollection();

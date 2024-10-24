@@ -4,73 +4,88 @@ namespace Apewer
 {
 
     /// <summary>装箱类。</summary>
-    public sealed class Class<T> : IComparable, IComparable<T>, IComparable<Class<T>>
+    public sealed class Class<T> // : IComparable, IComparable<T>, IComparable<Class<T>>
     {
 
-        private bool _hashcode = false;
-        private bool _equals = false;
-
-        /// <summary>装箱对象。</summary>
+        /// <summary>值。</summary>
         public T Value { get; set; }
 
-        /// <summary>创建默认值。</summary>
-        public Class(T value = default, bool tryEquals = true, bool tryHashCode = true)
-        {
-            Value = value;
-            _hashcode = tryHashCode;
-            _equals = tryEquals;
-        }
+        /// <summary>创建装箱实例，值为默认值。</summary>
+        public Class() { }
+
+        /// <summary>创建装箱实例，值为指定值。</summary>
+        public Class(T value) => Value = value;
 
         #region Override
 
         /// <summary></summary>
         public override int GetHashCode()
         {
-            if (_hashcode && Value != null)
-            {
-                return Value.GetHashCode();
-            }
+            if (Value != null) return Value.GetHashCode();
             return base.GetHashCode();
         }
 
         /// <summary></summary>
         public override bool Equals(object obj)
         {
-            if (_equals)
-            {
-                var right = obj as Class<T>;
-                if (right == null) return false;
+            if (ReferenceEquals(this, obj)) return true;
 
-                if (Value == null && right.Value == null) return true;
-                if (Value == null && right.Value != null) return false;
-                if (Value != null && right.Value == null) return false;
+            var right = obj as Class<T>;
+            if (Value.IsNull())
+            {
+                if (right == null) return true;
+                if (right.Value.IsNull()) return true;
+                return false;
+            }
+            else
+            {
+                if (right == null) return false;
+                if (right.Value.IsNull()) return false;
+                if (ReferenceEquals(Value, right.Value)) return true;
                 return Value.Equals(right.Value);
             }
-            return base.Equals(obj);
         }
 
         /// <summary></summary>
         public override string ToString()
         {
-            if (Value == null) return "";
+            if (Value == null) return null;
             return Value.ToString();
         }
 
         #endregion
 
-        #region IComparable
+#if ClassCompare
+
+        #region Compare
 
         /// <summary></summary>
-        /// <exception cref="MissingMemberException"></exception>
         /// <exception cref="NotSupportedException"></exception>
         public int CompareTo(object obj)
         {
-            if (obj != null && obj is T) return CompareTo((T)obj);
-            if (obj != null && obj is Class<T>) return CompareTo(obj as Class<T>);
+            if (typeof(IComparable).IsAssignableFrom(typeof(T)))
+            {
+                var comparable = Value as IComparable;
+                if (comparable.IsNull())
+                {
+                    if (obj is Class<T> bro)
+                    {
+                        if (bro == null) return 0;
+                        if (bro.Value.IsNull()) return 0;
+                        return -1;
+                    }
 
-            if (Value == null) throw new MissingMemberException(typeof(T).FullName, nameof(Value));
-            if (!(Value is IComparable)) throw new NotSupportedException();
-            return ((IComparable)Value).CompareTo(obj);
+                    if (obj.IsNull()) return 0;
+                    return -1;
+                }
+                else
+                {
+                    if (obj != null && obj is Class<T> bro) return comparable.CompareTo(bro.Value);
+                    return comparable.CompareTo(obj);
+                }
+            }
+
+            throw new NotImplementedException($"类型 {typeof(T).Name} 没有实现 {nameof(IComparable)} 接口。");
         }
 
         /// <summary></summary>
@@ -98,6 +113,8 @@ namespace Apewer
 
         #endregion
 
+#endif
+
         #region 运算符。
 
         /// <summary>从 <see cref="Class{T}"/> 到 Boolean 的隐式转换，判断 <see cref="Class{T}"/> 包含值。</summary>
@@ -112,7 +129,7 @@ namespace Apewer
             var text = instance as Class<string>;
             if (text != null) return !string.IsNullOrEmpty(text.Value);
 
-            return instance.NotNull();
+            return instance != null;
         }
 
         /// <summary>从 <see cref="Class{T}"/> 到 T 的隐式转换。</summary>

@@ -25,8 +25,15 @@ namespace Apewer
 {
 
     /// <summary>Windows 实用工具。</summary>
-    public class WindowsUtility
+    public static class WindowsUtility
     {
+
+        #region 句柄
+
+        /// <summary>关闭句柄。</summary>
+        public static bool CloseHandle(IntPtr handle) => Kernel32.CloseHandle(handle);
+
+        #endregion
 
         #region 进程。
 
@@ -238,45 +245,143 @@ namespace Apewer
             return 0;
         }
 
-        /// <summary>读取内存中的值。</summary>
-        /// <param name="pid">进程 ID。</param>
-        /// <param name="address">地址。</param>
-        /// <param name="throw">抛出发生的异常。</param>
-        public static int ReadMemoryInt32(int address, int pid, bool @throw = true)
+        /// <summary>打开现有的本地进程对象。</summary>
+        /// <param name="processId">要打开的本地进程的标识符。</param>
+        /// <returns>指定进程的打开句柄。</returns>
+        /// <exception cref="ArgumentNullException" />
+        /// <exception cref="SystemException" />
+        public static IntPtr OpenProcess(int processId)
         {
+            if (processId == 0) throw new ArgumentNullException(nameof(processId));
+            var handle = Kernel32.OpenProcess(PROCESS_VM_READ | PROCESS_VM_WRITE, false, processId);
+            if (handle == IntPtr.Zero) throw new SystemException($"打开进程 {processId} 失败。");
+            return handle;
+        }
+
+        /// <summary>打开现有的本地进程对象。</summary>
+        /// <param name="processId">要打开的本地进程的标识符。</param>
+        /// <param name="callback">使用句柄。</param>
+        /// <returns>指定进程的打开句柄。</returns>
+        /// <exception cref="ArgumentNullException" />
+        /// <exception cref="SystemException" />
+        public static void OpenProcess(int processId, Action<IntPtr> callback)
+        {
+            if (processId == 0) throw new ArgumentNullException(nameof(processId));
+            if (callback == null) throw new ArgumentNullException(nameof(callback));
+
+            var handle = IntPtr.Zero;
             try
             {
-                var buffer = new byte[4];
-                var pinned = Marshal.UnsafeAddrOfPinnedArrayElement(buffer, 0);
-                var process = new IntPtr(OpenProcess(0x1F0FFF, false, pid));
-                ReadProcessMemory(process, (IntPtr)address, pinned, 4, IntPtr.Zero);
-                CloseHandle(process);
-                return Marshal.ReadInt32(pinned);
+                handle = OpenProcess(processId);
+                callback.Invoke(handle);
             }
-            catch (Exception ex)
+            finally
             {
-                if (@throw) throw ex;
-                return 0;
+                if (handle != IntPtr.Zero) CloseHandle(handle);
             }
         }
 
-        /// <summary>将值写入指定内存地址中。</summary>
-        /// <param name="address">地址。</param>
-        /// <param name="pid">进程 ID。</param>
-        /// <param name="value">Int32 值。</param>
-        /// <param name="throw">抛出发生的异常。</param>
-        public static void WriteMemoryInt32(int address, int pid, int value, bool @throw = true)
+        /// <summary>打开现有的本地进程对象。</summary>
+        /// <param name="processId">要打开的本地进程的标识符。</param>
+        /// <param name="callback">使用句柄。</param>
+        /// <returns>指定进程的打开句柄。</returns>
+        /// <exception cref="ArgumentNullException" />
+        /// <exception cref="SystemException" />
+        public static T OpenProcess<T>(int processId, Func<IntPtr, T> callback)
         {
+            if (processId == 0) throw new ArgumentNullException(nameof(processId));
+            if (callback == null) throw new ArgumentNullException(nameof(callback));
+
+            var handle = IntPtr.Zero;
             try
             {
-                var hProcess = OpenProcess(0x1F0FFF, false, pid); // 0x1F0FFF 最高权限
-                WriteProcessMemory(new IntPtr(hProcess), (IntPtr)address, new[] { value }, 4, IntPtr.Zero);
-                CloseHandle(hProcess);
+                handle = OpenProcess(processId);
+                return callback.Invoke(handle);
             }
-            catch (Exception ex)
+            finally
             {
-                if (@throw) throw ex;
+                if (handle != IntPtr.Zero) CloseHandle(handle);
             }
+        }
+
+        /// <summary>读取指定进程的内存。</summary>
+        /// <param name="process">进程。</param>
+        /// <param name="address">要读取的内存地址。</param>
+        /// <param name="length">要读取的字节数。</param>
+        /// <returns>读取到的数据。</returns>
+        /// <exception cref="ArgumentNullException" />
+        /// <exception cref="ArgumentOutOfRangeException" />
+        /// <exception cref="SystemException" />
+        public static byte[] ReadMemory(this Process process, IntPtr address, int length)
+        {
+            if (process == null) throw new ArgumentNullException(nameof(process));
+            if (address == IntPtr.Zero) throw new ArgumentNullException(nameof(address));
+            if (length < 1) throw new ArgumentNullException(nameof(length));
+
+            return OpenProcess(process.Id, (processHandle) => ReadMemory(processHandle, address, length));
+        }
+
+        /// <summary>读取指定进程的内存。</summary>
+        /// <param name="processHandle">进程句柄。</param>
+        /// <param name="address">要读取的内存地址。</param>
+        /// <param name="length">要读取的字节数。</param>
+        /// <returns>读取到的数据。</returns>
+        /// <exception cref="ArgumentNullException" />
+        /// <exception cref="ArgumentOutOfRangeException" />
+        /// <exception cref="SystemException" />
+        public static byte[] ReadMemory(IntPtr processHandle, IntPtr address, int length)
+        {
+            if (processHandle == IntPtr.Zero) throw new ArgumentNullException(nameof(processHandle));
+            if (address == IntPtr.Zero) throw new ArgumentNullException(nameof(address));
+            if (length < 1) throw new ArgumentOutOfRangeException(nameof(length)); ;
+
+            var buffer = new byte[length];
+            if (ReadProcessMemory(processHandle, address.ToInt32(), buffer, length, out var read))
+            {
+                if (read == length) return buffer;
+
+                // 收缩数组
+                var array = new byte[read];
+                if (read > 0) Buffer.BlockCopy(buffer, 0, array, 0, read);
+                return array;
+            }
+
+            throw new SystemException($"从内存地址读取数据失败。");
+        }
+
+        /// <summary>在进程的指定地址写入数据。</summary>
+        /// <param name="process">进程。</param>
+        /// <param name="address">要读取的内存地址。</param>
+        /// <param name="data">要写入的数据。</param>
+        /// <returns>写入的字节数。</returns>
+        /// <exception cref="ArgumentNullException" />
+        /// <exception cref="SystemException" />
+        public static int WriteMemory(this Process process, IntPtr address, byte[] data)
+        {
+            if (process == null) throw new ArgumentNullException(nameof(process));
+            if (address == IntPtr.Zero) throw new ArgumentNullException(nameof(address));
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            if (data.Length < 1) return 0;
+
+            return OpenProcess(process.Id, processHandle => WriteMemory(processHandle, address, data));
+        }
+
+        /// <summary>在进程的指定地址写入数据。</summary>
+        /// <param name="processHandle">进程句柄。</param>
+        /// <param name="address">要读取的内存地址。</param>
+        /// <param name="data">要写入的数据。</param>
+        /// <returns>写入的字节数。</returns>
+        /// <exception cref="ArgumentNullException" />
+        /// <exception cref="SystemException" />
+        public static int WriteMemory(IntPtr processHandle, IntPtr address, byte[] data)
+        {
+            if (processHandle == IntPtr.Zero) throw new ArgumentNullException(nameof(processHandle));
+            if (address == IntPtr.Zero) throw new ArgumentNullException(nameof(address));
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            if (data.Length < 1) return 0;
+
+            if (WriteProcessMemory(processHandle, address, data, data.Length, out var written)) return written;
+            throw new SystemException($"向内存地址写入数据失败。");
         }
 
         #endregion

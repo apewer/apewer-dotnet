@@ -311,7 +311,7 @@ namespace Apewer
         /// <summary>对元素去重，且去除 NULL 值。</summary>
         public static T[] Distinct<T>(IEnumerable<T> items)
         {
-            if (items == null) throw new ArgumentNullException(nameof(items));
+            if (items != null) throw new ArgumentNullException(nameof(items));
             var count = Count(items);
             var added = 0;
             var array = new T[count];
@@ -345,6 +345,9 @@ namespace Apewer
 
             return array;
         }
+
+        /// <summary>清理集合，去除 NULL 值。</summary>
+        public static T[] Vacuum<T>(this IEnumerable<T> items) => FindAll(items, x => x != null);
 
         /// <summary>获取可枚举集合的部分元素。</summary>
         /// <typeparam name="T">集合元素的类型。</typeparam>
@@ -650,10 +653,68 @@ namespace Apewer
         #region Find
 
         /// <summary>根据条件筛选，将符合条件的元素组成新数组。</summary>
-        public static T[] FindAll<T>(this T[] array, Predicate<T> match) => System.Array.FindAll<T>(array, match);
+        public static T[] FindAll<T>(this IEnumerable<T> collection, Predicate<T> match)
+        {
+            if (collection == null) new ArgumentNullException(nameof(collection));
+            if (match == null) throw new ArgumentNullException(nameof(match));
+
+            if (collection is T[] array)
+            {
+                return System.Array.FindAll<T>(array, match);
+            }
+            else if (collection is IList<T> list)
+            {
+                var count = list.Count;
+                var result = new List<T>(count);
+                for (var i = 0; i < count; i++)
+                {
+                    var matched = match.Invoke(list[i]);
+                    if (matched) result.Add(list[i]);
+                }
+                return result.ToArray();
+            }
+            else
+            {
+                var result = new List<T>();
+                foreach (var item in collection)
+                {
+                    var matched = match.Invoke(item);
+                    if (matched) result.Add(item);
+                }
+                return result.ToArray();
+            }
+        }
 
         /// <summary>根据条件筛选，找到第一个符合条件的元素。</summary>
-        public static T Find<T>(this T[] array, Predicate<T> match) => System.Array.Find<T>(array, match);
+        public static T Find<T>(this IEnumerable<T> collection, Predicate<T> match)
+        {
+            if (collection == null) throw new ArgumentNullException(nameof(collection));
+            if (match == null) throw new ArgumentNullException(nameof(match));
+
+            if (collection is T[] array)
+            {
+                return System.Array.Find<T>(array, match);
+            }
+            else if (collection is IList<T> list)
+            {
+                var count = list.Count;
+                for (var i = 0; i < count; i++)
+                {
+                    var matched = match.Invoke(list[i]);
+                    if (matched) return list[i];
+                }
+            }
+            else
+            {
+                foreach (var item in collection)
+                {
+                    var matched = match.Invoke(item);
+                    if (matched) return item;
+                }
+            }
+
+            return default;
+        }
 
         #endregion
 

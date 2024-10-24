@@ -38,6 +38,10 @@ namespace Apewer.Web
         // /// </remarks>
         // public bool AllowSynchronousIO { get; set; } = true;
 
+        /// <summary>默认的结果渲染器。</summary>
+        /// <remarks>默认值：NULL</remarks>
+        public Action<ApiContext, object> DefaultRenderer { get; set; }
+
         /// <summary>允许输出的 Json 对象缩进。</summary>
         /// <remarks>默认值：不缩进。</remarks>
         public bool JsonIndent { get; set; } = false;
@@ -49,9 +53,21 @@ namespace Apewer.Web
         /// <summary>输出前的检查。</summary>
         public ApiPreOutput PreOutput { get; set; }
 
+        /// <summary>默认的结果渲染器。</summary>
+        /// <remarks>默认值：<see cref="ApiUtility.Error(ApiContext, string)"/></remarks>
+        public Action<ApiContext, string> TextRenderer { get; set; } = ApiUtility.Error;
+
         /// <summary>在响应头中设置 Content-Security-Policy，要求浏览器升级资源链接，使用 HTTPS。</summary>
         /// <remarks>默认值：不要求。在 HTTPS 页面中，不自动升级 HTTP 资源。</remarks>
         public bool UpgradeHttps { get; set; } = false;
+
+        /// <summary>使用反射。</summary>
+        /// <remarks>默认值：使用</remarks>
+        public bool UseReflection { get; set; } = true;
+
+        /// <summary>使用路由。</summary>
+        /// <remarks>默认值：使用</remarks>
+        public bool UseRoute { get; set; } = true;
 
         /// <summary>在响应中包含 Access-Control 属性。</summary>
         /// <remarks>默认值：不包含。</remarks>

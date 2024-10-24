@@ -8,13 +8,16 @@ namespace Apewer.Web
 {
 
     /// <summary></summary>
-    public sealed class MiniProvider : ApiProvider
+    public sealed class MiniProvider : ApiProvider<MiniContext>
     {
 
         MiniConnection connection;
         MiniContext context;
         MiniRequest request;
         MiniResponse response;
+
+        /// <summary>HttpContext</summary>
+        public override MiniContext Context { get => context; }
 
         /// <summary>创建服务程序实例。</summary>
         /// <exception cref="ArgumentNullException"></exception>
@@ -45,16 +48,16 @@ namespace Apewer.Web
         public override long GetContentLength() => request.ContentLength;
 
         /// <summary></summary>
-        public override string GetContentType() => request.Headers.GetValue("Content-Type", true);
+        public override string GetContentType() => request.Headers.GetValue("Content-Type");
 
         /// <summary></summary>
-        public override StringPairs GetHeaders() => request.Headers;
+        public override HttpHeaders GetHeaders() => request.Headers;
 
         /// <summary></summary>
         public override HttpMethod GetMethod() => NetworkUtility.ParseHttpMethod(request.Method);
 
         /// <summary></summary>
-        public override string GetReferrer() => request.Headers.GetValue("Referrer", true);
+        public override string GetReferrer() => request.Headers.GetValue("Referrer");
 
         /// <summary></summary>
         public override Uri GetUrl() => request.Url;

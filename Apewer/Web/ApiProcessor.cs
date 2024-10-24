@@ -2,7 +2,7 @@
 using Apewer.Source;
 using System;
 using System.Net;
-
+using System.Reflection;
 using static Apewer.Web.ApiUtility;
 
 namespace Apewer.Web
@@ -11,67 +11,64 @@ namespace Apewer.Web
     internal class ApiProcessor
     {
 
-        // in
         private ApiContext _context = null;
 
-        // temp
-        // private Uri _url = null;
-        // private HttpMethod _method = HttpMethod.NULL;
+        internal ApiProcessor(ApiContext context) => _context = context ?? throw new ArgumentNullException(nameof(context));
 
-        // out
-        // private ApiEntry _entry = null;
-        // private ApiRequest _request = null;
-        // private ApiResponse _response = null;
-        // private ApiController _controller = null;
-
-        internal ApiProcessor(ApiContext context)
-        {
-            if (context == null) throw new ArgumentNullException(nameof(context));
-            _context = context;
-        }
+        #region prepare
 
         /// <summary>执行处理程序，返回错误信息。</summary>
-        public string Run()
+        public void Run()
         {
-            var error = Flow();
-            return error;
-        }
+            var url = null as Uri;
+            var method = HttpMethod.NULL;
+            var response = null as ApiResponse;
 
-        string Flow()
-        {
             try
             {
                 // 检查执行的前提条件，获取 Method 和 URL。
-                Uri url = null;
-                HttpMethod method = HttpMethod.NULL;
                 var check = Check(ref method, ref url);
-                if (!string.IsNullOrEmpty(check)) return check;
+                if (!string.IsNullOrEmpty(check))
+                {
+                    Logger.Internals.Error(typeof(ApiInvoker), check);
+                    return;
+                }
 
                 // 准备请求模型。
                 var request = GetRequest(_context.Provider, _context.Options, method, url);
                 _context.Request = request;
 
                 // 准备响应模型。
-                var response = new ApiResponse();
+                response = new ApiResponse();
                 response.Random = request.Random;
                 response.Application = request.Application;
                 response.Function = request.Function;
                 _context.Response = response;
 
                 // 调用 API。
-                var invoke = Invoke();
-                if (!string.IsNullOrEmpty(invoke)) return invoke;
-
-                // 输出。
-                response.Duration = Duration(_context.Beginning);
-                Output(_context.Provider, _context.Options, response, request, method);
-                return null;
+                Invoke();
             }
             catch (Exception ex)
             {
                 var message = ex.Message();
                 Logger.Internals.Error(typeof(ApiInvoker), message);
-                return message;
+            }
+            finally
+            {
+                // 输出。
+                if (response != null)
+                {
+                    try
+                    {
+                        response.Duration = Duration(_context.Beginning);
+                        Output(_context.Provider, _context.Options, response, null, method);
+                    }
+                    catch { }
+                    finally
+                    {
+                        RuntimeUtility.Dispose(response.Model);
+                    }
+                }
             }
         }
 
@@ -79,18 +76,10 @@ namespace Apewer.Web
         {
             var span = DateTime.Now - beginning;
             var ms = span.TotalMilliseconds;
-            if (ms > 0D)
-            {
-                var s = span.TotalMilliseconds / 1000D;
-                if (s > 10D) return Math.Round(s, 1).ToString() + "s";
-                if (s > 1D) return Math.Round(s, 2).ToString() + "s";
-                if (ms > 10D) return Math.Round(ms, 0).ToString() + "ms";
-                return Math.Round(ms, 1).ToString() + "ms";
-            }
-            else
-            {
-                return null;
-            }
+            if (ms < 1000) return Math.Round(ms, 0).ToString() + "ms";
+            if (ms < 10000) return Math.Round(ms / 1000, 2).ToString() + "s";
+            if (ms < 60000) return Math.Round(ms / 1000, 1).ToString() + "s";
+            return Math.Round(ms / 1000, 0).ToString() + "s";
         }
 
         string Check(ref HttpMethod method, ref Uri url)
@@ -133,17 +122,170 @@ namespace Apewer.Web
         }
 
         // 寻找入口。
-        string Invoke()
+        void Invoke()
         {
-            var appName = _context.Request.Application;
-            var application = _context.Entries.Get(appName);
-            Invoke(application);
+            // 路由
+            if (_context.Options.UseRoute)
+            {
+                var path = _context?.Request?.Url?.AbsolutePath;
+                var action = _context.Entries.GetAction(path);
+                if (action != null)
+                {
+                    Invoke(action);
+                    _context.Response.Duration = Duration(_context.Beginning);
+                    return;
+                }
+            }
 
-            var duration = Duration(_context.Beginning);
-            _context.Response.Duration = duration;
+            // 反射
+            if (_context.Options.UseReflection)
+            {
+                var appName = _context.Request.Application;
+                var application = _context.Entries.GetApplication(appName);
+                Invoke(application);
+                _context.Response.Duration = Duration(_context.Beginning);
+                return;
+            }
 
-            return null;
+            // 未匹配到
+            _context.Response.Duration = Duration(_context.Beginning);
+            _context.Response.Model = new ApiStatusModel(404);
         }
+
+        #endregion
+
+        #region common
+
+        // 创建控制器实例
+        static ApiController CreateController(Type type, ApiRequest request, ApiResponse response, ApiOptions options)
+        {
+            var controller = (ApiController)Activator.CreateInstance(type);
+            ApiUtility.SetProperties(controller, request, response, options);
+            return controller;
+        }
+
+        static void Invoke(ApiContext context, MethodInfo method, ApiParameter[] parameters)
+        {
+            context.MethodInfo = method;
+
+            // 调用。
+            var parametersValue = ReadParameters(context.Request, parameters);
+            var controller = context.Controller;
+            var returnValue = method.Invoke(controller, parametersValue);
+
+            // 程序要求停止输出。
+            var response = context.Response;
+            if (response.StopReturn) return;
+
+            // 已经有了返回模型。
+            if (response.Model != null) return;
+
+            // 没有返回类型。
+            var returnType = method.ReturnType;
+            if (returnType == null) return;
+
+            // 已明确字符串类型。
+            if (returnType.Equals(typeof(string)))
+            {
+                var textValue = returnValue as string;
+                var textRenderer = context.Options.TextRenderer;
+                if (textRenderer != null)
+                {
+                    textRenderer.Invoke(context, textValue);
+                    return;
+                }
+
+                // 默认视为提示错误
+                if (!string.IsNullOrEmpty(textValue)) response.Error(textValue);
+                return;
+            }
+
+            // 已明确 Exception 类型，视为提示错误。
+            if (returnValue is Exception)
+            {
+                ApiUtility.Exception(response, returnValue as Exception);
+                return;
+            }
+
+            // 已明确 Json 类型。
+            if (returnValue is Json json)
+            {
+                response.Data = json;
+                return;
+            }
+
+            // 已明确 Model 类型。
+            if (returnValue is IApiModel model)
+            {
+                response.Model = model;
+                return;
+            }
+
+            // 已明确 Result 类型。
+            if (returnValue is IActionResult result)
+            {
+                response.Model = result;
+                return;
+            }
+
+            // 类型未知，尝试 ToJson 方法。
+            if (returnValue is IToJson toJson)
+            {
+                response.Data = toJson.ToJson();
+                return;
+            }
+
+            // 未知返回类型，尝试使用默认渲染器。
+            var defaultRenderer = context.Options.DefaultRenderer;
+            if (defaultRenderer != null) defaultRenderer.Invoke(context, returnValue);
+        }
+
+        #endregion
+
+        #region route
+
+        // 执行 Action。
+        void Invoke(ApiAction action)
+        {
+            var controller = null as ApiController;
+            try
+            {
+                // 准备控制器。
+                controller = CreateController(action.Type, _context.Request, _context.Response, _context.Options);
+
+                // 准备参数。
+                var parameters = action.Parameters;
+                var values = ReadParameters(_context.Request, parameters);
+
+                // 调用。
+                _context.Controller = controller;
+                Invoke(_context, action.MethodInfo, action.Parameters);
+            }
+            catch (Exception ex)
+            {
+                if (ex.InnerException != null) ex = ex.InnerException;
+                ApiUtility.Exception(_context.Response, ex, _context.Options.WithException);
+
+                var catcher = _context.Invoker.Catcher;
+                if (catcher != null)
+                {
+                    try
+                    {
+                        var apiCatch = new ApiCatch(_context, ex);
+                        catcher.Invoke(apiCatch);
+                    }
+                    catch { }
+                }
+            }
+            finally
+            {
+                RuntimeUtility.Dispose(controller);
+            }
+        }
+
+        #endregion
+
+        #region reflection
 
         // 创建控制器。
         void Invoke(ApiApplication application)
@@ -153,9 +295,6 @@ namespace Apewer.Web
             var request = _context.Request;
             var response = _context.Response;
 
-            var function = null as ApiFunction;
-            var controller = null as ApiController;
-
             // Application 无效，尝试默认控制器和枚举。
             if (application == null)
             {
@@ -163,40 +302,54 @@ namespace Apewer.Web
                 if (@default == null)
                 {
                     // 没有指定默认控制器，尝试枚举。
-                    response.Error("Invalid Application");
-                    if (options.AllowEnumerate) response.Data = Enumerate(entries.Enumerate(), options);
+                    response.Status = "notfound";
+                    response.Message = "Not Found";
+                    if (options.AllowEnumerate) response.Data = Enumerate(entries.Applications, options);
                     return;
                 }
                 else
                 {
                     // 创建默认控制器。
-                    try { controller = CreateController(@default, request, response, options); }
-                    catch (Exception ex) { ApiUtility.Exception(response, ex.InnerException); }
+                    var controller = null as ApiController;
+                    try
+                    {
+                        controller = CreateController(@default, request, response, options);
+                        Invoke(controller, application, null, options, request, response);
+                    }
+                    catch (Exception ex)
+                    {
+                        ApiUtility.Exception(response, ex.InnerException ?? ex);
+                    }
+                    finally
+                    {
+                        RuntimeUtility.Dispose(controller);
+                    }
                 }
             }
             else
             {
                 // 创建控制器时候会填充 Controller.Request 属性，可能导致 Request.Function 被篡改，所以在创建之前获取 Function。
-                function = application.Get(request.Function);
-                try { controller = CreateController(application.Type, request, response, options); }
-                catch (Exception ex) { ApiUtility.Exception(response, ex.InnerException); }
+                var function = application.GetFunction(request.Function);
+                var controller = null as ApiController;
+                try
+                {
+                    controller = CreateController(application.Type, request, response, options);
+                    Invoke(controller, application, function, options, request, response);
+                }
+                catch (Exception ex)
+                {
+                    ApiUtility.Exception(response, ex.InnerException ?? ex);
+                }
+                finally
+                {
+                    RuntimeUtility.Dispose(controller);
+                }
             }
-            if (controller == null) response.Error("创建控制器实例失败。");
-            else Invoke(controller, application, function, options, request, response);
-            RuntimeUtility.Dispose(controller);
         }
 
         // 调用 Function。
         void Invoke(ApiController controller, ApiApplication application, ApiFunction function, ApiOptions options, ApiRequest request, ApiResponse response)
         {
-            // 没有 ApiApplication，使用了 Options 中指定的默认控制器。
-            if (application == null)
-            {
-                application = new ApiApplication();
-                application.Independent = true;
-                application.Hidden = true;
-            }
-
             try
             {
                 // 控制器初始化。
@@ -208,67 +361,8 @@ namespace Apewer.Web
                 if (function != null)
                 {
                     // 调用 API，获取返回值。
-                    var result = function.Method.Invoke(controller, ReadParameters(request, function));
-                    if (response.StopReturn) return;
-
-                    // 检查返回值。
-                    if (result == null || function.Returnable == null) return;
-                    var returnable = function.Returnable;
-
-                    // 已明确字符串类型，视为提示错误。
-                    if (returnable.Equals(typeof(string)))
-                    {
-                        var error = result as string;
-                        if (!string.IsNullOrEmpty(error)) response.Error(error);
-                        return;
-                    }
-
-                    // 已明确 Exception 类型，视为提示错误。
-                    if (result is Exception)
-                    {
-                        ApiUtility.Exception(response, result as Exception);
-                        return;
-                    }
-
-                    // 已明确 Json 类型。
-                    if (result is Json)
-                    {
-                        response.Data = result as Json;
-                        return;
-                    }
-
-                    // 已明确 Model 类型。
-                    if (result is ApiModel)
-                    {
-                        response.Model = result as ApiModel;
-                        return;
-                    }
-
-                    // 类型未知，尝试 ToJson 方法。
-                    var tojson = result as IToJson;
-                    if (tojson != null)
-                    {
-                        response.Data = tojson.ToJson();
-                        return;
-                    }
-
-                    // 类型未知，尝试 Record 模型。
-                    var record = result as IRecord;
-                    if (record != null)
-                    {
-                        response.Data = Json.From(record);
-                        return;
-                    }
-
-                    // 未知类型，尝试 Json 类型。
-                    var json = result as Json;
-                    if (json != null)
-                    {
-                        response.Data = json;
-                        return;
-                    }
-
-                    // 未知返回类型，无法明确输出格式，忽略。
+                    _context.Controller = controller;
+                    Invoke(_context, function.Method, function.Parameters);
                 }
                 else
                 {
@@ -281,44 +375,37 @@ namespace Apewer.Web
                     }
 
                     // 没有执行任何 Function，尝试枚举。
+                    response.Status = "notfound";
                     if (application.Hidden)
                     {
-                        response.Error("Invalid Application");
+                        response.Message = "Not Found";
                     }
                     else
                     {
-                        response.Error("Invalid Function");
-                        if (options.AllowEnumerate) response.Data = Enumerate(application.Items, options);
+                        response.Message = "Not Found";
+                        if (options.AllowEnumerate) response.Data = Enumerate(application.Functions, options);
                     }
                 }
             }
-            catch (Exception exception)
+            catch (Exception ex)
             {
-                var ex = exception.InnerException;
+                if (ex.InnerException != null) ex = ex.InnerException;
+                ApiUtility.Exception(_context.Response, ex, _context.Options.WithException);
 
                 var catcher = _context.Invoker.Catcher;
                 if (catcher != null)
                 {
-                    ApiUtility.Exception(response, ex, false);
                     try
                     {
-                        var apiCatch = new ApiCatch(controller, options, ex);
+                        var apiCatch = new ApiCatch(_context, ex);
                         catcher.Invoke(apiCatch);
                     }
                     catch { }
-                    return;
                 }
-
-                ApiUtility.Exception(response, ex);
             }
         }
 
-        static ApiController CreateController(Type type, ApiRequest request, ApiResponse response, ApiOptions options)
-        {
-            var controller = (ApiController)Activator.CreateInstance(type);
-            ApiUtility.SetProperties(controller, request, response, options);
-            return controller;
-        }
+        #endregion
 
         #region static
 
@@ -332,7 +419,7 @@ namespace Apewer.Web
 
             // 基本信息。
             var ip = provider.GetClientIP();
-            var headers = provider.GetHeaders() ?? new StringPairs();
+            var headers = provider.GetHeaders() ?? new HttpHeaders();
             request.Headers = headers;
             request.IP = ip;
             request.Url = url;
@@ -352,58 +439,62 @@ namespace Apewer.Web
             var page = null as string;
 
             // 解析 POST 请求。
-            if (request.Method == HttpMethod.POST)
+            switch (request.Method)
             {
-                var preRead = provider.PreRead();
-                if (string.IsNullOrEmpty(preRead))
-                {
-                    var post = null as byte[];
-                    var length = 0L;
-                    var max = options.MaxRequestBody;
-                    if (max == 0) post = new byte[0];
-                    else if (max < 0) post = provider.RequestBody().Read();
-                    else
+                case HttpMethod.PATCH:
+                case HttpMethod.POST:
+                case HttpMethod.PUT:
+                    var preRead = provider.PreRead();
+                    if (string.IsNullOrEmpty(preRead))
                     {
-                        length = provider.GetContentLength();
-                        if (length <= max) post = provider.RequestBody().Read();
-                    }
-
-                    length = post == null ? 0 : post.Length;
-                    if (length > 1)
-                    {
-                        request.PostData = post;
-                        if (length < 104857600)
+                        var post = null as byte[];
+                        var length = 0L;
+                        var max = options.MaxRequestBody;
+                        if (max == 0) post = new byte[0];
+                        else if (max < 0) post = provider.RequestBody().Read();
+                        else
                         {
-                            var text = TextUtility.FromBytes(post);
-                            request.PostText = text;
+                            length = provider.GetContentLength();
+                            if (length <= max) post = provider.RequestBody().Read();
+                        }
 
-                            // 尝试解析 Json，首尾必须是“{}”或“[]”。
-                            var first = post[0];
-                            var last = post[length - 1];
-                            if ((first == 123 && last == 125) || (first == 91 && last == 93))
+                        length = post == null ? 0 : post.Length;
+                        if (length > 1)
+                        {
+                            request.PostData = post;
+                            if (length < 104857600)
                             {
-                                var json = Json.From(text);
-                                if (json != null && json.IsObject)
+                                var text = TextUtility.FromBytes(post);
+                                request.PostText = text;
+
+                                // 尝试解析 Json，首尾必须是“{}”或“[]”。
+                                var first = post[0];
+                                var last = post[length - 1];
+                                if ((first == 123 && last == 125) || (first == 91 && last == 93))
                                 {
-                                    application = json["application"];
-                                    function = json["function"];
-                                    random = json["random"];
-                                    ticket = json["ticket"];
-                                    session = json["session"];
-                                    page = json["page"];
+                                    var json = Json.From(text);
+                                    if (json != null && json.IsObject)
+                                    {
+                                        application = json["application"];
+                                        function = json["function"];
+                                        random = json["random"];
+                                        ticket = json["ticket"];
+                                        session = json["session"];
+                                        page = json["page"];
 
-                                    var data = json.GetProperty("data");
-                                    request.PostJson = json;
-                                    request.Data = data ?? Json.NewObject();
+                                        var data = json.GetProperty("data");
+                                        request.PostJson = json;
+                                        request.Data = data ?? Json.NewObject();
+                                    }
                                 }
-                            }
 
-                            // 尝试解析 Form，需要 application/x-www-form-urlencoded
-                            var contentType = headers.GetValue("content-type", true) ?? "";
-                            if (contentType.Contains("urlencoded")) request.Form = ApiUtility.Parameters(text);
+                                // 尝试解析 Form，需要 application/x-www-form-urlencoded
+                                var contentType = headers.GetValue("Content-Type") ?? "";
+                                if (contentType.Contains("urlencoded")) request.Form = ApiUtility.Parameters(text);
+                            }
                         }
                     }
-                }
+                    break;
             }
 
             // 解析 URL 参数。
@@ -501,7 +592,7 @@ namespace Apewer.Web
                 {
                     foreach (var header in headers)
                     {
-                        var key = TextUtility.Trim(header.Key);
+                        var key = TextUtility.Trim(header.Name);
                         if (string.IsNullOrEmpty(key)) continue;
                         var value = header.Value;
                         if (string.IsNullOrEmpty(value)) continue;
@@ -511,8 +602,6 @@ namespace Apewer.Web
             }
             return merged;
         }
-
-
 
         internal void Output(ApiProvider provider, ApiOptions options, ApiResponse response, string type, byte[] bytes)
         {
@@ -587,13 +676,34 @@ namespace Apewer.Web
             // 设置头。
             var headers = PrepareHeaders(options, response, request);
             foreach (var header in headers) provider.SetHeader(header.Key, header.Value);
-            var model = response.Model;
+
+            // 自定义模型
+            var model = response.Model as IApiModel;
+            var result = response.Model as IActionResult;
             if (model != null)
             {
-                ApiUtility.Initialize(model, request, response, options, provider);
-                try { model.Output(); }
-                catch (Exception ex) { Logger.Internals.Exception(model, ex); }
+                try
+                {
+                    model.Output(_context);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Internals.Exception(model, ex);
+                }
                 RuntimeUtility.Dispose(model);
+                return;
+            }
+            else if (result != null)
+            {
+                try
+                {
+                    result.ExecuteResult(_context);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Internals.Exception(result, ex);
+                }
+                RuntimeUtility.Dispose(result);
                 return;
             }
 

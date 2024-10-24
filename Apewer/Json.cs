@@ -1,6 +1,4 @@
-﻿using Apewer;
-using Apewer.Internals;
-using Newtonsoft.Json;
+﻿using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections;
@@ -11,8 +9,6 @@ using System.Dynamic;
 using System.IO;
 #endif
 using System.Reflection;
-using System.Runtime.Serialization;
-using System.Text;
 using static Apewer.NumberUtility;
 using static Apewer.RuntimeUtility;
 
@@ -1739,35 +1735,80 @@ namespace Apewer
             if (json._jtoken == null) return null;
             if (json.TokenType != JTokenType.Object) return null;
 
-            var entity = Activator.CreateInstance(typeof(T));
-            Object(entity, json, ignoreCase, ignoreCharacters, force);
-            return (T)entity;
+            var entity = Object(typeof(T), json, ignoreCase, ignoreCharacters, force);
+            return entity == null ? default : (T)entity;
         }
 
         /// <summary>将 Json 填充到数组列表，失败时返回 NULL 值。</summary>
-        internal static T[] Array<T>(Json json, bool ignoreCase = true, string ignoreCharacters = null, bool force = false)
+        internal static TItem[] Array<TItem>(Json json, bool ignoreCase = true, string ignoreCharacters = null, bool force = false)
         {
             if (json == null) return null;
             if (json._jtoken == null) return null;
             if (json.TokenType != JTokenType.Array) return null;
 
-            var list = new List<T>();
-            Array(list, json, ignoreCase, ignoreCharacters, force);
-            return list.ToArray();
+            var instance = Array(typeof(TItem), json, ignoreCase, ignoreCharacters, force);
+            var array = (TItem[])instance;
+            return array;
         }
 
-        /// <summary></summary>
-        public static void Object(object entity, Json json, bool ignoreCase, string ignoreCharacters, bool force)
+        static ConstructorInfo GetDeserializeConstructor(Type type)
         {
-            if (entity == null || json == null) return;
-            if (json.TokenType != JTokenType.Object) return;
+            var types = new Type[] { typeof(Json) };
+            var independent = type.GetConstructor(BindingFlags.Public | BindingFlags.Instance, null, types, null);
+            if (independent == null) independent = type.GetConstructor(BindingFlags.NonPublic | BindingFlags.Instance, null, types, null);
+            return independent;
+        }
+
+        /// <summary>创建指定类型的新实例，将 Json 的内容填充到新实例中。</summary>
+        public static object Object(Type type, Json json, bool ignoreCase, string ignoreCharacters, bool force)
+        {
+            // 检查参数。
+            if (type == null) throw new ArgumentNullException(nameof(type));
+            if (json == null || json._jtoken == null) return null;
+
+            // 类型自己实现反序列化。
+            var independent = GetDeserializeConstructor(type);
+            if (independent != null) return independent.Invoke(new object[] { json });
+
+            // 是数组。
+            if (type.IsArray)
+            {
+                var itemType = GetTypeOfArrayItem(type);
+                return Array(itemType, json, ignoreCase, ignoreCharacters, force);
+            }
+
+            // 是列表
+            if (typeof(IList).IsAssignableFrom(type))
+            {
+                var genericTypes = type.GetGenericArguments();
+                if (genericTypes != null && genericTypes.Length == 1)
+                {
+                    var genericType = genericTypes[0];
+                    if (genericType != null)
+                    {
+                        var array = Array(genericType, json, ignoreCase, ignoreCharacters, force);
+                        var list = ArrayToList(array, type);
+                        return list;
+                    }
+                }
+            }
+
+            // 必须是有效的 Json 实例。
+            if (json.TokenType != JTokenType.Object && json.TokenType != JTokenType.Array) return null;
+
+            // 必须有无参数的构造函数。
+            var constructor = type.GetConstructor(System.Type.EmptyTypes);
+            if (constructor == null) return null;
+
+            // 创建实例。
+            var entity = constructor.Invoke(null);
 
             var jps = json.GetProperties();
-            if (jps.Length < 1) return;
+            if (jps.Length < 1) return entity;
 
             var etype = entity.GetType();
             var eps = etype.GetProperties();
-            if (eps.Length < 1) return;
+            if (eps.Length < 1) return entity;
 
             foreach (var ep in eps)
             {
@@ -1801,6 +1842,8 @@ namespace Apewer
                     Property(entity, ep, value, ignoreCase, ignoreCharacters, force);
                 }
             }
+
+            return entity;
         }
 
         static void Add(object entity, object item, int index)
@@ -1816,64 +1859,54 @@ namespace Apewer
             }
         }
 
-        internal static void Array(object array, Json json, bool ignoreCase, string ignoreCharacters, bool force)
+        /// <exception cref="ArgumentNullException" />
+        internal static object Array(Type itemType, Json json, bool ignoreCase, string ignoreCharacters, bool force)
         {
-            if (array == null) return;
-            if (json == null) return;
-            if (json.TokenType != JTokenType.Array) return;
+            if (itemType == null) throw new ArgumentNullException(nameof(itemType));
+            if (json == null) return null;
 
-            var type = array.GetType();
-            var subtype = null as Type;
-            if (array is Array)
-            {
-                var arrayType = array.GetType();
-                subtype = RuntimeUtility.GetTypeOfArrayItem(arrayType);
-            }
-            else
-            {
-                var subtypes = type.GetGenericArguments();
-                if (subtypes.Length < 1) return;
-                subtype = subtypes[0];
-            }
+            // 必须是有效的 Json 实例。
+            if (json.TokenType != JTokenType.Array) return null;
 
-            var jis = json.GetItems();
-            for (var index = 0; index < jis.Length; index++)
+            // 加入列表。
+            var items = json.GetItems();
+            var list = new List<object>(items.Length);
+            for (var index = 0; index < items.Length; index++)
             {
-                var ji = jis[index];
-                if (subtype.Equals(typeof(Json))) Add(array, ji, index);
-                else if (subtype.Equals(typeof(string))) Add(array, (ji.TokenType == JTokenType.Null) ? null : ji.Text, index);
-                else if (subtype.Equals(typeof(byte))) Add(array, Byte(ji.Text), index);
-                else if (subtype.Equals(typeof(short))) Add(array, Int16(ji.Text), index);
-                else if (subtype.Equals(typeof(int))) Add(array, Int32(ji.Text), index);
-                else if (subtype.Equals(typeof(long))) Add(array, Int64(ji.Text), index);
-                else if (subtype.Equals(typeof(sbyte))) Add(array, SByte(ji.Text), index);
-                else if (subtype.Equals(typeof(ushort))) Add(array, UInt16(ji.Text), index);
-                else if (subtype.Equals(typeof(uint))) Add(array, UInt32(ji.Text), index);
-                else if (subtype.Equals(typeof(ulong))) Add(array, UInt64(ji.Text), index);
-                else if (subtype.Equals(typeof(float))) Add(array, Single(ji.Text), index);
-                else if (subtype.Equals(typeof(double))) Add(array, Double(ji.Text), index);
-                else if (subtype.Equals(typeof(decimal))) Add(array, Decimal(ji.Text), index);
+                var item = items[index];
+                if (item == null) list.Add(null);
+                else if (itemType.Equals(typeof(Json))) list.Add(item);
+                else if (itemType.Equals(typeof(string))) list.Add(item ? item.Text : null);
+                else if (itemType.Equals(typeof(byte))) list.Add(Byte(item.Text));
+                else if (itemType.Equals(typeof(short))) list.Add(Int16(item.Text));
+                else if (itemType.Equals(typeof(int))) list.Add(Int32(item.Text));
+                else if (itemType.Equals(typeof(long))) list.Add(Int64(item.Text));
+                else if (itemType.Equals(typeof(sbyte))) list.Add(SByte(item.Text));
+                else if (itemType.Equals(typeof(ushort))) list.Add(UInt16(item.Text));
+                else if (itemType.Equals(typeof(uint))) list.Add(UInt32(item.Text));
+                else if (itemType.Equals(typeof(ulong))) list.Add(UInt64(item.Text));
+                else if (itemType.Equals(typeof(float))) list.Add(Single(item.Text));
+                else if (itemType.Equals(typeof(double))) list.Add(Double(item.Text));
+                else if (itemType.Equals(typeof(decimal))) list.Add(Decimal(item.Text));
                 else
                 {
-                    var serializable = (force || _forceall) ? true : CanSerialize(subtype, false);
-                    if (serializable && (ji is Json))
+                    var serializable = (force || _forceall) ? true : CanSerialize(itemType, false);
+                    if (serializable)
                     {
-                        switch (ji.TokenType)
-                        {
-                            case JTokenType.Object:
-                                var subobject = Activator.CreateInstance(subtype);
-                                Object(subobject, ji, ignoreCase, ignoreCharacters, force);
-                                Add(array, subobject, index);
-                                break;
-                            case JTokenType.Array:
-                                var subarray = Activator.CreateInstance(subtype);
-                                Array(subarray, ji, ignoreCase, ignoreCharacters, force);
-                                Add(array, subarray, index);
-                                break;
-                        }
+                        var itemInstance = Object(itemType, item, ignoreCase, ignoreCharacters, force);
+                        list.Add(itemInstance);
+                    }
+                    else
+                    {
+                        list.Add(null);
                     }
                 }
             }
+
+            // 输出数组。
+            var array = System.Array.CreateInstance(itemType, list.Count);
+            for (var i = 0; i < list.Count; i++) array.SetValue(list[i], i);
+            return array;
         }
 
         private static void Property(object entity, PropertyInfo property, object value, bool ignoreCase, string ignoreCharacters, bool force)
@@ -1930,34 +1963,49 @@ namespace Apewer
                 {
                     var serializable = (force || _forceall);
                     if (!serializable) serializable = CanSerialize(property.PropertyType, false);
-                    if (serializable && (value is Json))
+                    if (serializable && value is Json json)
                     {
-                        switch (((Json)value).TokenType)
+                        if (pt.IsArray)
                         {
-                            case JTokenType.Object:
-                                var subobject = Activator.CreateInstance(property.PropertyType);
-                                Object(subobject, (Json)value, ignoreCase, ignoreCharacters, force);
-                                setter.Invoke(entity, new object[] { subobject });
-                                break;
-                            case JTokenType.Array:
-                                object subarray;
-                                if (pt.BaseType != null && pt.BaseType.Equals(typeof(Array)))
+                            var array = Array(pt.GetElementType(), json, ignoreCase, ignoreCharacters, force);
+                            setter.Invoke(entity, array);
+                        }
+                        else if (typeof(IList).IsAssignableFrom(pt))
+                        {
+                            var genericTypes = pt.GetGenericArguments();
+                            if (genericTypes != null && genericTypes.Length == 1)
+                            {
+                                var genericType = genericTypes[0];
+                                if (genericType != null)
                                 {
-                                    subarray = new object();
-                                    var length = ((Json)value).GetItems().Length;
-                                    subarray = pt.InvokeMember("Set", BindingFlags.CreateInstance, null, subarray, new object[] { length });
+                                    var array = Array(genericType, json, ignoreCase, ignoreCharacters, force);
+                                    var list = ArrayToList(array, pt);
+                                    setter.Invoke(entity, list);
                                 }
-                                else
-                                {
-                                    subarray = Activator.CreateInstance(property.PropertyType);
-                                }
-                                Array(subarray, (Json)value, ignoreCase, ignoreCharacters, force);
-                                setter.Invoke(entity, new object[] { subarray });
-                                break;
+                            }
+                        }
+                        else
+                        {
+                            var @object = Object(pt, json, ignoreCase, ignoreCharacters, force);
+                            setter.Invoke(entity, @object);
                         }
                     }
                 }
             }
+        }
+
+        static IList ArrayToList(object array, Type listType)
+        {
+            if (listType == null) throw new ArgumentNullException(nameof(listType));
+
+            if (array != null && array is Array a)
+            {
+                var list = Activator.CreateInstance(listType) as IList;
+                for (var i = 0; i < a.Length; i++) list.Add(a.GetValue(i));
+                return list;
+            }
+
+            return null;
         }
 
         #endregion

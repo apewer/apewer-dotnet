@@ -1,5 +1,6 @@
 ﻿#if NETCORE
 
+using Apewer.Network;
 using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Generic;
@@ -10,12 +11,15 @@ namespace Apewer.Web
 {
 
     /// <summary>用于网站的服务程序。</summary>
-    public class AspNetCoreProvider : ApiProvider
+    public class AspNetCoreProvider : ApiProvider<HttpContext>
     {
 
         private HttpContext context;
         private HttpRequest request;
         private HttpResponse response;
+
+        /// <summary>HttpContext</summary>
+        public override HttpContext Context { get => context; }
 
         /// <summary>创建服务程序实例。</summary>
         /// <exception cref="ArgumentNullException"></exception>
@@ -39,7 +43,7 @@ namespace Apewer.Web
         public override Uri GetUrl()
         {
             var https = request.IsHttps;
-            var port = context.Connection.LocalPort;
+            var port = Context.Connection.LocalPort;
             var query = request.QueryString == null ? null : request.QueryString.Value;
 
             var sb = new StringBuilder();
@@ -66,11 +70,11 @@ namespace Apewer.Web
         public override string GetReferrer() => null;
 
         /// <summary>获取请求的头。</summary>
-        public override StringPairs GetHeaders()
+        public override HttpHeaders GetHeaders()
         {
             var headers = request.Headers;
-            var sp = new StringPairs();
-            if (headers == null) return sp;
+            var result = new HttpHeaders();
+            if (headers == null) return result;
             foreach (var key in headers.Keys)
             {
                 if (string.IsNullOrEmpty(key)) continue;
@@ -78,11 +82,11 @@ namespace Apewer.Web
                 {
                     var value = headers[key];
                     if (string.IsNullOrEmpty(value)) continue;
-                    sp.Add(key, value);
+                    result.Add(key, value);
                 }
                 catch { }
             }
-            return sp;
+            return result;
         }
 
         /// <summary>获取请求的内容类型。</summary>
