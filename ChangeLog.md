@@ -1,6 +1,10 @@
 ﻿
 ### 最新提交
 
+### 6.8.2
+- 问题修正
+  - CollectionUtility：Distinct 不再作为 IEnumerable<T> 的扩展方法，以避免与 System.Linq 冲突。
+
 ### 6.8.1
 - 新特性
   - HttpClient：增加 RequestTime 和 ResponseTime 属性，记录发起请求和接收响应的时间；
