@@ -447,9 +447,6 @@ public static class Extensions
     /// <summary>获取集合中元素的数量。</summary>
     public static int Count<T>(this IEnumerable<T> @this) => CollectionUtility.Count(@this);
 
-    /// <summary>对元素去重，且去除 NULL 值。</summary>
-    public static T[] Distinct<T>(this IEnumerable<T> @this) => CollectionUtility.Distinct(@this);
-
     /// <summary>获取可枚举集合的部分元素。</summary>
     public static T[] Slice<T>(this IEnumerable<T> @this, int start = 0, int count = -1, Func<T> stuffer = null) => CollectionUtility.Slice<T>(@this, start, count, stuffer);
 

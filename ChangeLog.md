@@ -1,6 +1,16 @@
 ﻿
 ### 最新提交
 
+### 6.8.1
+- 新特性
+  - HttpClient：增加 RequestTime 和 ResponseTime 属性，记录发起请求和接收响应的时间；
+  - HttpHeaders：增加 GetNames 方法，用于获取所有名称。
+- 问题修正
+  - CollectionUtility：修正 Distinct 判断参数为 NULL 时会抛出异常的问题；
+  - TextUtility：删除 Write(path, json) 方法，以避免传递错误参数导致写文件失败；
+  - Web：修正 ApiContext.Action 无值的问题；
+  - Web：修正 ApiOptions.TextRendrer 的默认值，正确的默认值应该是 NULL。
+
 ### 6.8.0
 - 新特性
   - ClockUtility：增加 CustomToStamp 和 CustomFromStamp，支持自定义时间戳的转换方法；

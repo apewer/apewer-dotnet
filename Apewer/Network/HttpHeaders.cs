@@ -214,6 +214,22 @@ namespace Apewer.Network
 
         #region operation
 
+        /// <summary>获取所有名称。</summary>
+        public string[] GetNames()
+        {
+            var names = new List<string>();
+            var count = _list.Count;
+            for (var i = 0; i < count; i++)
+            {
+                var name = _list[i].Name;
+                if (string.IsNullOrEmpty(name)) continue;
+                if (names.Contains(name)) continue;
+                names.Add(name);
+            }
+            names.Sort();
+            return names.ToArray();
+        }
+
         /// <summary>获取匹配 Name 的 Value。不存在 Name 时返回 NULL 值。</summary>
         /// <exception cref="ArgumentNullException" />
         public string GetValue(string name)

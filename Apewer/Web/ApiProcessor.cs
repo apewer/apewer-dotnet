@@ -131,6 +131,7 @@ namespace Apewer.Web
                 var action = _context.Entries.GetAction(path);
                 if (action != null)
                 {
+                    _context.ApiAction = action;
                     Invoke(action);
                     _context.Response.Duration = Duration(_context.Beginning);
                     return;

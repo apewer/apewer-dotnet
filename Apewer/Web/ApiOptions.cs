@@ -54,8 +54,8 @@ namespace Apewer.Web
         public ApiPreOutput PreOutput { get; set; }
 
         /// <summary>默认的结果渲染器。</summary>
-        /// <remarks>默认值：<see cref="ApiUtility.Error(ApiContext, string)"/></remarks>
-        public Action<ApiContext, string> TextRenderer { get; set; } = ApiUtility.Error;
+        /// <remarks>默认值：NULL（返回值不为空时视为错误信息）</remarks>
+        public Action<ApiContext, string> TextRenderer { get; set; }
 
         /// <summary>在响应头中设置 Content-Security-Policy，要求浏览器升级资源链接，使用 HTTPS。</summary>
         /// <remarks>默认值：不要求。在 HTTPS 页面中，不自动升级 HTTP 资源。</remarks>

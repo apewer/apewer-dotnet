@@ -490,16 +490,6 @@ namespace Apewer
             }
         }
 
-        /// <summary>将数据写入新文件，若文件已存在则覆盖。</summary>
-        public static bool WriteFile(string path, Json json, bool bom = false)
-        {
-            if (string.IsNullOrEmpty(path)) return false;
-            if (json == null || json.IsNull || json.IsNone) return false;
-            var text = json.ToString(true);
-            var bytes = TextUtility.Bytes(text);
-            return WriteFile(path, bom, bytes);
-        }
-
         /// <summary>读取文件，获取文件内容。当文件为 UTF-8 文本文件时，可去除 BOM 头。</summary>
         /// <remarks>注：<br />字节数组最大为 2GB；<br />此方法不抛出异常，读取失时返回空字节数组。</remarks>
         public static byte[] ReadFile(string path, bool wipeBom = false)
