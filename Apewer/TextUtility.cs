@@ -1044,6 +1044,32 @@ namespace Apewer
             return trim ? Trim(middle, trimBlank) : middle;
         }
 
+        #region Lock
+
+        static Locker _locker = new Locker();
+
+        /// <summary>锁定文本，在锁中执行函数。</summary>
+        /// <param name="text">要锁定的文本。</param>
+        /// <param name="inLock">要在锁中执行的函数。</param>
+        /// <exception cref="ArgumentNullException"></exception>
+        public static T Lock<T>(this string text, Func<T> inLock)
+        {
+            if (inLock == null) throw new ArgumentNullException(nameof(inLock));
+            return _locker.InLock(text, inLock);
+        }
+
+        /// <summary>锁定文本，在锁中执行函数。</summary>
+        /// <param name="text">要锁定的文本。</param>
+        /// <param name="inLock">要在锁中执行的函数。</param>
+        /// <exception cref="ArgumentNullException"></exception>
+        public static void Lock<T>(this string text, Action inLock)
+        {
+            if (inLock == null) throw new ArgumentNullException(nameof(inLock));
+            _locker.InLock(text, inLock);
+        }
+
+        #endregion
+
         #region encoding
 
         /// <summary>检查字节数组包含 UTF-8 BOM 头。</summary>
