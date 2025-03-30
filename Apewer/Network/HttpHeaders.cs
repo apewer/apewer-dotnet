@@ -331,6 +331,9 @@ namespace Apewer.Network
         /// <summary>每个元素组成为新数组。</summary>
         public HttpHeader[] ToArray() => _list.ToArray();
 
+        /// <summary></summary>
+        public override string ToString() => $"Count = {_list.Count}";
+
         #endregion
 
         #region Json

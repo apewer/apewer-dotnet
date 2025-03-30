@@ -42,6 +42,9 @@ namespace Apewer.Network
             Value = value;
         }
 
+        /// <summary></summary>
+        public override string ToString() => $"{Name}: {Value}";
+
     }
 
 }
