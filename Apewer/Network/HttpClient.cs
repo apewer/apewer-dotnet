@@ -213,6 +213,7 @@ namespace Apewer.Network
             request.Method = method.ToString();
             request.AllowAutoRedirect = AllowRedirect;
 
+            request.CookieContainer = new CookieContainer();
             var cookies = RequestCookies;
             if (cookies != null)
             {
