@@ -4,7 +4,7 @@ namespace Apewer
 {
 
     /// <summary>装箱类。</summary>
-    public sealed class Class<T> // : IComparable, IComparable<T>, IComparable<Class<T>>
+    public sealed class Class<T> : IDisposable // : IComparable, IComparable<T>, IComparable<Class<T>>
     {
 
         /// <summary>值。</summary>
@@ -15,6 +15,13 @@ namespace Apewer
 
         /// <summary>创建装箱实例，值为指定值。</summary>
         public Class(T value) => Value = value;
+
+        #region IDisposable
+
+        /// <summary>如果 <see cref="Value" /> 实现了 <see cref="IDisposable" />，则释放 <see cref="Value" /> 占用的系统资源。</summary>
+        public void Dispose() => RuntimeUtility.Dispose(Value);
+
+        #endregion
 
         #region Override
 
