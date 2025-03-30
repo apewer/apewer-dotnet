@@ -16,7 +16,7 @@ namespace Apewer
         /// <summary>尝试转换内容为 DateTime 实例。</summary>
         public static Class<DateTime> DateTime(object value)
         {
-            if (value is DateTime dt) return dt;
+            if (value is DateTime dt) return new Class<DateTime>(dt);
             if (value.IsNull()) return null;
 
             try

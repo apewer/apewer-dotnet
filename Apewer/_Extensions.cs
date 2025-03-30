@@ -29,6 +29,13 @@ public static class Extensions
     /// <summary>是默认值。</summary>
     public static bool IsDefault(this object @this) => RuntimeUtility.IsDefault(@this);
 
+    #region Class
+
+    /// <summary>用 <see cref="Apewer.Class{T}"/> 装箱。</summary>
+    public static Class<T> Class<T>(this T value) => new Class<T>(value);
+
+    #endregion
+
     #region Class Utility
 
     /// <summary>调用 Get 方法。</summary>
