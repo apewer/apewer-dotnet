@@ -1,25 +1,25 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-	<Import Project="..\Apewer\Apewer.props" />
+    <Import Project="..\Apewer\Apewer.props" />
 
-	<PropertyGroup>
-		<DefineConstants>WEB;$(DefineConstants);</DefineConstants>
-		<TargetFrameworks>netcoreapp3.1;net40;net20</TargetFrameworks>
-	</PropertyGroup>
+    <PropertyGroup>
+        <DefineConstants>WEB;$(DefineConstants);</DefineConstants>
+        <TargetFrameworks>netcoreapp3.1;net40;net20</TargetFrameworks>
+    </PropertyGroup>
 
-	<ItemGroup>
-		<EmbeddedResource Include="FavIcon.ico" />
-		<EmbeddedResource Include="WebConfig40.xml" />
-		<EmbeddedResource Include="WebConfigStd.xml" />
-		<EmbeddedResource Include="WebConfig461.xml" />
-	</ItemGroup>
+    <ItemGroup>
+        <EmbeddedResource Include="FavIcon.ico" />
+        <EmbeddedResource Include="WebConfig40.xml" />
+        <EmbeddedResource Include="WebConfigStd.xml" />
+        <EmbeddedResource Include="WebConfig461.xml" />
+    </ItemGroup>
 
-	<ItemGroup>
-		<ProjectReference Include="..\Apewer\Apewer.csproj" />
-		<FrameworkReference Condition="'$(TargetFramework)' == 'netcoreapp3.1'" Include="Microsoft.AspNetCore.App" />
-		<Reference Condition="'$(TargetFramework)' == 'net461'" Include="System.Web" />
-		<Reference Condition="'$(TargetFramework)' == 'net40'" Include="System.Web" />
-		<Reference Condition="'$(TargetFramework)' == 'net20'" Include="System.Web" />
-	</ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\Apewer\Apewer.csproj" />
+        <FrameworkReference Condition="'$(TargetFramework)' == 'netcoreapp3.1'" Include="Microsoft.AspNetCore.App" />
+        <Reference Condition="'$(TargetFramework)' == 'net461'" Include="System.Web" />
+        <Reference Condition="'$(TargetFramework)' == 'net40'" Include="System.Web" />
+        <Reference Condition="'$(TargetFramework)' == 'net20'" Include="System.Web" />
+    </ItemGroup>
 
 </Project>
