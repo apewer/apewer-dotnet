@@ -144,7 +144,23 @@ namespace Apewer.Web
             {
                 while (_socket != null)
                 {
-                    var socket = _socket.Accept();
+                    var socket = null as Socket;
+                    try
+                    {
+                        socket = _socket.Accept();
+                    }
+                    catch
+                    {
+                        if (socket != null)
+                        {
+                            try { socket.Close(); } catch { }
+                            try { socket.Disconnect(false); } catch { }
+#if !NET20
+                            try { socket.Dispose(); } catch { }
+#endif
+                        }
+                        break;
+                    }
                     if (socket != null) ThreadPool.QueueUserWorkItem(Process, socket);
                 }
             }
