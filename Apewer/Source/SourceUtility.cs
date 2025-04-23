@@ -900,7 +900,7 @@ namespace Apewer.Source
             if (table == null) return null;
 
             var columns = ToJson(table.Columns);
-            var rows = ToJson(table.Rows);
+            var rows = ToJson(table.Rows, dateTimeFormatter);
 
             var jsonObject = Json.NewObject();
             jsonObject.SetProperty("columns", columns);
