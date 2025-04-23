@@ -42,9 +42,13 @@ namespace Apewer.Web
         /// <remarks>默认值：NULL</remarks>
         public Action<ApiContext, object> DefaultRenderer { get; set; }
 
-        /// <summary>允许输出的 Json 对象缩进。</summary>
+        /// <summary>对输出的 Json 对象缩进。</summary>
         /// <remarks>默认值：不缩进。</remarks>
         public bool JsonIndent { get; set; } = false;
+
+        /// <summary>默认的结果渲染器。</summary>
+        /// <remarks>默认值：NULL</remarks>
+        public Action<ApiContext, Json> JsonRenderer { get; set; }
 
         /// <summary>限制最大请求的字节数。</summary>
         /// <remarks>默认值：-1，不使用 ApiOptions 限制。</remarks>
