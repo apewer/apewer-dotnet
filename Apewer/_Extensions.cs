@@ -358,24 +358,8 @@ public static class Extensions
 
     #region Logger
 
-    /// <summary>记录异常。</summary>
-    public static void Exception(this Logger logger, object sender, Exception exception) => logger?.InnerException(sender, exception);
-
-    /// <summary>记录错误。多个 Content 参数将以“ | ”分隔。</summary>
-    public static void Error(this Logger logger, object sender, params object[] content) => logger?.Colorful(sender, "Error", ConsoleColor.DarkRed, content, null);
-
-    /// <summary>记录警告。多个 Content 参数将以“ | ”分隔。</summary>
-    public static void Warning(this Logger logger, object sender, params object[] content) => logger?.Colorful(sender, "Warning", ConsoleColor.DarkYellow, content, null);
-
-    /// <summary>记录警告。多个 Content 参数将以“ | ”分隔。</summary>
-    public static void Info(this Logger logger, object sender, params object[] content) => logger?.Colorful(sender, "Info", ConsoleColor.DarkBlue, content, null);
-
-    /// <summary>记录文本。多个 Content 参数将以“ | ”分隔。</summary>
-    public static void Text(this Logger logger, object sender, params object[] content) => logger?.Colorful(sender, null, null, content, null);
-
-    /// <summary>记录调试。多个 Content 参数将以“ | ”分隔。</summary>
-    [Conditional("DEBUG")]
-    public static void Debug(this Logger logger, object sender, params object[] content) => logger?.Colorful(sender, null, null, content, null);
+    /// <summary>记录文本。多个 Content 参数将以“ | ”分隔，此方法等同于 <see cref="Logger.Text"/>。</summary>
+    public static void Write(this Logger logger, object sender, params object[] content) => logger?.Text(sender, null, content, null);
 
     #endregion
 

@@ -954,7 +954,7 @@ namespace Apewer
                 catch (Exception ex)
                 {
                     var ex2 = ex.InnerException ?? ex;
-                    Logger.Internals.Exception(typeof(RuntimeUtility), ex2);
+                    Logger.Internals.Exception(ex2, typeof(RuntimeUtility));
 
                     if (!catchException) throw ex2;
                 }

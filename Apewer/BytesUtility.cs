@@ -757,7 +757,7 @@ namespace Apewer
             }
             catch (Exception ex)
             {
-                Logger.Internals.Exception($"{nameof(BytesUtility)}.{nameof(Write)}", ex);
+                Logger.Internals.Exception(ex, $"{nameof(BytesUtility)}.{nameof(Write)}");
             }
             return total;
         }

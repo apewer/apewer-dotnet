@@ -181,7 +181,7 @@ namespace Apewer
             }
             catch (Exception ex)
             {
-                _logger.Exception(sender, ex.InnerException);
+                _logger.Exception(ex.InnerException, sender);
             }
             RuntimeUtility.Dispose(instance);
         }

@@ -51,7 +51,7 @@ namespace Apewer.Web
             }
             catch (Exception ex)
             {
-                Logger.Web.Exception(this, ex);
+                Logger.Web.Exception(ex, this);
                 Logger.Web.Info(this, $"在 {prefix} 启动失败。");
                 return ex;
             }
