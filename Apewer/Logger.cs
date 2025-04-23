@@ -378,24 +378,7 @@ namespace Apewer
 
         #region public
 
-        /// <summary>记录异常。</summary>
-        public void Exception<T>(T exception, params object[] content) where T : Exception => Output("Exception", content, exception);
 
-        /// <summary>记录错误。多个 Content 参数将以“ | ”分隔。</summary>
-        public void Error(params object[] content) => Output("Error", content, null);
-
-        /// <summary>记录警告。多个 Content 参数将以“ | ”分隔。</summary>
-        public void Warning(params object[] content) => Output("Warning", content, null);
-
-        /// <summary>记录警告。多个 Content 参数将以“ | ”分隔。</summary>
-        public void Info(params object[] content) => Output("Info", content, null);
-
-        /// <summary>记录文本。多个 Content 参数将以“ | ”分隔。</summary>
-        public void Text(params object[] content) => Output(null, content, null);
-
-        /// <summary>记录调试。多个 Content 参数将以“ | ”分隔。</summary>
-        [Conditional("DEBUG")]
-        public void Debug(params object[] content) => Output("Debug", content, null);
 
         #endregion
 
