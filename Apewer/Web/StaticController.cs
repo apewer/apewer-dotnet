@@ -101,14 +101,14 @@ namespace Apewer.Web
             if (System.IO.Directory.Exists(web))
             {
                 _root = new Class<string>(web);
-                return www;
+                return web;
             }
 
             var @static = StorageUtility.CombinePath(app, "static");
             if (System.IO.Directory.Exists(@static))
             {
                 _root = new Class<string>(@static);
-                return www;
+                return @static;
             }
 
             _root = new Class<string>(app);

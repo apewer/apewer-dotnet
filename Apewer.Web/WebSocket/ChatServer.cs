@@ -4,6 +4,7 @@ using Apewer;
 using Apewer.Network;
 using System;
 using System.Collections.Generic;
+using System.Net;
 
 namespace Apewer.WebSocket
 {
@@ -127,18 +128,19 @@ namespace Apewer.WebSocket
             _websocket = new GenericServer();
             lock (_websocket)
             {
-                var ws = _websocket.Start(_websocketport, _websocketaddress);
-                if (ws)
+                try
                 {
+                    _websocket.Start(_websocketport, IPAddress.Parse(_websocketaddress));
+
                     _websocket.OnMessage += WebSocketReceived;
                     _websocket.OnOpen += WebsocketOnOpen;
                     _websocket.OnClose += WebsocketOnClose;
                     RaiseConsole("WebSocket 服务已启动。");
                 }
-                else
+                catch (Exception ex)
                 {
                     _websocket = null;
-                    RaiseError("WebSocket 服务启动失败。");
+                    RaiseError($"WebSocket 服务启动失败：{ex.Message()}");
                     return;
                 }
 
@@ -426,7 +428,7 @@ namespace Apewer.WebSocket
             {
                 var input = Console.ReadLine();
                 if (input == "exit") break;
-                ws.Send(ws.Address, ":", ws.Port.ToString(), "\n", input);
+                ws.Send(ws.Address.ToString(), ":", ws.Port.ToString(), "\n", input);
             }
 
             ws.Close();
