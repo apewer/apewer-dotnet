@@ -797,6 +797,8 @@ namespace Apewer
 #else
                     var path = AppDomain.CurrentDomain.SetupInformation.ApplicationBase;
 #endif
+                    path = TextUtility.AssureEnds(path, "\\", false);
+                    path = TextUtility.AssureEnds(path, "/", false);
                     temp = new Class<string>(path);
                     _AppPath = temp;
                 }
