@@ -102,7 +102,11 @@ namespace Apewer.Source
             }
 
             var connect = Connect();
-            if (connect.NotEmpty()) return connect;
+            if (connect.NotEmpty())
+            {
+                if (ThrowAdoException) throw new Exception(connect);
+                return connect;
+            }
 
             try
             {
