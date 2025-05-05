@@ -33,8 +33,11 @@ namespace Apewer
         /// <summary>LF。</summary>
         public const string LF = "\n";
 
-        /// <summary>空文本。</summary>
+        /// <summary>长度为 0 的空字符串。</summary>
         public const string Empty = "";
+
+        /// <summary>无效指针。</summary>
+        public const string Null = null;
 
         /// <summary>返回表示指定对象的字符串。</summary>
         public static string Text(object value)
