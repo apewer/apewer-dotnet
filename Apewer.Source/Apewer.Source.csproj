@@ -26,4 +26,11 @@
         <Reference Include="System.Transactions" />
     </ItemGroup>
 
+    <ItemGroup>
+        <None Remove="ACEDB.gz" />
+        <None Remove="JETDB.gz" />
+        <EmbeddedResource Include="ACEDB.gz" />
+        <EmbeddedResource Include="JETDB.gz" />
+    </ItemGroup>
+
 </Project>
