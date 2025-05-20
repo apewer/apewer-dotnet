@@ -6,6 +6,7 @@
         <DefineConstants>SOURCE;$(DefineConstants);</DefineConstants>
         <DefineConstants Condition="'$(TargetFramework)'=='netstandard2.0'">MYSQL_6_10;$(DefineConstants);</DefineConstants>
         <DefineConstants Condition="'$(TargetFramework)'=='net40'">MYSQL_6_9;$(DefineConstants);</DefineConstants>
+        <NoWarn>NU1902</NoWarn>
         <TargetFrameworks>netstandard2.0;net40;net20</TargetFrameworks>
     </PropertyGroup>
 

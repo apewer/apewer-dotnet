@@ -13,13 +13,13 @@ namespace Apewer.Web
         ManualResetEvent handle;
         bool completed;
 
-        internal byte[] Buffer;
-        internal int Offset;
-        internal int Count;
-        internal AsyncCallback Callback;
-        internal object State;
-        internal int SynchRead;
-        internal Exception Error;
+        internal byte[] Buffer = null;
+        internal int Offset = 0;
+        internal int Count = 0;
+        internal AsyncCallback Callback = null;
+        internal object State = null;
+        internal int SynchRead = 0;
+        internal Exception Error = null;
 
         public void Complete(Exception e)
         {

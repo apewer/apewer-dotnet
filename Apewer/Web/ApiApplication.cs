@@ -16,7 +16,6 @@ namespace Apewer.Web
 
         // ApiAttribute
         string _name = null;
-        string _lower = null;
         string _caption = null;
         string _description = null;
 

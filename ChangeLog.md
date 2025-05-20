@@ -1,5 +1,24 @@
 ﻿
-### 最新提交
+### 6.8.3
+- 新特性
+  - 增加了 JumpStatement 枚举，用于返回后续行为；
+  - Access 类中提供了空的 .mdb 文件和 .accdb 文件，用于创建新数据库；
+  - InBackground 方法增加重载，提供 delay 参数，用于指定延迟时间，用法将类似于 JavaScript 中的 setTimeout 方法；
+  - IDbAdo 的扩展方法 Column、Cell 和 Query<T> 增加重载，支持使用匿名参数作为 SQL 参数；
+  - ClockUtility.Parse 增加重载，使用 failed 参数返回失后的默认值；
+  - CollectionUtility 中增加了 Join 方法，支持将 IEnumerable<T>[] 连接为单个 T[] 对象；
+  - BytesUtility 中增加了 AesEncrypt 和 AesDecrypt 方法，用于支持 AES 128/192/256 的加密和解密；
+  - Logger 支持指定 Name，用于区分不同的日志文件；
+  - Class<T> 增加了 IDisposable，支持在 using 语句中调用 Value 的 Dispose 方法；
+  - TextUtility 增加 Lock 方法，用于锁定文本内容（不锁定 string 对象）；
+  - 增加 Enumerator<T>，作为通用的枚举器。
+- 问题修正
+  - 修正 RuntimeUtility.ApplicationPath 末尾包含斜杠的问题，现已删除斜杠；
+  - 修正 Access.TableNames 方法获取不到表名的问题；
+  - 修正 StaticController 获取默认根目录的方法；
+  - 修正 MiniServer 关闭时会抛出异常的问题；
+  - 修正 MiniServer.GetPort 方法获取不到端口的问题；
+  - 修正 HttpClient 实例中缺少 CookieContainer 导致 NULL 引用的异常。
 
 ### 6.8.2
 - 问题修正
