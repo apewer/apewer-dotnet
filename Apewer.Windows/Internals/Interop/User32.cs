@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Windows.Forms;
 
 namespace Apewer.Internals.Interop
 {
@@ -212,6 +213,9 @@ namespace Apewer.Internals.Interop
         [DllImport("user32.dll ", CharSet = CharSet.Unicode)]
         public static extern IntPtr PostMessage(IntPtr hwnd, int wMsg, int wParam, int lParam);
 
+        [DllImport("user32.dll")]
+        public static extern bool RegisterHotKey(IntPtr hWnd, int id, int fsModifiers, Keys vk);
+
         /// <summary></summary>
         /// <returns></returns>
         [DllImport("user32.dll", EntryPoint = "ReleaseCapture")]
@@ -331,6 +335,9 @@ namespace Apewer.Internals.Interop
         /// <returns></returns>
         [DllImport("user32.dll", CharSet = CharSet.Auto, CallingConvention = CallingConvention.StdCall)]
         public static extern bool UnhookWindowsHookEx(int idHook);
+
+        [DllImport("user32.dll")]
+        public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
         /// <summary></summary>
         /// <param name="hwnd"></param>
