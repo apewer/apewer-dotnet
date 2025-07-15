@@ -161,10 +161,10 @@ namespace Apewer.Web
         static Type Void = typeof(void);
 
         // 创建控制器实例
-        static ApiController CreateController(Type type, ApiRequest request, ApiResponse response, ApiOptions options)
+        static ApiController CreateController(Type type, ApiContext context)
         {
             var controller = (ApiController)Activator.CreateInstance(type);
-            ApiUtility.SetProperties(controller, request, response, options);
+            ApiUtility.SetContext(controller, context);
             return controller;
         }
 
@@ -271,7 +271,7 @@ namespace Apewer.Web
             try
             {
                 // 准备控制器。
-                controller = CreateController(action.Type, _context.Request, _context.Response, _context.Options);
+                controller = CreateController(action.Type, _context);
 
                 // 准备参数。
                 var parameters = action.Parameters;
@@ -333,7 +333,7 @@ namespace Apewer.Web
                     var controller = null as ApiController;
                     try
                     {
-                        controller = CreateController(@default, request, response, options);
+                        controller = CreateController(@default, _context);
                         Invoke(controller, application, null, options, request, response);
                     }
                     catch (Exception ex)
@@ -353,7 +353,7 @@ namespace Apewer.Web
                 var controller = null as ApiController;
                 try
                 {
-                    controller = CreateController(application.Type, request, response, options);
+                    controller = CreateController(application.Type, _context);
                     Invoke(controller, application, function, options, request, response);
                 }
                 catch (Exception ex)

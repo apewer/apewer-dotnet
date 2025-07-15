@@ -8,16 +8,21 @@ namespace Apewer.Web
     public abstract class ApiController
     {
 
+        internal ApiContext _context = null;
+
         internal Func<ApiController, bool> _func = null;
         internal Action<ApiController> _action = null;
         internal Action<ApiController> _default = null;
         internal ApiOptions _options = null;
 
+        /// <summary>获取 API 上下文。</summary>
+        public virtual ApiContext Context { get => _context; }
+
         /// <summary>获取 API 请求模型。</summary>
-        public ApiRequest Request { get; internal set; }
+        public virtual ApiRequest Request { get => _context?.Request; }
 
         /// <summary>获取 API 响应模型。</summary>
-        public ApiResponse Response { get; internal set; }
+        public virtual ApiResponse Response { get => _context?.Response; }
 
         /// <summary>创建控制器实例。可通过初始化程序返回布尔值，以执行 Function 解析。</summary>
         /// <param name="initializer">初始化程序。当返回 False 时等同于声明 Independent，将不再匹配 Function 和 Default。</param>

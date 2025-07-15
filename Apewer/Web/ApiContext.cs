@@ -71,6 +71,9 @@ namespace Apewer.Web
 
         }
 
+        /// <summary>自定义数据。若此自定义数据实现了 <see cref="IDisposable" />，将会与 Context 一起自动释放。</summary>
+        public object Data { get; set; }
+
     }
 
 }
