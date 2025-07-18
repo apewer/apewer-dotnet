@@ -4,7 +4,6 @@ using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Text;
 
 namespace Apewer.Network
 {
@@ -154,6 +153,30 @@ namespace Apewer.Network
             json.SetProperty("dontFragment", options.DontFragment);
             json.SetProperty("ttl", options.Ttl);
             return json;
+        }
+
+        /// <summary>从套接字接收数据。</summary>
+        /// <exception cref="ArgumentNullException"></exception>
+        /// <exception cref="ArgumentOutOfRangeException"></exception>
+        /// <exception cref="SocketException"></exception>
+        /// <exception cref="ObjectDisposedException"></exception>
+        /// <exception cref="System.Security.SecurityException"></exception>
+        public static byte[] Receive(this Socket socket, int maxLength = 1024)
+        {
+            if (socket == null) throw new ArgumentNullException(nameof(socket));
+
+            var buffer = new byte[maxLength];
+            var received = socket.Receive(buffer, 0, maxLength, SocketFlags.None);
+            if (received < maxLength)
+            {
+                var newBuffer = new byte[received];
+                Array.Copy(buffer, newBuffer, received);
+                return newBuffer;
+            }
+            else
+            {
+                return buffer;
+            }
         }
 
     }
