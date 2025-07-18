@@ -21,9 +21,6 @@ namespace Apewer.Web
         /// <summary>API 选项。</summary>
         public static ApiOptions Options { get => _invoker.Options; }
 
-        /// <summary>日志记录器。</summary>
-        public static Logger Logger { get => _invoker.Logger; }
-
         /// <summary>获取或设置 API 入口。</summary>
         public static ApiEntries Entries { get => _invoker.Entries; set => _invoker.Entries = value; }
 
