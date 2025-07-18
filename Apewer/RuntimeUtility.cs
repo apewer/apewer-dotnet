@@ -1,7 +1,5 @@
-﻿using Apewer.Internals;
-using Apewer.Models;
+﻿using Apewer.Models;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -9,7 +7,6 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
-using static System.Net.Mime.MediaTypeNames;
 
 namespace Apewer
 {
@@ -904,6 +901,22 @@ namespace Apewer
         private static string ProcessMainModule
         {
             get { return Process.GetCurrentProcess().MainModule.FileName; }
+        }
+
+        /// <summary>捕获异常。</summary>
+        /// <exception cref="ArgumentNullException" />
+        public static void CatchException(Action<Exception> callback)
+        {
+            if (callback == null) throw new ArgumentNullException(nameof(callback));
+
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => callback(e.ExceptionObject as Exception);
+#if !NET20
+            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, e) => callback(e.Exception);
+#endif
+#if NETFRAMEWORK
+            System.Windows.Forms.Application.SetUnhandledExceptionMode(System.Windows.Forms.UnhandledExceptionMode.CatchException);
+            System.Windows.Forms.Application.ThreadException += (s, e) => callback(e.Exception);
+#endif
         }
 
         #endregion

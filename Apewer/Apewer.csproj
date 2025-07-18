@@ -23,6 +23,7 @@
     </PropertyGroup>
     <ItemGroup Condition="'$(TargetFramework)'=='net20'">
         <Reference Include="System.Web" />
+        <Reference Include="System.Windows.Forms" />
     </ItemGroup>
 
     <!-- .NET Framework 4.0 -->
@@ -31,6 +32,7 @@
     </PropertyGroup>
     <ItemGroup Condition="'$(TargetFramework)'=='net40'">
         <Reference Include="System.Web" />
+        <Reference Include="System.Windows.Forms" />
     </ItemGroup>
 
     <!-- .NET Framework 4.6.1 -->
@@ -39,6 +41,7 @@
     </PropertyGroup>
     <ItemGroup Condition="'$(TargetFramework)'=='net461'">
         <Reference Include="System.Web" />
+        <Reference Include="System.Windows.Forms" />
     </ItemGroup>
 
     <!-- .NET Core 3.1 -->
