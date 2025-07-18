@@ -66,7 +66,7 @@ namespace Apewer.WinForm
 
                 var isLine = item.Text == null || item.Text == "" || item.Text == "-";
                 var text = isLine ? "-" : item.Text;
-                var tsmi = new ToolStripMenuItem(text, item.Image, MenuItemEventHandler);
+                var tsmi = new ToolStripMenuItem(text, null, MenuItemEventHandler);
                 tsmi.AutoSize = true;
                 tsmi.Height = isLine ? 19 : 30;
                 tsmi.Enabled = item.Action != null && item.Action != null;
