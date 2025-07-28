@@ -1079,6 +1079,9 @@ namespace Apewer
         /// <summary>获取 SHA512 值。</summary>
         public static byte[] SHA512(this Stream stream, Action<long> progress = null) => ComputeHash<SHA512CryptoServiceProvider>(stream, progress);
 
+        /// <summary>计算 CRC16 校验和。</summary>
+        public static ushort CRC16(this byte[] bytes) => Internals.CRC16.Instance.Compute(bytes);
+
         #endregion
 
     }
