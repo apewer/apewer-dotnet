@@ -14,14 +14,14 @@ namespace Apewer.Network
         /// <summary>套接字实例。</summary>
         public Socket Socket { get => _socket; }
 
+        /// <summary>在线。</summary>
+        public bool Online { get => Extensions.Online(_socket); }
+
         /// <summary>本地终结点。</summary>
         public IPEndPoint LocalEndPoint { get; private set; }
 
         /// <summary>远程终结点。</summary>
         public IPEndPoint RemoteEndPoint { get; private set; }
-
-        /// <summary>已连接。</summary>
-        public bool Connected { get => _socket != null && _socket.Connected; }
 
         /// <summary>启动客户端，并连接到服务端。</summary>
         public TcpClient(string ip, int port) : this(IPAddress.Parse(ip), port) { }
@@ -48,9 +48,6 @@ namespace Apewer.Network
             try { _socket.Dispose(); } catch { }
 #endif
         }
-
-        /// <summary>在线。</summary>
-        public bool Online { get => Extensions.Online(_socket); }
 
         /// <summary>接收。</summary>
         /// <exception cref="ArgumentNullException"></exception>
