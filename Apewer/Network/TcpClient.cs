@@ -72,38 +72,10 @@ namespace Apewer.Network
             if (timeout < 1) throw new ArgumentOutOfRangeException(nameof(timeout));
 
             _socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            if (timeout > 0)
-            {
-                RuntimeUtility.InBackground(timeout, () =>
-                {
-                    if (!_socket.Connected)
-                    {
-                        _socket.Close();
-#if !NET20
-                        _socket.Dispose();
-#endif
-                    }
-                }, true);
-            }
-            try
-            {
-                _socket.Connect(endpoint);
-                _socket.SendTimeout = 5000;
-                LocalEndPoint = _socket.LocalEndPoint as IPEndPoint;
-                RemoteEndPoint = endpoint;
-            }
-            catch (SocketException ex)
-            {
-                if (ex.SocketErrorCode == SocketError.NotSocket)
-                {
-                    throw new SocketException((int)SocketError.TimedOut);
-                }
-                throw new Exception($"{ex.ErrorCode} {ex.SocketErrorCode}: {ex.Message}");
-            }
-            catch
-            {
-                throw;
-            }
+            _socket.Connect(endpoint, timeout);
+            _socket.SendTimeout = 5000;
+            LocalEndPoint = _socket.LocalEndPoint as IPEndPoint;
+            RemoteEndPoint = endpoint;
         }
 
         /// <summary>关闭连接，释放系统资源。</summary>
