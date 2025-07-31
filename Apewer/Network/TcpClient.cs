@@ -15,7 +15,7 @@ namespace Apewer.Network
         public Socket Socket { get => _socket; }
 
         /// <summary>在线。</summary>
-        public bool Online { get => Extensions.Online(_socket); }
+        public bool Online { get => NetworkUtility.Online(_socket); }
 
         /// <summary>本地终结点。</summary>
         public IPEndPoint LocalEndPoint { get; private set; }
