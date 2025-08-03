@@ -1019,8 +1019,6 @@ namespace Apewer
             var dict = new SortedDictionary<TKey, List<TValue>>();
             foreach (var item in items)
             {
-                if (item.IsNull()) continue;
-
                 var key = keyGetter.Invoke(item);
                 if (key.IsNull()) continue;
 
