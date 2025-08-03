@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace Apewer.Web
+﻿namespace Apewer.Web
 {
 
     /// <summary>表示 API 行为结果，主体为字节数组。</summary>
@@ -11,8 +7,10 @@ namespace Apewer.Web
 
         #region content
 
+        byte[] _bytes;
+
         /// <summary>主体。</summary>
-        public virtual byte[] Bytes { get; set; }
+        public virtual byte[] Bytes { get => _bytes; set => _bytes = value; }
 
         /// <summary>创建结果实例。</summary>
         public BytesResult(byte[] bytes, string contentType = "application/octet-stream") : this(200, bytes, contentType) { }
@@ -21,7 +19,7 @@ namespace Apewer.Web
         public BytesResult(int status, byte[] bytes, string contentType = "application/octet-stream") : base(status)
         {
             Headers.Add("Content-Type", contentType);
-            Bytes = bytes;
+            _bytes = bytes;
         }
 
         #endregion
