@@ -2,6 +2,7 @@
 using System.Management;
 #endif
 
+using Apewer.Internals;
 using Apewer.Internals.Interop;
 using Apewer.Models;
 using Microsoft.Win32;
@@ -9,17 +10,16 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Threading;
 using System.Windows.Forms;
 
 using static Apewer.Internals.Interop.Constant;
 using static Apewer.Internals.Interop.AdvApi32;
 using static Apewer.Internals.Interop.Kernel32;
 using static Apewer.Internals.Interop.User32;
-using System.Net;
 
 namespace Apewer
 {
@@ -987,6 +987,15 @@ namespace Apewer
 
             return vuninstallpath.ToArray();
         }
+
+        /// <summary>设置当前用户的启动项。</summary>
+        /// <param name="name">启动项的名称。</param>
+        /// <param name="command">执行的命令。</param>
+        public static void SetRun(string name, string command) => RegHelper.SetRun(name, command);
+
+        /// <summary>取消当前用户的启动项。</summary>
+        /// <param name="name">启动项的名称。</param>
+        public static void CancelRun(string name) => RegHelper.CancelRun(name);
 
         #endregion
 
