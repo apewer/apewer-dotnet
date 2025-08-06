@@ -991,11 +991,11 @@ namespace Apewer
         /// <summary>设置当前用户的启动项。</summary>
         /// <param name="name">启动项的名称。</param>
         /// <param name="command">执行的命令。</param>
-        public static void SetRun(string name, string command) => RegHelper.SetRun(name, command);
+        public static void SetRun(string name, string command) => RegistryHelper.SetRun(name, command);
 
         /// <summary>取消当前用户的启动项。</summary>
         /// <param name="name">启动项的名称。</param>
-        public static void CancelRun(string name) => RegHelper.CancelRun(name);
+        public static void CancelRun(string name) => RegistryHelper.CancelRun(name);
 
         #endregion
 
