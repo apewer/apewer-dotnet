@@ -547,6 +547,15 @@ namespace Apewer.Web
             Error(context.Response, text);
         }
 
+        /// <summary>渲染为 JSON，并设置到 Response 的 Data 属性。</summary>
+        public static void SetCamelJsonToResponseData(ApiContext context, object result)
+        {
+            if (context == null) return;
+            if (context.Response == null) return;
+            if (result == null) return;
+            context.Response.Data = Json.From(result).Camel();
+        }
+
         #endregion
 
         #region ApiRequest
