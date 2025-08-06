@@ -26,6 +26,10 @@ namespace Apewer.Web
         /// <remarks>默认值：不允许，响应空。</remarks>
         public bool AllowFavIcon { get; set; } = false;
 
+        /// <summary>允许解析 OPTIONS 请求。</summary>
+        /// <remarks>默认值：不允许，直接返回 0 字节的 text/plain 内容。</remarks>
+        public bool AllowOptions { get; set; } = false;
+
         /// <summary>允许解析 robots.txt 请求。</summary>
         /// <remarks>默认值：不允许，拒绝搜索引擎收录根目录。</remarks>
         public bool AllowRobots { get; set; } = false;
