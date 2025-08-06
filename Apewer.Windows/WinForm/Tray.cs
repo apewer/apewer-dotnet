@@ -354,29 +354,8 @@ namespace Apewer.WinForm
         public static void Service(Action onStart, Action onStop = null)
         {
             var processName = Process.GetCurrentProcess().ProcessName;
-            var service = new TrayService(processName, onStart, onStop);
+            var service = new WindowsService(processName, onStart, onStop);
             ServiceBase.Run(service);
-        }
-
-        class TrayService : ServiceBase
-        {
-
-            Action on_start;
-            Action on_stop;
-
-            public TrayService(string serviceName, Action onStart, Action onStop)
-            {
-                if (serviceName.IsEmpty()) throw new ArgumentNullException(nameof(serviceName));
-                if (onStart == null) throw new ArgumentNullException(nameof(onStart));
-                ServiceName = serviceName;
-                on_start = onStart;
-                on_stop = onStop;
-            }
-
-            protected override void OnStart(string[] args) => RuntimeUtility.InBackground(on_start);
-
-            protected override void OnStop() => on_stop?.Invoke();
-
         }
 
         #endregion
