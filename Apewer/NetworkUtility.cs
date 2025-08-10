@@ -606,7 +606,13 @@ namespace Apewer
         {
             if (socket == null) throw new ArgumentNullException(nameof(socket));
             if (endpoint == null) throw new ArgumentNullException(nameof(endpoint));
-            if (timeout < 1) throw new ArgumentOutOfRangeException(nameof(timeout));
+
+            // 不指定超时
+            if (timeout < 1)
+            {
+                socket.Connect(endpoint);
+                return;
+            }
 
             var connecting = true;
             if (timeout > 0)
