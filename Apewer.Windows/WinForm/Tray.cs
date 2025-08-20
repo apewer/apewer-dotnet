@@ -140,7 +140,7 @@ namespace Apewer.WinForm
         }
 
         /// <summary>设置右键菜单。</summary>
-        public void SetMenu(MenuItem[] menu)
+        public void SetMenu(params MenuItem[] menu)
         {
             ClearMenu();
             if (menu == null) return;
@@ -188,7 +188,8 @@ namespace Apewer.WinForm
         Form _form = null;
         Action<Tray> _action = null;
 
-        /// <summary></summary>
+        /// <summary>创建新的托盘实例。</summary>
+        /// <param name="action">创建成功后，执行的回调。</param>
         /// <exception cref="InvalidOperationException"></exception>
         public Tray(Action<Tray> action)
         {
