@@ -23,19 +23,14 @@ namespace Apewer
 
         #region NTFS 流
 
-        /// <summary>搜索文件是否在 NTFS 流中附带了锁定标记。</summary>
-        /// <remarks>此方法仅支持 Windows 系统。</remarks>
-        public static bool HasZoneIdentifier(string path)
-        {
-            var info = new FileInfo(path);
-            var streamPath = info.FullName + NtfsUnlocker.Postfix;
-            var streamExists = NtfsUnlocker.FileExists(streamPath);
-            return streamExists;
-        }
+        /// <summary>获取标记的路径。</summary>
+        public static string GetZoneIdentifier(string path) => NtfsUnlocker.GetZoneIdentifier(path);
 
-        /// <summary>解锁下载的文件。</summary>
-        /// <remarks>此方法仅支持 Windows 系统。</remarks>
-        public static string DeleteZoneIdentifier(string path) => NtfsUnlocker.DeleteZoneIdentifier(path);
+        /// <summary>检查标记是否存在。</summary>
+        public static bool ZoneIdentifierExists(string zoneIdentifier) => NtfsUnlocker.ZoneIdentifierExists(zoneIdentifier);
+
+        /// <summary>删除标记。</summary>
+        public static bool DeleteZoneIdentifier(string zoneIdentifier) => NtfsUnlocker.DeleteZoneIdentifier(zoneIdentifier);
 
         #endregion
 
