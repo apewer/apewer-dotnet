@@ -37,6 +37,14 @@ namespace Apewer.WinForm
             Action = action;
         }
 
+        /// <summary>创建可点击的文本菜单项。</summary>
+        public MenuItem(string text, Action<MenuItem> action, object data)
+        {
+            Text = text;
+            Action = action;
+            Data = data;
+        }
+
     }
 
 }
