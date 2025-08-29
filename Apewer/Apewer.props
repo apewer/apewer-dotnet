@@ -4,6 +4,7 @@
 
     <!-- 程序集信息 -->
     <PropertyGroup>
+        <Authors>Elivo</Authors>
         <Company>Apewer Lab</Company>
         <Copyright>Copyright Apewer Lab. All rights reserved.</Copyright>
         <Description></Description>
