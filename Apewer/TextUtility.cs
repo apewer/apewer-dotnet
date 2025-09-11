@@ -1065,7 +1065,7 @@ namespace Apewer
 
         #region Lock
 
-        static Locker _locker = new Locker();
+        static TextLocker _locker = new TextLocker();
 
         /// <summary>锁定文本，在锁中执行函数。</summary>
         /// <param name="text">要锁定的文本。</param>
