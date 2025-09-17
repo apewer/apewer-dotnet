@@ -23,6 +23,7 @@ namespace Apewer.Tray
             _form.Size = new Size(0, 0);
             _form.StartPosition = FormStartPosition.CenterScreen;
             _form.ShowInTaskbar = false;
+            _form.TopMost = true;
             _form.Text = "";
             _form.Paint += (s, e) =>
             {
