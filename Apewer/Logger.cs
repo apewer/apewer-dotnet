@@ -13,9 +13,9 @@ namespace Apewer
     {
 
         private bool _useconsole = true;
-        private bool _usefile = false;
+        private bool _usefile = true;
         private bool _uselock = false;
-        private int _reserved = -1;
+        private int _reserved = 30;
         private LogCollector _collector = null;
         private string _lastdate = null;
         private Action<LogItem>[] _actions = new Action<LogItem>[0];
