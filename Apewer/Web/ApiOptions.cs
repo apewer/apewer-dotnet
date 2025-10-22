@@ -94,8 +94,8 @@ namespace Apewer.Web
         public bool WithDuration { get; set; } = false;
 
         /// <summary>允许响应中包含 Exception 对象的属性。</summary>
-        /// <remarks>默认值：不允许。</remarks>
-        public bool WithException { get; set; } = false;
+        /// <remarks>默认值：允许。</remarks>
+        public bool WithException { get; set; } = true;
 
         /// <summary>允许输出 Application 列表时包含模块名称。</summary>
         /// <remarks>默认值：不包含。</remarks>
