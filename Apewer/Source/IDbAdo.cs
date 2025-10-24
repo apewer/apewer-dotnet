@@ -62,6 +62,9 @@ namespace Apewer.Source
         /// <summary>获取已启动的事务。</summary>
         IDbTransaction Transaction { get; }
 
+        /// <summary>设置事务。指定为 NULL 将去除事务。</summary>
+        void SetTransaction(IDbTransaction transaction, bool autoCommit = false);
+
         /// <summary>
         /// <para>使用默认的事务锁定行为启动事务。</para>
         /// <para>Chaos<br />无法覆盖隔离级别更高的事务中的挂起的更改。</para>
@@ -72,8 +75,8 @@ namespace Apewer.Source
         /// <para>Snapshot<br />通过在一个应用程序正在修改数据时存储另一个应用程序可以读取的相同数据版本来减少阻止。 表示您无法从一个事务中看到在其他事务中进行的更改，即便重新查询也是如此。</para>
         /// <para>Unspecified = -1<br />正在使用与指定隔离级别不同的隔离级别，但是无法确定该级别。</para>
         /// </summary>
-        /// <param name="commit">在连接的生命周期结束时未结束事务，指定 TRUE 将自动提交，指定 FALSE 将自动回滚。</param>
-        string Begin(bool commit = false);
+        /// <param name="autoCommit">在连接的生命周期结束时未结束事务，指定 TRUE 将自动提交，指定 FALSE 将自动回滚。</param>
+        string Begin(bool autoCommit = false);
 
         /// <summary>
         /// <para>使用指定的事务锁定行为启动事务。</para>
@@ -85,9 +88,9 @@ namespace Apewer.Source
         /// <para>Snapshot<br />通过在一个应用程序正在修改数据时存储另一个应用程序可以读取的相同数据版本来减少阻止。 表示您无法从一个事务中看到在其他事务中进行的更改，即便重新查询也是如此。</para>
         /// <para>Unspecified = -1<br />正在使用与指定隔离级别不同的隔离级别，但是无法确定该级别。</para>
         /// </summary>
-        /// <param name="commit">在连接的生命周期结束时未结束事务，指定 TRUE 将自动提交，指定 FALSE 将自动回滚。</param>
+        /// <param name="autoCommit">在连接的生命周期结束时未结束事务，指定 TRUE 将自动提交，指定 FALSE 将自动回滚。</param>
         /// <param name="isolation">指定事务锁定行为，不指定时将使用默认值。</param>
-        string Begin(bool commit, IsolationLevel isolation);
+        string Begin(IsolationLevel isolation, bool autoCommit = false);
 
         /// <summary>提交事务。</summary>
         /// <remarks>异常常见于事务已经提交或连接已断开。</remarks>
