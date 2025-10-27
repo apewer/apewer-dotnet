@@ -111,7 +111,7 @@ namespace Apewer.Source
 
             // 类型。
             var isRecord = RuntimeUtility.IsInherits(type, typeof(Record));
-            var properties = type.GetProperties();
+            var properties = GetProperties(type);
             var total = properties.Length;
 
             // 解析 ColumnAttribute。
@@ -188,6 +188,33 @@ namespace Apewer.Source
             }
 
             return ts;
+        }
+
+        // 获取属性，基类的属性排在前面。
+        static PropertyInfo[] GetProperties(Type type)
+        {
+            if (type == null) throw new ArgumentNullException(nameof(type));
+
+            // 需要获取属性的类型。
+            var types = new List<Type>();
+            {
+                var target = type;
+                while (true)
+                {
+                    if (target.Equals(RuntimeUtility.ObjectType)) break;
+                    types.Add(target);
+                    target = target.BaseType;
+                }
+            }
+
+            // 所有属性。
+            var list = new List<PropertyInfo>();
+            for (var i = types.Count - 1; i >= 0; i--)
+            {
+                var properties = types[i].GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+                list.Add(properties);
+            }
+            return list.ToArray();
         }
 
         #endregion

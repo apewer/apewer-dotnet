@@ -15,6 +15,9 @@ namespace Apewer
     public static class RuntimeUtility
     {
 
+        /// <summary><see cref="object" /></summary>
+        public static Type ObjectType { get; } = typeof(object);
+
         /// <summary>使用默认比较器判断相等。</summary>
         public static bool Equals<T>(T a, T b) => EqualityComparer<T>.Default.Equals(a, b);
 
