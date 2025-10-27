@@ -14,6 +14,15 @@ namespace Apewer.Internals
 
     }
 
+    /// <summary>整数锁。</summary>
+    internal sealed class Int64Locker : Locker<long>
+    {
+
+        /// <summary>获取整数的哈希值。</summary>
+        protected override int GetHash(long target) => target.GetHashCode();
+
+    }
+
     /// <summary>文本锁。</summary>
     internal sealed class TextLocker : Locker<string>
     {
