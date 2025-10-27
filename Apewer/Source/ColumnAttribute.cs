@@ -93,6 +93,13 @@ namespace Apewer.Source
 
         #endregion
 
+        /// <summary></summary>
+        public override string ToString()
+        {
+            var primaryKey = PrimaryKey ? ", PrimaryKey" : "";
+            return $"[ {_field} ] Type = {_type} {Length}{primaryKey}";
+        }
+
         /// <summary>生成 Json 对象。</summary>
         public Json ToJson()
         {
