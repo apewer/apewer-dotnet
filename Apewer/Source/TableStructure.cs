@@ -1,10 +1,7 @@
-﻿using Apewer.Internals;
-using Apewer;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
-using System.Text;
 
 namespace Apewer.Source
 {
@@ -20,6 +17,7 @@ namespace Apewer.Source
         TableAttribute _table = null;
         ColumnAttribute _key = null;
         ColumnAttribute _flag = null;
+        TableIndex[] _indexes = null;
         ColumnAttribute[] _columns = null;
         ColumnAttribute[] _fillable = null;
 
@@ -30,6 +28,9 @@ namespace Apewer.Source
 
         /// <summary>表特性。</summary>
         public TableAttribute Table { get => _table; }
+
+        /// <summary>索引。</summary>
+        public TableIndex[] Indexes { get => _indexes; }
 
         /// <summary>列信息。</summary>
         public ColumnAttribute[] Columns { get => _columns; }
@@ -120,6 +121,7 @@ namespace Apewer.Source
             var columns = new ColumnAttribute[total];
             var columnsCount = 0;
             var fillable = new List<ColumnAttribute>(total);
+            var indexesDict = new Dictionary<string, List<IndexAttribute>>();
             if (total > 0)
             {
                 var caForce = force || (ta ? ta.AllProperties : false);
@@ -151,6 +153,24 @@ namespace Apewer.Source
                             }
                         }
 
+                        // 索引
+                        foreach (var index in ca.Indexes)
+                        {
+                            var indexName = index.Name.Lower();
+                            if (indexName.IsEmpty()) continue;
+
+                            if (indexesDict.TryGetValue(indexName, out var list))
+                            {
+                                list.Add(index);
+                            }
+                            else
+                            {
+                                list = new List<IndexAttribute>();
+                                list.Add(index);
+                                indexesDict.Add(indexName, list);
+                            }
+                        }
+
                         // 可查询的列。
                         fillable.Add(ca);
                         continue;
@@ -166,6 +186,15 @@ namespace Apewer.Source
             }
             if (columnsCount > 0 && columnsCount != columns.Length) columns = columns.Slice(0, columnsCount);
 
+            // 整理索引。
+            var indexes = new List<TableIndex>();
+            foreach (var indexesList in indexesDict.Values)
+            {
+                var indexName = indexesList[0].Name;
+                var tableIndex = new TableIndex(indexName, ta, indexesList.ToArray());
+                indexes.Add(tableIndex);
+            }
+
             // 排序，将 Key 和 Flag 排在最前。
             columns = ColumnAttribute.Sort(columns);
 
@@ -174,6 +203,7 @@ namespace Apewer.Source
             ts._table = ta;
             ts._key = key;
             ts._flag = flag;
+            ts._indexes = indexes.ToArray();
             ts._columns = columns;
             ts._model = model;
             ts._fillable = fillable.ToArray();

@@ -1,8 +1,6 @@
-﻿using Apewer.Internals;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Reflection;
-using System.Text;
 
 namespace Apewer.Source
 {
@@ -27,6 +25,8 @@ namespace Apewer.Source
         private bool _independent = false;
         private bool _valid = true;
         private bool _nullable = false;
+
+        private List<IndexAttribute> _indexes = new List<IndexAttribute>();
 
         private void Init(string field, ColumnType type, int length)
         {
@@ -64,6 +64,9 @@ namespace Apewer.Source
 
         /// <summary>字段类型。</summary>
         public ColumnType Type { get => _type; }
+
+        /// <summary>字段上的索引。</summary>
+        public IndexAttribute[] Indexes { get => _indexes.ToArray(); }
 
         #region 附加
 
@@ -152,6 +155,14 @@ namespace Apewer.Source
                 if (pt.Equals(typeof(int)) || pt.Equals(typeof(long))) ca._incremental = true;
             }
             if (!ca._primarykey && RuntimeUtility.Contains<PrimaryKeyAttribute>(property)) ca._primarykey = true;
+
+            // 获取索引。
+            var indexes = IndexAttribute.Parse(property);
+            foreach (var index in indexes)
+            {
+                index.SetColumn(ca);
+            }
+            ca._indexes.AddRange(indexes);
 
             // 检查免更新特性。
             var nu = RuntimeUtility.GetAttribute<NoUpdateAttribute>(property, false);
