@@ -7,6 +7,11 @@
         <TargetFrameworks>netcoreapp3.1;net40;net20</TargetFrameworks>
     </PropertyGroup>
 
+    <!-- 打包 -->
+    <PropertyGroup>
+        <Description>实现 Web 服务器功能。</Description>
+    </PropertyGroup>
+
     <ItemGroup>
         <EmbeddedResource Include="FavIcon.ico" />
         <EmbeddedResource Include="WebConfig40.xml" />

@@ -4,6 +4,7 @@
 
     <PropertyGroup>
         <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
+        <Description>实现通用的实用功能。</Description>
         <TargetFrameworks>netstandard2.0;netcoreapp3.1;net461;net40;net20</TargetFrameworks>
     </PropertyGroup>
 

@@ -4,13 +4,10 @@
 
     <!-- 程序集信息 -->
     <PropertyGroup>
-        <Authors>Elivo</Authors>
-        <Company>Apewer Lab</Company>
-        <Copyright>Copyright Apewer Lab. All rights reserved.</Copyright>
         <Description></Description>
         <RootNamespace>Apewer</RootNamespace>
         <Product>Apewer Libraries</Product>
-        <Version>6.8.5</Version>
+        <Version>6.8.6</Version>
     </PropertyGroup>
 
     <!-- 生成 -->
@@ -22,10 +19,14 @@
 
     <!-- 打包 -->
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <Authors>Elivo</Authors>
+        <Company>Apewer Lab</Company>
+        <Copyright>Copyright Apewer Lab. All rights reserved.</Copyright>
         <DebugType>none</DebugType>
         <DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
         <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
         <IsPackable>true</IsPackable>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageOutputPath>..\</PackageOutputPath>
     </PropertyGroup>
 

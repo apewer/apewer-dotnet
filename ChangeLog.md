@@ -1,4 +1,19 @@
 ﻿
+### 6.8.6
+- 新特性
+  - Logger.Default 默认启用日志文件，保留 30 天；
+  - NumberUtility 增加 Sum 方法，用于线程锁；
+  - NumberUtility 增加 Lock 方法，用于线程锁；
+  - DbClient 增加 SetTransaction 方法，支持设置事务实例；
+  - TableStructure 在解析数据模型时，将基类的字段放置在靠前的位置；
+  - 增加 IndexAttribute 特性，用于标记索引；
+  - SqlClient 增加 Initialize 方法，支持创建索引；
+  - SqlClient 创建表时，支持多个主键。
+- 问题修正
+  - 修正 ReadFile 无法读取日志文件的问题；
+  - 修正 TextUtility.Lock 方法抛出异常的问题；
+  - 修正 Tray.Form 不是顶层窗口的问题。
+
 ### 6.8.5
 - 新特性
   - 新增 T[].With 方法，实现与 JS 相同的功能；

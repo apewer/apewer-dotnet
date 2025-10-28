@@ -12,7 +12,6 @@ namespace Apewer.Source
 {
 
     /// <summary>连接 SQLite 数据库的客户端。</summary>
-    /// <remarks>Require System.Data.SQLite.Core v1.0.110</remarks>
     public class Sqlite : DbClient
     {
 
