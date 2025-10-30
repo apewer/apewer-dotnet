@@ -2,7 +2,7 @@
 {
 
     /// <summary>排序。</summary>
-    public enum Order
+    public enum FieldOrder
     {
 
         /// <summary>升序排序。</summary>

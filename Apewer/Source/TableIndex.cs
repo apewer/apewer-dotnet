@@ -35,7 +35,7 @@ namespace Apewer.Source
             var fields = Fields.FindAll(x => x != null && x.Column != null);
             if (fields.IsEmpty()) return Name;
 
-            var array = fields.Map(x => x.Order == Order.Ascend ? x.Column.Field : $"{x.Column.Field} DESC");
+            var array = fields.Map(x => x.Order == FieldOrder.Ascend ? x.Column.Field : $"{x.Column.Field} DESC");
             return $"{Name} ({array.Join(", ")})";
         }
 

@@ -15,13 +15,13 @@ namespace Apewer.Source
         ColumnAttribute _column;
 
         string _name = null;
-        Order _order = Order.Ascend;
+        FieldOrder _order = FieldOrder.Ascend;
 
         /// <summary>索引名称。</summary>
         public string Name { get => _name; }
 
         /// <summary>排序。</summary>
-        public Order Order { get => _order; set => _order = value; }
+        public FieldOrder Order { get => _order; set => _order = value; }
 
         /// <summary>列。</summary>
         public ColumnAttribute Column { get => _column; }

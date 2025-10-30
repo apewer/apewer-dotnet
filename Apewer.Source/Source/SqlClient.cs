@@ -407,7 +407,7 @@ namespace Apewer.Source
             var fields = new List<string>();
             foreach (var field in index.Fields)
             {
-                if (field.Order == Order.Ascend) fields.Add($"[{field.Column.Field}]");
+                if (field.Order == FieldOrder.Ascend) fields.Add($"[{field.Column.Field}]");
                 else fields.Add($"[{field.Column.Field}] desc");
             }
             if (fields.IsEmpty()) return "无索引字段。";
