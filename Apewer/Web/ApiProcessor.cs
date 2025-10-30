@@ -60,7 +60,7 @@ namespace Apewer.Web
                 if (middlewares.Length > 0)
                 {
                     // 设置队列和回调。
-                    _mw_queue = new Queue<Type>(middlewares);
+                    _mw_queue = new Queue<ApiMiddleware>(middlewares);
                     _context.SetMiddlewareCallback(MiddlewareNext);
 
                     // 执行。
@@ -263,7 +263,7 @@ namespace Apewer.Web
 
         #region middleware
 
-        Queue<Type> _mw_queue = null;
+        Queue<ApiMiddleware> _mw_queue = null;
 
         void MiddlewareNext(ApiContext context)
         {
@@ -274,13 +274,23 @@ namespace Apewer.Web
             }
 
             // 创建下一个中间件的实例
-            var type = _mw_queue.Dequeue();
-            var instance = Activator.CreateInstance(type);
-            var middleware = instance as IApiMiddleware;
-            if (middleware == null) throw new Exception($"类型【{type.FullName}】不是有效的中间件。");
+            var middleware = _mw_queue.Dequeue();
+            if (middleware.Type != null)
+            {
+                var instance = Activator.CreateInstance(middleware.Type) as IApiMiddleware;
+                if (instance == null) throw new Exception($"类型【{middleware.Type.FullName}】不是有效的中间件。");
 
-            // 调用
-            middleware.Invoke(context);
+                // 调用
+                instance.Invoke(context);
+            }
+            else if (middleware.Callback != null)
+            {
+                middleware.Callback.Invoke(context, () => MiddlewareNext(context));
+            }
+            else
+            {
+                MiddlewareNext(context);
+            }
         }
 
         // 执行路由。

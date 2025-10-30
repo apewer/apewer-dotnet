@@ -41,16 +41,24 @@ namespace Apewer.Web
 
         #region 中间件
 
-        private List<Type> _middlewares = new List<Type>();
+        private List<ApiMiddleware> _middlewares = new List<ApiMiddleware>();
 
         /// <summary>中间件。</summary>
-        public Type[] Middlewares { get => _middlewares.ToArray(); }
+        internal ApiMiddleware[] Middlewares { get => _middlewares.ToArray(); }
 
         /// <summary>添加中间件。</summary>
         public void AddMiddleware<T>() where T : class, IApiMiddleware, new()
         {
-            var type = typeof(T);
-            _middlewares.Add(type);
+            var middleware = new ApiMiddleware(typeof(T));
+            _middlewares.Add(middleware);
+        }
+
+        /// <summary>添加中间件。</summary>
+        /// <exception cref="ArgumentNullException" />
+        public void AddMiddleware(Action<ApiContext, Action> callback) 
+        {
+            if (callback == null) throw new ArgumentNullException(nameof(callback));
+            _middlewares.Add(new ApiMiddleware(callback));
         }
 
         #endregion
