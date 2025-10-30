@@ -57,6 +57,18 @@ namespace Apewer.Web
 
         #endregion
 
+        #region 中间件
+
+        Action<ApiContext> _middleware_callback = null;
+
+        /// <summary>设置中间件回调。</summary>
+        internal void SetMiddlewareCallback(Action<ApiContext> callback) => _middleware_callback = callback;
+
+        /// <summary>继续执行。</summary>
+        public void Next() => _middleware_callback?.Invoke(this);
+
+        #endregion
+
         internal ApiContext(ApiInvoker invoker, ApiProvider provider, ApiEntries entries)
         {
             if (invoker == null) throw new ArgumentNullException(nameof(invoker));

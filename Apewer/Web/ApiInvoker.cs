@@ -11,7 +11,7 @@ namespace Apewer.Web
     public sealed class ApiInvoker
     {
 
-        #region
+        #region default
 
         private static ApiInvoker _default = new ApiInvoker();
 
@@ -20,8 +20,7 @@ namespace Apewer.Web
 
         #endregion
 
-        object _locker = new object();
-        bool _initialized = false;
+        #region 配置
 
         /// <summary>获取或设置要使用的 API 入口。</summary>
         public ApiEntries Entries { get; set; }
@@ -38,6 +37,29 @@ namespace Apewer.Web
         /// <summary>输出前的检查。</summary>
         public ApiPreOutput PreOutput { get; set; }
 
+        #endregion
+
+        #region 中间件
+
+        private List<Type> _middlewares = new List<Type>();
+
+        /// <summary>中间件。</summary>
+        public Type[] Middlewares { get => _middlewares.ToArray(); }
+
+        /// <summary>添加中间件。</summary>
+        public void AddMiddleware<T>() where T : class, IApiMiddleware, new()
+        {
+            var type = typeof(T);
+            _middlewares.Add(type);
+        }
+
+        #endregion
+
+        #region 初始化
+
+        object _locker = new object();
+        bool _initialized = false;
+
         /// <summary>执行初始化程序，每个 ApiInvoker 实例仅执行一次初始化。</summary>
         public void Initialize(Action action)
         {
@@ -49,6 +71,10 @@ namespace Apewer.Web
                 _initialized = true;
             }
         }
+
+        #endregion
+
+        #region 调用
 
         /// <summary>发起调用。</summary>
         /// <exception cref="ArgumentNullException" />
@@ -73,6 +99,8 @@ namespace Apewer.Web
             var processor = new ApiProcessor(context);
             processor.Run();
         }
+
+        #endregion
 
     }
 
