@@ -225,26 +225,34 @@ namespace Apewer.Source
         {
             if (type == null) throw new ArgumentNullException(nameof(type));
 
-            // 需要获取属性的类型。
-            var types = new List<Type>();
+            // 获取所有属性的名称，基类在前。
+            var chian = new List<Type>();
+            var current = type;
+            while (true)
             {
-                var target = type;
-                while (true)
+                if (current.Equals(RuntimeUtility.ObjectType)) break;
+                chian.Add(current);
+                current = current.BaseType;
+            }
+            var names = new List<string>();
+            for (var i = chian.Count - 1; i >= 0; i--)
+            {
+                var declared = chian[i].GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+                foreach (var property in declared)
                 {
-                    if (target.Equals(RuntimeUtility.ObjectType)) break;
-                    types.Add(target);
-                    target = target.BaseType;
+                    if (names.Contains(property.Name))
+                    {
+                        continue;
+                    }
+                    names.Add(property.Name);
                 }
             }
 
-            // 所有属性。
-            var list = new List<PropertyInfo>();
-            for (var i = types.Count - 1; i >= 0; i--)
-            {
-                var properties = types[i].GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
-                list.Add(properties);
-            }
-            return list.ToArray();
+            // 获取所有属性。
+            var properties = type.GetProperties(BindingFlags.Public | BindingFlags.Instance);
+            var result = names.Map(n => properties.Find(p => p.Name == n));
+            result = result.FindAll(p => p != null);
+            return result;
         }
 
         #endregion
