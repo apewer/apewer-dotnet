@@ -93,6 +93,7 @@ namespace Apewer.Network
                 {
                     if (socket != null)
                     {
+                        try { socket.Shutdown(SocketShutdown.Both); } catch { }
                         try { socket.Close(); } catch { }
                         try { socket.Disconnect(false); } catch { }
 #if !NET20
