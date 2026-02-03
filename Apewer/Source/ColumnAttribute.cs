@@ -176,7 +176,18 @@ namespace Apewer.Source
             if (nu) ca._noupdate = true;
 
             // 检查列名称。
-            if (TextUtility.IsBlank(ca.Field)) ca._field = property.Name;
+            if (TextUtility.IsBlank(ca.Field))
+            {
+                if (CustomField == null)
+                {
+                    ca._field = property.Name;
+                }
+                else
+                {
+                    ca._field = CustomField.Invoke(property);
+                    if (string.IsNullOrEmpty(ca._field)) throw new ArgumentException($"CustomField 未返回属性 {property.DeclaringType.Name}.{property.Name} 的字段。");
+                }
+            }
 
             // 类型兼容。
             if (pt.Equals(typeof(byte[]))) ca._type = ColumnType.Bytes;
@@ -264,6 +275,9 @@ namespace Apewer.Source
         }
 
         internal void SetPrimaryKey() => _primarykey = true;
+
+        /// <summary>根据属性自定义字段。</summary>
+        public static Func<PropertyInfo, string> CustomField { get; set; }
 
     }
 
