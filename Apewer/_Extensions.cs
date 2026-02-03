@@ -117,9 +117,6 @@ public static class Extensions
 
     #region String、StringBuilder
 
-    /// <summary>转换文本为驼峰形式。</summary>
-    public static string Camel(this string @this) => TextUtility.Camel(@this);
-
     /// <summary>转换为 Boolean 值。</summary>
     public static bool Boolean(this string @this) => NumberUtility.Boolean(@this);
 
