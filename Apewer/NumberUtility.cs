@@ -428,7 +428,6 @@ namespace Apewer
                 foreach (var value in values)
                 {
                     up += (value - avg) * (value - avg);
-                    count++;
                 }
             }
 
@@ -566,7 +565,6 @@ namespace Apewer
                 foreach (var value in values)
                 {
                     up += (value - avg) * (value - avg);
-                    count++;
                 }
             }
 

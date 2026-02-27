@@ -82,7 +82,7 @@ namespace Apewer
                     if (!Directory.Exists(path)) return new DirectoryNotFoundException();
 
                     var temp = Environment.GetEnvironmentVariable("TEMP");
-                    var name = Path.GetDirectoryName(path);
+                    var name = Path.GetFileName(path);
 
                     var dest = null as string;
                     while (dest == null || Directory.Exists(dest))

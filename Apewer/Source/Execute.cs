@@ -24,7 +24,7 @@ namespace Apewer.Source
         /// <summary>创建实例。</summary>
         public Execute(bool success, string message)
         {
-            _success = false;
+            _success = success;
             _message = message;
         }
 

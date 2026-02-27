@@ -137,7 +137,7 @@ namespace Apewer
 
                 if (cell is string) text = cell as string;
                 else if (cell is Type type) text = type.Name;
-                else cell.ToString();
+                else text = cell.ToString();
 
                 if (string.IsNullOrEmpty(text)) continue;
                 if (!first && hasSeparator) sb.Append(separator);
@@ -610,7 +610,7 @@ namespace Apewer
 
                 // foot
                 length = text.IndexOf(foot);
-                if (length < 1) return text;
+                if (length < 0) return text;
                 return text.Substring(0, length);
             }
             else
