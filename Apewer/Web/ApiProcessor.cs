@@ -1,4 +1,5 @@
-﻿using Apewer.Network;
+﻿using Apewer.Internals;
+using Apewer.Network;
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -305,7 +306,17 @@ namespace Apewer.Web
                 if (action != null)
                 {
                     _context.ApiAction = action;
-                    InvokeAction(action);
+                    if (action.Unparallel)
+                    {
+                        UnparallelLocker.InLock(GetUnparallelKey(action.MethodInfo), () =>
+                        {
+                            InvokeAction(action);
+                        });
+                    }
+                    else
+                    {
+                        InvokeAction(action);
+                    }
                     return;
                 }
             }
@@ -438,15 +449,27 @@ namespace Apewer.Web
             {
                 // 控制器初始化。
                 var initializer = ApiUtility.GetInitialier(controller);
-                var match = initializer == null ? true : initializer.Invoke(controller);
-                if (!match) return;
+                if (initializer != null)
+                {
+                    var @continue = true;
+                    UnparallelLocker.InLock(GetUnparallelKey(controller.GetType()), () =>
+                    {
+                        @continue = initializer.Invoke(controller);
+                    });
+                    if (!@continue) return;
+                }
+
+                // 此应用独立处理，不受反射控制。
                 if (application.Independent) return;
 
                 if (function != null)
                 {
                     // 调用 API，获取返回值。
                     _context.Controller = controller;
-                    Invoke(_context, function.Method, function.Parameters);
+                    UnparallelLocker.InLock(GetUnparallelKey(function.Method), () =>
+                    {
+                        Invoke(_context, function.Method, function.Parameters);
+                    });
                 }
                 else
                 {
@@ -454,8 +477,11 @@ namespace Apewer.Web
                     var @default = ApiUtility.GetDefault(controller);
                     if (@default != null)
                     {
-                        @default.Invoke(controller);
-                        return;
+                        UnparallelLocker.InLock(GetUnparallelKey(controller.GetType()), () =>
+                        {
+                            @default.Invoke(controller);
+                            return;
+                        });
                     }
 
                     // 没有执行任何 Function，尝试枚举。
@@ -799,6 +825,22 @@ namespace Apewer.Web
             var stream = provider.ResponseBody();
             if (stream != null && stream.CanWrite) stream.Write(bytes, 0, bytes.Length);
             provider.Sent();
+        }
+
+        #endregion
+
+        #region 不可并行
+
+        static TextLocker UnparallelLocker = new TextLocker();
+
+        static string GetUnparallelKey(MethodInfo method)
+        {
+            return $"{method.DeclaringType.Assembly.ToString()} | {method.DeclaringType.FullName} | {method.ToString()}";
+        }
+
+        static string GetUnparallelKey(Type type)
+        {
+            return $"{type.DeclaringType.Assembly.ToString()}";
         }
 
         #endregion

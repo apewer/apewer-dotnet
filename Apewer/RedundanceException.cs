@@ -1,9 +1,4 @@
-﻿using Apewer.Internals;
-using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
-using System.Runtime.Serialization;
-using System.Text;
+﻿using System;
 
 namespace Apewer
 {

@@ -1,11 +1,12 @@
-﻿using System;
+﻿using Apewer.Web;
+using System;
 
 namespace Apewer
 {
 
     /// <summary>表示未授权的错误。</summary>
     /// <remarks>默认消息：Operation is not authorized.</remarks>
-    public class UnauthorizedException : Exception
+    public class UnauthorizedException : Exception, IApiException
     {
 
         static string _default = FixMessage(null);
