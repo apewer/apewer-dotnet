@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using System.Text;
 
 namespace Apewer.Web
 {
@@ -19,6 +18,7 @@ namespace Apewer.Web
         string _path = null;
         HttpMethod[] _methods = null;
         ApiParameter[] _parameters = null;
+        UnparallelAttribute _unparallel = null;
 
         #endregion
 
@@ -54,6 +54,9 @@ namespace Apewer.Web
                 return result;
             }
         }
+
+        /// <summary>不可并行。</summary>
+        public UnparallelAttribute Unparallel { get => _unparallel; }
 
         /// <summary>生成 JSON 实例。</summary>
         public Json ToJson() => ToJson(null);
@@ -109,9 +112,10 @@ namespace Apewer.Web
         /// <param name="path">URL 路径。</param>
         /// <param name="methods">HTTP 方法。</param>
         /// <param name="parameters">参数。</param>
+        /// <param name="unparallel">不可并行。</param>
         /// <exception cref="ArgumentNullException" />
         /// <exception cref="ArgumentException" />
-        ApiAction(Type type, MethodInfo method, string path, HttpMethod[] methods, ApiParameter[] parameters)
+        ApiAction(Type type, MethodInfo method, string path, HttpMethod[] methods, ApiParameter[] parameters, UnparallelAttribute unparallel)
         {
             if (type == null) throw new ArgumentNullException(nameof(type));
             if (method == null) throw new ArgumentNullException(nameof(method));
@@ -128,6 +132,7 @@ namespace Apewer.Web
             _path = path;
             _methods = methods;
             _parameters = parameters;
+            _unparallel = unparallel;
         }
 
         /// <summary>解析控制器类型，获取 API 活动。</summary>
@@ -213,7 +218,10 @@ namespace Apewer.Web
                     parameters.Add(parameter);
                 }
 
-                var action = new ApiAction(type, method, path, httpMethods.ToArray(), parameters.ToArray());
+                // 不可并行
+                var unparallel = RuntimeUtility.GetAttribute<UnparallelAttribute>(method);
+
+                var action = new ApiAction(type, method, path, httpMethods.ToArray(), parameters.ToArray(), unparallel);
                 actions.Add(action);
             }
 

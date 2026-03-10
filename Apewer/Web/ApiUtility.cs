@@ -736,6 +736,14 @@ namespace Apewer.Web
             {
                 try
                 {
+                    if (exception is IApiException apiException)
+                    {
+                        if (!string.IsNullOrEmpty(apiException.Status))
+                        {
+                            response.Status = apiException.Status.ToLower();
+                        }
+                    }
+
                     if (setData)
                     {
                         var json = ToJson(exception);

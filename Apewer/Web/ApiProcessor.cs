@@ -452,10 +452,7 @@ namespace Apewer.Web
                 if (initializer != null)
                 {
                     var @continue = true;
-                    UnparallelLocker.InLock(GetUnparallelKey(controller.GetType()), () =>
-                    {
-                        @continue = initializer.Invoke(controller);
-                    });
+                    @continue = initializer.Invoke(controller);
                     if (!@continue) return;
                 }
 
@@ -466,10 +463,7 @@ namespace Apewer.Web
                 {
                     // 调用 API，获取返回值。
                     _context.Controller = controller;
-                    UnparallelLocker.InLock(GetUnparallelKey(function.Method), () =>
-                    {
-                        Invoke(_context, function.Method, function.Parameters);
-                    });
+                    Invoke(_context, function.Method, function.Parameters);
                 }
                 else
                 {
@@ -477,11 +471,8 @@ namespace Apewer.Web
                     var @default = ApiUtility.GetDefault(controller);
                     if (@default != null)
                     {
-                        UnparallelLocker.InLock(GetUnparallelKey(controller.GetType()), () =>
-                        {
-                            @default.Invoke(controller);
-                            return;
-                        });
+                        @default.Invoke(controller);
+                        return;
                     }
 
                     // 没有执行任何 Function，尝试枚举。
