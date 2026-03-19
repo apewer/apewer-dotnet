@@ -4,7 +4,7 @@ namespace Apewer
 {
 
     /// <summary>表示方法不可并行。</summary>
-    [AttributeUsage(AttributeTargets.Method)]
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
     public sealed class UnparallelAttribute : Attribute
     {
 

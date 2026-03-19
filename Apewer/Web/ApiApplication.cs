@@ -22,6 +22,7 @@ namespace Apewer.Web
         // invoke & enumerate
         bool _independent = false;
         bool _hidden = false;
+        bool _unparallel = false;
 
         // functions
         Dictionary<string, ApiFunction> _dict = new Dictionary<string, ApiFunction>();
@@ -51,6 +52,9 @@ namespace Apewer.Web
 
         /// <summary></summary>
         public bool Hidden { get => _hidden; }
+
+        /// <summary></summary>
+        public bool Unparallel { get => _unparallel; }
 
         /// <summary></summary>
         public ApiFunction[] Functions { get => _list.ToArray(); }
@@ -97,6 +101,9 @@ namespace Apewer.Web
 
                 // independent
                 if (type.Contains<IndependentAttribute>(false)) _independent = true;
+
+                // unparallel
+                if (type.Contains<UnparallelAttribute>(false)) _unparallel = true;
 
                 // Module
                 var assemblyName = type.Assembly.GetName();

@@ -22,6 +22,7 @@ namespace Apewer.Web
         string _description = null;
 
         bool _hidden = false;
+        bool _unparallel = false;
 
         #endregion
 
@@ -50,6 +51,9 @@ namespace Apewer.Web
 
         /// <summary></summary>
         public bool Hidden { get => _hidden; }
+
+        /// <summary></summary>
+        public bool Unparallel { get => _unparallel; }
 
         #endregion
 
@@ -117,6 +121,9 @@ namespace Apewer.Web
 
             // hidden
             if (method.Contains<HiddenAttribute>(false)) _hidden = true;
+
+            // unparallel
+            if (method.Contains<UnparallelAttribute>(false)) _unparallel = true;
 
             // 参数。
             _parameters = parameters;
