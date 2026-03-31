@@ -365,7 +365,7 @@ namespace Apewer
             if (bytes.Length > 0)
             {
                 var gzipData = BytesUtility.ToGzip(bytes);
-                if (gzipData != null || gzipData.Length > 0)
+                if (gzipData != null && gzipData.Length > 0)
                 {
                     var gzipPath = path + ".gzip";
                     StorageUtility.WriteFile(gzipPath, gzipData);

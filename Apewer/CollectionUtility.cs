@@ -655,7 +655,7 @@ namespace Apewer
         /// <summary>根据条件筛选，将符合条件的元素组成新数组。</summary>
         public static T[] FindAll<T>(this IEnumerable<T> collection, Predicate<T> match)
         {
-            if (collection == null) new ArgumentNullException(nameof(collection));
+            if (collection == null) throw new ArgumentNullException(nameof(collection));
             if (match == null) throw new ArgumentNullException(nameof(match));
 
             if (collection is T[] array)
@@ -765,7 +765,7 @@ namespace Apewer
                     if (capacity == count)
                     {
                         capacity += 1024;
-                        list.Capacity += capacity;
+                        list.Capacity = capacity;
                     }
                     list.Add(selector.Invoke(item, count));
                     count += 1;
@@ -999,7 +999,7 @@ namespace Apewer
             // 生成新数组
             var result = new T[array.Length];
             for (var i = 0; i < result.Length; i++) result[i] = array[i];
-            result[index] = value;
+            result[offset] = value;
 
             return result;
         }

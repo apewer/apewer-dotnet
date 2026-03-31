@@ -22,7 +22,7 @@ namespace Apewer.Source
         /// <summary>创建实例，默认状态为失败。</summary>
         public Query(bool success = false, string message = null)
         {
-            _success = false;
+            _success = success;
             _message = message;
         }
 

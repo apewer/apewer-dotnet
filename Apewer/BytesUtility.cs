@@ -271,7 +271,7 @@ namespace Apewer
         /// <summary>转换字节数组为文本，默认使用 UTF-8 代码页。</summary>
         public static string ToText(byte[] bytes, Encoding encoding = null)
         {
-            if (bytes.Length < 1) return Constant.EmptyString;
+            if (bytes == null || bytes.Length < 1) return Constant.EmptyString;
             try { return (encoding ?? Encoding.UTF8).GetString(bytes); }
             catch { return Constant.EmptyString; }
         }
@@ -482,7 +482,7 @@ namespace Apewer
             RuntimeUtility.Dispose(input);
 
             var result = output.ToArray();
-            RuntimeUtility.Dispose(result);
+            RuntimeUtility.Dispose(output);
             return result;
         }
 
@@ -997,7 +997,7 @@ namespace Apewer
         /// <exception cref="CryptographicException" />
         public static byte[] AesDecrypt(byte[] cipher, byte[] key, CipherMode cipherMode = CipherMode.ECB, PaddingMode paddingMode = PaddingMode.PKCS7)
         {
-            return UseAes(cipher, key, null, cipherMode, paddingMode, (rijndael) => rijndael.CreateEncryptor(rijndael.Key, rijndael.IV));
+            return UseAes(cipher, key, null, cipherMode, paddingMode, (rijndael) => rijndael.CreateDecryptor(rijndael.Key, rijndael.IV));
         }
 
         /// <summary>执行 AES 128/192/256 解密。</summary>
@@ -1012,7 +1012,7 @@ namespace Apewer
         /// <exception cref="CryptographicException" />
         public static byte[] AesDecrypt(byte[] cipher, byte[] key, byte[] iv, CipherMode cipherMode = CipherMode.ECB, PaddingMode paddingMode = PaddingMode.PKCS7)
         {
-            return UseAes(cipher, key, iv, cipherMode, paddingMode, (rijndael) => rijndael.CreateEncryptor(rijndael.Key, rijndael.IV));
+            return UseAes(cipher, key, iv, cipherMode, paddingMode, (rijndael) => rijndael.CreateDecryptor(rijndael.Key, rijndael.IV));
         }
 
         #endregion
